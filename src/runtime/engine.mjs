@@ -103,11 +103,12 @@ export class ExperienceEngine {
     }
   }
 
-  registerInteractable(meshOrGroup, { id, label, onActivate }) {
+  registerInteractable(meshOrGroup, { id, name = null, label, onActivate }) {
     meshOrGroup.userData.interactableId = id;
+    meshOrGroup.userData.interactableName = name;
     meshOrGroup.userData.interactableLabel = label;
     meshOrGroup.userData.onActivate = onActivate;
-    this.interactables.push({ id, label, object: meshOrGroup, onActivate });
+    this.interactables.push({ id, name, label, object: meshOrGroup, onActivate });
   }
 
   triggerAction(id) {
@@ -137,15 +138,7 @@ export class ExperienceEngine {
         if (this.hovered) this.applyHoverHighlight(this.hovered.object, true);
       }
       this.canvas.style.cursor = hit ? 'pointer' : 'default';
-      const tip = document.getElementById('hover-tip');
-      if (tip) {
-        if (hit) {
-          tip.textContent = `点击互动 · ${hit.label}`;
-          tip.style.display = 'block';
-        } else {
-          tip.style.display = 'none';
-        }
-      }
+      this.renderInspectorTip(hit, 'pointer');
     });
 
     this.canvas.addEventListener('click', e => {
@@ -156,28 +149,48 @@ export class ExperienceEngine {
       if (hit) {
         hit.onActivate();
         if (this.onHudUpdate) this.onHudUpdate();
+        const postHit = this.pickInteractable();
+        this.renderInspectorTip(postHit, 'pointer');
       }
     });
 
     window.addEventListener('keydown', e => {
-      if (!this.interactables.length) return;
+      const visibleItems = this.getVisibleInteractables();
+      if (!visibleItems.length) return;
       if (e.key === 'Tab' || e.key === 'ArrowRight') {
         e.preventDefault();
-        this.focusIndex = (this.focusIndex + 1) % this.interactables.length;
-        this.announceFocus();
+        this.focusIndex = (this.focusIndex + 1) % visibleItems.length;
+        this.announceFocus(visibleItems);
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        this.focusIndex = (this.focusIndex - 1 + this.interactables.length) % this.interactables.length;
-        this.announceFocus();
+        this.focusIndex = (this.focusIndex - 1 + visibleItems.length) % visibleItems.length;
+        this.announceFocus(visibleItems);
       } else if (e.key === 'Enter' || e.key === ' ') {
         if (document.activeElement?.tagName === 'BUTTON') return;
         e.preventDefault();
-        const item = this.interactables[this.focusIndex];
+        const item = visibleItems[this.focusIndex % visibleItems.length];
         if (item) {
           item.onActivate();
           if (this.onHudUpdate) this.onHudUpdate();
+          const nextVisible = this.getVisibleInteractables();
+          if (nextVisible.includes(item)) {
+            this.renderInspectorTip(item, 'keyboard');
+          } else {
+            this.renderInspectorTip(null, 'keyboard');
+          }
         }
       }
+    });
+  }
+
+  getVisibleInteractables() {
+    return this.interactables.filter(i => {
+      let cur = i.object;
+      while (cur) {
+        if (cur.visible === false) return false;
+        cur = cur.parent;
+      }
+      return true;
     });
   }
 
@@ -206,12 +219,34 @@ export class ExperienceEngine {
     });
   }
 
-  announceFocus() {
-    const item = this.interactables[this.focusIndex];
+  renderInspectorTip(item, mode = 'pointer') {
     const tip = document.getElementById('hover-tip');
-    if (tip && item) {
-      tip.textContent = `键盘焦点 · ${item.label}（按 Enter 触发）`;
-      tip.style.display = 'block';
+    if (!tip) return;
+    if (!item) {
+      tip.style.display = 'none';
+      return;
+    }
+    const titleEl = document.getElementById('hover-tip-title');
+    const actionEl = document.getElementById('hover-tip-action');
+    const prefix = mode === 'keyboard' ? '［按 Enter 互动］' : '［点击互动］';
+    if (titleEl && actionEl) {
+      titleEl.textContent = item.name || '场景物件';
+      actionEl.textContent = `${prefix} ${item.label}`;
+    } else {
+      tip.textContent = `${item.name ? item.name + ' — ' : ''}${prefix} ${item.label}`;
+    }
+    tip.style.display = 'block';
+  }
+
+  announceFocus(precomputedVisible) {
+    const visibleItems = precomputedVisible || this.getVisibleInteractables();
+    if (!visibleItems.length) return;
+    const item = visibleItems[this.focusIndex % visibleItems.length];
+    if (item) {
+      if (this.hovered && this.hovered !== item) this.applyHoverHighlight(this.hovered.object, false);
+      this.hovered = item;
+      this.applyHoverHighlight(item.object, true);
+      this.renderInspectorTip(item, 'keyboard');
     }
   }
 

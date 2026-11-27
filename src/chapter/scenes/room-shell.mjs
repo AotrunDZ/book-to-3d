@@ -322,17 +322,17 @@ export function buildRoomShell(THREE, {
       group.add(m);
     }
 
-    // Complete accurate October 2011 wall calendar (Sat Oct 1 through Mon Oct 31!) with archival photo header & brass pushpin!
+    // Historically accurate July 2011 wall calendar (Fri Jul 1 through Sun Jul 31 — matching book p.68–69 "that summer"!)
     const calendarGroup = new THREE.Group();
     const calTex = createWorldTextTexture(THREE, [
-      'OCTOBER 2011',
+      'JULY 2011',
       ' S  M  T  W  T  F  S',
-      '                   1',
-      ' 2  3  4  5  6  7  8',
-      ' 9 10 11 12 13 14 15',
-      '16 17 18 19 20 21 22',
-      '23 24 25 26 27 28 29',
-      '30 31'
+      '                1  2',
+      ' 3  4  5  6  7  8  9',
+      '10 11 12 13 14 15 16',
+      '17 18 19 20 21 22 23',
+      '24 25 26 27 28 29 30',
+      '31'
     ], { typeRole: 'type.typewriter', era: 'D', width: 280, height: 320, bg: '#EFEBE0', fg: '#14110E', accent: '#6E1E17', fontSize: 19, padding: 16 });
     const cal = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.31, 0.008), createRoleMaterial(THREE, 'paper.card.matte', 'D', { map: calTex }));
     cal.position.set(0.96, 1.07, -1.62);

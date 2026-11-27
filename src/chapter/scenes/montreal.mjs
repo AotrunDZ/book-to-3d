@@ -75,7 +75,7 @@ export function buildMontrealScene(engine) {
     monPulse: 0,
     kbPulse: 0,
     interactions: 0,
-    subtitle: '2011 · 蒙特利尔（Jaitly）：远端已连接加州打印机后的 GPU。点击木盘词块对齐并配对档案盒，也可点按台灯、显示器、键盘、挂历与书架探索。'
+    subtitle: '2011 年夏 · 蒙特利尔（Navdeep Jaitly）：受限于美国工签与新生儿，Jaitly 在蒙特利尔远程接入加州打印机后的 GPU——Dahl 临别叮嘱他“在 Google 做你想做的事”。操作木盘对齐词块、配对双档案盒，点按显示器/挂历/机构卡查看原书故事。'
   };
   const baseDeskPoolIntensity = rig.deskPool.intensity;
 
@@ -111,26 +111,27 @@ export function buildMontrealScene(engine) {
   tapeShell.position.set(0.255, deskY + 0.005, 0.00);
   root.add(tapeShell);
 
-  const sampleBtnTex = createWorldTextTexture(THREE, ['切换教学样本', '(漏词 / 插入词)'], {
-    typeRole: 'type.typewriter', era, width: 340, height: 115, bg: '#EAE3D0', fg: '#100D0A', fontSize: 28, padding: 14
+  // Pure diegetic lab index & formula strips shifted slightly further back from tray rim (NO UI verbs on paper!)
+  const sampleBtnTex = createWorldTextTexture(THREE, ['对照样本索引卡', '样本 A (漏词) / 样本 B (插入)'], {
+    typeRole: 'type.typewriter', era, width: 380, height: 115, bg: '#EAE3D0', fg: '#100D0A', fontSize: 25, padding: 14
   });
   const sampleBtnShell = buildAngledCardStand(THREE, {
     id: 's3.sample_switch', era, width: 0.26, depth: 0.095, tilt: 0.36,
     cardMat: createRoleMaterial(THREE, 'paper.card.matte', era, { map: sampleBtnTex }),
     baseRole: 'wood.varnished'
   });
-  sampleBtnShell.position.set(-0.14, deskY, -0.29);
+  sampleBtnShell.position.set(-0.14, deskY, -0.32);
   root.add(sampleBtnShell);
 
-  const formulaTex = createWorldTextTexture(THREE, ['翻看编辑距离算式', 'WER = (替+删+插)/词数'], {
-    typeRole: 'type.typewriter', era, width: 380, height: 115, bg: '#EAE3D0', fg: '#100D0A', fontSize: 26, padding: 14
+  const formulaTex = createWorldTextTexture(THREE, ['词错率定义式 (WER)', '(替换+删除+插入)/参考词数'], {
+    typeRole: 'type.typewriter', era, width: 400, height: 115, bg: '#EAE3D0', fg: '#100D0A', fontSize: 25, padding: 14
   });
   const formulaShell = buildAngledCardStand(THREE, {
     id: 's3.formula_sheet', era, width: 0.29, depth: 0.095, tilt: 0.36,
     cardMat: createRoleMaterial(THREE, 'paper.card.matte', era, { map: formulaTex }),
     baseRole: 'wood.varnished'
   });
-  formulaShell.position.set(0.18, deskY, -0.29);
+  formulaShell.position.set(0.18, deskY, -0.32);
   root.add(formulaShell);
 
   // 3. Right: Cleanly STACKED archival storage boxes (left edge +0.47 vs tray outer right edge +0.407 => 6.3cm clean wood gap!)
@@ -149,9 +150,10 @@ export function buildMontrealScene(engine) {
   folderVoiceShell.rotation.y = -0.04;
   root.add(folderVoiceShell);
 
+  // Pure diegetic lab note (book page citation lives in HUD inspector & L2 drawer, NOT printed on 2011 lab paper!)
   const orgTex = createWorldTextTexture(THREE, [
-    '规模与机构流向 (p.67–69)',
-    '3h → 12h → 2000h 提问',
+    '数据规模与机构动向',
+    '语料规模：3h → 12h → 2000h',
     'IBM / RIM 婉拒 / Google 购机'
   ], { typeRole: 'type.body_print', era, width: 460, height: 190, bg: '#EFEBE0', fg: '#100D0A', fontSize: 27, padding: 18 });
   const orgShell = buildAngledCardStand(THREE, {
@@ -162,11 +164,11 @@ export function buildMontrealScene(engine) {
   orgShell.position.set(0.59, deskY, 0.23);
   root.add(orgShell);
 
-  // Left cue card on matte angled stand with deep charcoal-oxblood ink & generous left oak margin!
+  // Pure diegetic model transfer shipping manifest (NO "→" UI button arrow printed on paper!)
   const bagTex = createWorldTextTexture(THREE, [
-    '送往 Android 上线核验 →',
-    '携带 18% 低错模型'
-  ], { typeRole: 'type.body_print', era, width: 400, height: 135, bg: '#E6DAC0', fg: '#0E0B09', accent: '#5A1610', fontSize: 28, padding: 16 });
+    'MODEL TRANSFER · 18% WER',
+    '寄往：山景城 Android 团队'
+  ], { typeRole: 'type.body_print', era, width: 420, height: 135, bg: '#E6DAC0', fg: '#0E0B09', accent: '#5A1610', fontSize: 26, padding: 16 });
   const nextBagShell = buildAngledCardStand(THREE, {
     id: 's3.next_bag_android', era, width: 0.265, depth: 0.115, tilt: 0.38,
     cardMat: createRoleMaterial(THREE, 'paper.card.envelope', era, { map: bagTex }),
@@ -233,7 +235,8 @@ export function buildMontrealScene(engine) {
       const targetIdx = i;
       engine.registerInteractable(hTile, {
         id: `tile.${targetIdx}`,
-        label: state.gapIndex === targetIdx ? `收回第 ${targetIdx + 1} 格空位` : `在第 ${targetIdx + 1} 格留出空位对齐`,
+        name: `转写校勘词块 #${targetIdx + 1}（${col.hyp || '空位'}）`,
+        label: state.gapIndex === targetIdx ? `收回第 ${targetIdx + 1} 格空位` : `在第 ${targetIdx + 1} 格留出空位，对照人工与机器最小编辑数`,
         onActivate: () => {
           state.gapIndex = state.gapIndex === targetIdx ? null : targetIdx;
           const m = getMetrics();
@@ -241,10 +244,10 @@ export function buildMontrealScene(engine) {
           if (m.manual.edits === m.machine.edits) {
             state.alignedOnce = true;
             engine.emit('montreal.aligned_optimal', { sample: m.sample.id, manual: m.manual.edits, machine: m.machine.edits });
-            state.subtitle = `对齐成功！左栏人工计数降至 ${m.manual.edits}/${m.manual.words}，与右栏恒定的机器最少编辑数 ${m.machine.edits}/${m.machine.words} 一致。请配对右侧历史记录夹。`;
+            state.subtitle = `对齐成功！人工计数降至 ${m.manual.edits}/${m.manual.words}，与恒定的机器最少编辑数 ${m.machine.edits}/${m.machine.words} 一致。请配对右侧历史记录夹。`;
           } else {
             engine.emit('montreal.gap_moved', { gapIndex: state.gapIndex, manual: m.manual.edits, machine: m.machine.edits });
-            state.subtitle = `空位放在第 ${targetIdx + 1} 格：左栏人工计数变为 ${m.manual.edits}/${m.manual.words}，右栏机器计数仍为 ${m.machine.edits}/${m.machine.words}（未改写词串）。`;
+            state.subtitle = `空位放在第 ${targetIdx + 1} 格：人工计数变为 ${m.manual.edits}/${m.manual.words}，机器计数仍为 ${m.machine.edits}/${m.machine.words}（未改写原词串）。`;
           }
           rebuildTilesAndTape();
           updateUnlock();
@@ -252,14 +255,15 @@ export function buildMontrealScene(engine) {
       });
     }
 
+    // Pure diegetic lab alignment tally slip (tutorial disclaimer stays in HUD inspector & L1/L2 drawer!)
     const tapeTex = createWorldTextTexture(THREE, [
-      `自拟教学词串 (非历史)`,
+      '词级转写校勘回执',
       sample.label,
-      `左栏·人工：${manual.edits}/${manual.words} (${Math.round(manual.rate * 100)}%)`,
-      `右栏·机器：${machine.edits}/${machine.words} (${Math.round(machine.rate * 100)}%)`,
+      `人工对齐：${manual.edits}/${manual.words} (${Math.round(manual.rate * 100)}%)`,
+      `机器最优：${machine.edits}/${machine.words} (${Math.round(machine.rate * 100)}%)`,
       manual.edits === machine.edits ? '✓ 已追平最优对齐' : '○ 存在错位待留空',
-      state.pairedVoice ? '✓ 语音夹已配对' : '○ 待配对语音夹',
-      state.pairedVideo ? '✓ 视频夹已配对' : '○ 待配对视频夹'
+      state.pairedVoice ? '✓ 语音档案已归档' : '○ 语音档案待核对',
+      state.pairedVideo ? '✓ 视频档案已归档' : '○ 视频档案待核对'
     ], { typeRole: 'type.typewriter', era, width: 420, height: 390, bg: '#EFEBE0', fg: '#090705', accent: '#122E4D', fontSize: 33, padding: 20 });
     tapeMat.map = tapeTex;
     tapeMat.needsUpdate = true;
@@ -271,20 +275,22 @@ export function buildMontrealScene(engine) {
 
   engine.registerInteractable(sampleBtnShell, {
     id: 'montreal.switch_sample',
-    label: '切换教学样本（漏词 / 插入词）',
+    name: '对照样本索引卡（自拟教学词串）',
+    label: '在漏词（样本 A）与插入词（样本 B）间切换，观察机器最少编辑数重算',
     onActivate: () => {
       state.sampleIndex = (state.sampleIndex + 1) % SAMPLES.length;
       state.gapIndex = null;
       engine.audio.playCue('paper_flip');
       const m = getMetrics();
-      state.subtitle = `已切换至 ${m.sample.label}：机器最少编辑数重算为 ${m.machine.edits}/${m.machine.words}（历史记录夹数值保持不变）。`;
+      state.subtitle = `已切换至 ${m.sample.label}（自拟教学词串，不冒充历史录音）：机器最少编辑数重算为 ${m.machine.edits}/${m.machine.words}（历史记录夹数值保持不变）。`;
       rebuildTilesAndTape();
     }
   });
 
   engine.registerInteractable(formulaShell, {
     id: 'montreal.formula',
-    label: '翻看编辑距离算式（L1）',
+    name: '词错率定义式卡（WER · L1）',
+    label: '查看编辑距离算式与“移动人工空位不改原词串”原理',
     onActivate: () => {
       state.showFormula = !state.showFormula;
       engine.audio.playCue('paper_flip');
@@ -294,7 +300,8 @@ export function buildMontrealScene(engine) {
 
   engine.registerInteractable(folderVoiceShell, {
     id: 'montreal.pair_voice',
-    label: '配对 Android 语音服务历史记录夹（矩形槽：23%→21%→18%）',
+    name: 'VOICE 语音档案盒（23%→21%→18%）',
+    label: '核对并归档 Android 语音服务词错率历史记录（原书 p.69）',
     onActivate: () => {
       if (state.selectedFolder === 'video') {
         state.lastMismatch = 'cross_task';
@@ -308,7 +315,7 @@ export function buildMontrealScene(engine) {
       folderVoiceShell.position.y = deskY + 0.062;
       engine.audio.playCue('tile_snap');
       engine.emit('montreal.folder_paired', { task: 'voice' });
-      state.subtitle = '矩形槽卡合确认：Android 语音服务旧基线约 23% → 新模型 21% → 两周后 18%（p.69）。';
+      state.subtitle = '矩形槽卡合确认（p.69）：Jaitly 远程训练不到一周就把词错率压至 21%（击败 Android 线上 23%），两周后再降至 18%；Vanhoucke 坦言“我们原以为双方根本不在一个量级，结果并不是”。';
       rebuildTilesAndTape();
       updateUnlock();
     }
@@ -316,13 +323,14 @@ export function buildMontrealScene(engine) {
 
   engine.registerInteractable(folderVideoShell, {
     id: 'montreal.pair_video',
-    label: '配对 YouTube 视频检索历史记录夹（斜切槽：53%→48%）',
+    name: 'VIDEO 视频检索档案盒（53%→48%）',
+    label: '核对并归档 YouTube 视频检索独立任务历史记录（原书 p.69）',
     onActivate: () => {
       state.pairedVideo = true;
       folderVideoShell.position.y = deskY + 0.008;
       engine.audio.playCue('tile_snap');
       engine.emit('montreal.folder_paired', { task: 'video' });
-      state.subtitle = '斜切槽卡合确认：YouTube 视频词检索旧基线约 53% → 48%（独立任务分母，p.69）。';
+      state.subtitle = '斜切槽卡合确认（p.69）：Jaitly 趁势训出第二套网络检索 YouTube 视频里的特定口语词（如精确定位说出 “surprise” 的时刻），暑期结束前将错率从 53% 降至 48%（独立分母）。';
       rebuildTilesAndTape();
       updateUnlock();
     }
@@ -330,18 +338,20 @@ export function buildMontrealScene(engine) {
 
   engine.registerInteractable(orgShell, {
     id: 'montreal.org_card',
-    label: '核对数据规模（3h/12h/2000h）与机构流向（IBM/RIM/Google）',
+    name: '数据规模与机构动向记录（原书 p.67–69）',
+    label: '查看 3h→12h→2000h 讨论与 IBM / RIM / Google 三方流向',
     onActivate: () => {
       state.showOrgCard = !state.showOrgCard;
       engine.audio.playCue('paper_flip');
       engine.emit('montreal.org_checked', {});
-      state.subtitle = '规模与流向：多伦多 3h → 微软 12h → Google 讨论 2000h 提问；Mohamed 赴 IBM，黑莓 RIM 婉拒，Google 的 Will Neveitt 购置加州 GPU 供 Jaitly 蒙特利尔远程训练。';
+      state.subtitle = '机构分化与 2000 小时豪赌（p.67–69）：Mohamed 赴 IBM 沃森；黑莓 RIM 错失触屏后又婉拒语音识别；Google 会上被问能否训 2000 小时（多伦多 3h、微软 12h），Jaitly 写信问 Hinton，对方回“没人试过，但我看不出为什么行不通”。';
     }
   });
 
   engine.registerInteractable(nextBagShell, {
     id: 'montreal.next_android',
-    label: '携带 18% 低错模型进入工位四（Android 上线核验）',
+    name: '18% 低错模型转交封袋（寄往山景城）',
+    label: '携带 18% 低错模型前往下一幕：Android 上线核验台',
     onActivate: () => {
       if (!nextBagShell.visible) return;
       engine.switchScene('android');
@@ -352,7 +362,8 @@ export function buildMontrealScene(engine) {
   if (refs.lamp) {
     engine.registerInteractable(refs.lamp, {
       id: 'montreal.toggle_lamp',
-      label: '按动左侧建筑师台灯开关',
+      name: '左侧建筑师台灯',
+      label: '按动台灯黄铜开关，切换桌面暖光照明',
       onActivate: () => {
         const on = refs.lamp.userData.toggle();
         state.lampOn = on;
@@ -369,47 +380,51 @@ export function buildMontrealScene(engine) {
 
   engine.registerInteractable(monShell, {
     id: 'montreal.monitor',
-    label: '查验远端加州 GPU 终端连接状态（PING）',
+    name: '远端加州 GPU 终端显示器',
+    label: '发送心跳检测（PING），查看蒙特利尔远程连接加州机器背景',
     onActivate: () => {
       state.monitorPings++;
       state.monPulse = 1.0;
       state.interactions++;
       engine.audio.playCue('key_clack');
       engine.emit('montreal.monitor_pinged', { pings: state.monitorPings });
-      state.subtitle = `远端 SSH 终端心跳 #${state.monitorPings} 正常（p.68）：Jaitly 在蒙特利尔远程登录 Will Neveitt 藏在加州办公室打印机后的 GPU 机器运行训练。`;
+      state.subtitle = `远端 SSH 心跳 #${state.monitorPings}（p.68）：Will Neveitt 购机后离职，法裔继任者 Vanhoucke 怕 GPU 风扇狂响惹同事拔电源，特意把机器藏在打印机后让大家怪打印机吵——Google 全球数十万台数据中心服务器里偏偏没有一块 GPU。`;
     }
   });
 
   engine.registerInteractable(fgKb, {
     id: 'montreal.keyboard',
-    label: '敲击工位机械键盘与鼠标',
+    name: '工位机械键盘与鼠标',
+    label: '试敲键盘，向远端加州显卡发送语音训练脚本指令',
     onActivate: () => {
       state.kbPulse = 1.0;
       state.interactions++;
       engine.audio.playCue('key_clack');
-      state.subtitle = '咔哒咔哒——在蒙特利尔本地键盘输入命令，远程驱动三千公里外加州办公室里的 GPU 完成语音识别词级训练。';
+      state.subtitle = '咔哒咔哒（p.68–70）：从计算生物学转行的 Jaitly 在蒙特利尔独自敲代码到每晚十一二点，回家再彻夜照顾肠绞痛的新生儿，却说“这让人上瘾，因为结果一直在变好”。';
     }
   });
 
   engine.registerInteractable(tapeShell, {
     id: 'montreal.receipt_tape',
-    label: '查看木盘右格校勘回执单摘要',
+    name: '木盘右格校勘回执单（自拟教学词串）',
+    label: '读取当前人工对齐与机器最少编辑数摘要（非历史录音）',
     onActivate: () => {
       state.interactions++;
       engine.audio.playCue('paper_flip');
       const m = getMetrics();
-      state.subtitle = `校勘回执单（自拟教学词串）：当前 ${m.sample.label}，左栏人工 ${m.manual.edits}/${m.manual.words}，右栏恒定机器最少编辑 ${m.machine.edits}/${m.machine.words}。`;
+      state.subtitle = `校勘回执单（自拟教学词串，不冒充历史录音）：当前 ${m.sample.label}，人工对齐 ${m.manual.edits}/${m.manual.words}，恒定机器最少编辑 ${m.machine.edits}/${m.machine.words}。`;
     }
   });
 
   if (refs.calendar) {
     engine.registerInteractable(refs.calendar, {
       id: 'montreal.calendar',
-      label: '查看墙面 2011 年 10 月挂历时间锚点',
+      name: '2011 年 7 月暑期墙面挂历',
+      label: '查看 2011 年夏蒙特利尔不到一周降至 21%、再过两周降至 18%（合计不到三周）的时间锚点（p.68–69）',
       onActivate: () => {
         state.interactions++;
         engine.audio.playCue('paper_flip');
-        state.subtitle = '2011 年 10 月（p.68–69）：借助加州远端 GPU，语音服务词错率从约 23% 降至 21%，仅隔两周又降到 18%，成为工程界公认的分水岭。';
+        state.subtitle = '2011 年暑期蒙特利尔日程（p.67–69）：因正在办美国绿卡拿不到美国工签、妻子又刚分娩，Jaitly 短访加州装好机器后回到蒙特利尔远程奋战——不到一周词错率降至 21%（击败 Android 线上 23%），再过两周压至 18%（合计不到三周），暑期结束前还完成了 YouTube 视频检索。';
       }
     });
   }
@@ -417,11 +432,12 @@ export function buildMontrealScene(engine) {
   if (refs.bookshelf) {
     engine.registerInteractable(refs.bookshelf, {
       id: 'montreal.bookshelf',
-      label: '查看右侧蒙特利尔实验室文献架',
+      name: '右侧蒙特利尔实验室文献架',
+      label: '查看深度学习语音识别走向多机构竞争的行业背景',
       onActivate: () => {
         state.interactions++;
         engine.audio.playCue('book_thump');
-        state.subtitle = '多伦多/蒙特利尔研究文献架（p.67–69）：Mohamed 前往 IBM、黑莓 RIM 婉拒，Google 率先购置 GPU 验证深度语音模型。';
+        state.subtitle = '多伦多杂物间实验室的连锁反应（p.67）：与 Dahl 挤在杂物间改造办公室里的 Jaitly、赴 IBM 的 Mohamed 与在微软破局的 Dahl，在两年内接连撼动三大巨头，唯独黑莓 RIM 错失浪潮。';
       }
     });
   }

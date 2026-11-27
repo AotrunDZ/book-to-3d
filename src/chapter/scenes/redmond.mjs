@@ -53,7 +53,7 @@ export function buildRedmondScene(engine) {
     leftClipPulse: 0,
     rightClipPulse: 0,
     interactions: 0,
-    subtitle: '2009 年 11 月 · 雷德蒙德 99 号楼（邓力视角）：可点按站立桌旁的来访研究者、共用键盘与草稿本，或点击“MATLAB 原型”对照卡。'
+    subtitle: '2009 年 11 月 · 微软雷德蒙德 99 号楼（邓力视角）：Hinton 因四十年背伤无法久坐或乘机，坐大巴躺平到布法罗办签、再坐近三天火车赴西雅图，邓力特意提前备好站立桌。点按来访者、共用键盘、草稿本或 MATLAB 原型卡查看原书故事。'
   };
 
   // --- Subphase 1: 2009 Standing Desk & Shared Mechanical Keyboard ---
@@ -117,10 +117,11 @@ export function buildRedmondScene(engine) {
   matlabShell.position.set(0.32, deskY, -0.06);
   phase2009.add(matlabShell);
 
+  // Pure diegetic Summer 2010 intern schedule card (NO "点击切换至 Dahl 视角" UI text on physical paper!)
   const yearTex = createWorldTextTexture(THREE, [
-    '2010 年夏 · 切换至 Dahl 机柜 →',
-    '（点击切换至 Dahl 视角）'
-  ], { typeRole: 'type.body_print', era: 'D', width: 420, height: 135, bg: '#E3D7BC', fg: '#0E0B09', accent: '#1C3C61', fontSize: 29, padding: 16 });
+    'SUMMER 2010 · BLDG 99',
+    'George Dahl 暑期 GPU 排程单'
+  ], { typeRole: 'type.body_print', era: 'D', width: 420, height: 135, bg: '#E3D7BC', fg: '#0E0B09', accent: '#1C3C61', fontSize: 28, padding: 16 });
   const yearCardShell = buildAngledCardStand(THREE, {
     id: 's2.year_card_2010', era: 'D', width: 0.38, depth: 0.135, tilt: 0.42,
     cardMat: createRoleMaterial(THREE, 'paper.card.envelope', 'D', { map: yearTex }),
@@ -181,12 +182,13 @@ export function buildRedmondScene(engine) {
   bpShell.position.set(0.52, deskY + 0.086, -0.32);
   phase2010.add(bpShell);
 
+  // Pure diegetic 2010 budget memo & CA postal folder (book citations & action prompts live in HUD inspector!)
   const procTex = createWorldTextTexture(THREE, [
-    '采购分歧侧页 (p.65–66)',
-    'Acero：反对一万美元GPU',
-    'Hinton：普通卡扛不住多日',
-    'Lee 回忆：早来一年难获批'
-  ], { typeRole: 'type.body_print', era, width: 480, height: 220, bg: '#EFEBE0', fg: '#0E0B09', fontSize: 31, padding: 16 });
+    '2010 · GPU 预算备忘录',
+    'Acero：质疑约一万美元预算',
+    'Hinton：普通卡扛不住多日训练',
+    'Lee 事后评：早来一年难获批'
+  ], { typeRole: 'type.body_print', era, width: 480, height: 220, bg: '#EFEBE0', fg: '#0E0B09', fontSize: 30, padding: 16 });
   const procShell = buildAngledCardStand(THREE, {
     id: 's2.procurement_card', era, width: 0.31, depth: 0.145, tilt: 0.60,
     cardMat: createRoleMaterial(THREE, 'paper.card.matte', era, { map: procTex }),
@@ -197,7 +199,7 @@ export function buildRedmondScene(engine) {
 
   const nfTex = createWorldTextTexture(THREE, [
     '2010 秋 · 加州来信档案袋',
-    'Will Neveitt → Hinton (蒙特利尔)'
+    'Will Neveitt → G. Hinton'
   ], { typeRole: 'type.body_print', era, width: 480, height: 150, bg: '#E3D7BC', fg: '#0E0B09', accent: '#6E1E17', fontSize: 30, padding: 16 });
   const nextFolderShell = buildAngledCardStand(THREE, {
     id: 's2.next_folder_ca', era, width: 0.31, depth: 0.125, tilt: 0.44,
@@ -220,7 +222,7 @@ export function buildRedmondScene(engine) {
         `总耗时：${run.total} 单位`,
         `时间窗内：${countInWindow(run, 9)} / 8 条`,
         '识别正确率：不变'
-      ] : [title, '等待拉动投料推杆', '8 条同批号任务就绪'];
+      ] : [title, '批号：8 条语音训练任务', '状态：待排程记录'];
       return createWorldTextTexture(THREE, lines, {
         typeRole: 'type.typewriter', era, width: 400, height: 340, bg: '#EFEBE0', fg: '#14110E', accent: '#1C3C61', fontSize: 30, padding: 20
       });
@@ -231,10 +233,10 @@ export function buildRedmondScene(engine) {
     rightMat.needsUpdate = true;
 
     const bpTex = createWorldTextTexture(THREE, [
-      '可选 · 2-3-1 训练示意台',
-      `训练轮数：${state.backpropEpochs} 轮`,
-      state.backpropLoss !== null ? `测试损失：${state.backpropLoss.toFixed(4)}` : '点击运行真实反向传播',
-      '非“声学模型+HMM”完整系统'
+      '2-3-1 微型网络实验卡',
+      `已迭代轮数：${state.backpropEpochs} 轮`,
+      state.backpropLoss !== null ? `测试损失：${state.backpropLoss.toFixed(4)}` : '测试损失：待测',
+      '单模块反向传播记录'
     ], { typeRole: 'type.typewriter', era, width: 460, height: 220, bg: '#EFEBE0', fg: '#0E0B09', accent: '#1C3C61', fontSize: 30, padding: 16 });
     bpMat.map = bpTex;
     bpMat.needsUpdate = true;
@@ -242,19 +244,21 @@ export function buildRedmondScene(engine) {
 
   engine.registerInteractable(matlabShell, {
     id: 'redmond.check_matlab',
-    label: '翻看 2009 站立桌 MATLAB 原型对照卡',
+    name: '2009 站立桌 MATLAB 原型记录卡',
+    label: '核对“约 10 页 MATLAB 原型”结论并解锁 2010 年夏交接单',
     onActivate: () => {
       state.matlabChecked = true;
       yearCardShell.visible = true;
       engine.audio.playCue('paper_flip');
       engine.emit('redmond.matlab_checked', {});
-      state.subtitle = '约 10 页 MATLAB 原型已能工作，但尚未超越领先系统。点击右侧亮起的“2010 年夏 · 年份卡”切至 Dahl 的 GPU 机柜。';
+      state.subtitle = '不到 10 页的 MATLAB 原型大多出自 Hinton 之手，邓力赞叹其“逐行都清晰”（p.64）；虽尚未超越领先系统，但已证明神经网络可随数据增长持续变强，缺的只剩 GPU 算力。点击右侧“2010 暑期排程单”切至 Dahl 的 GPU 机柜。';
     }
   });
 
   engine.registerInteractable(yearCardShell, {
     id: 'redmond.enter_2010',
-    label: '点击 2010 年夏年份卡，切至 Dahl GPU 机柜',
+    name: '2010 年夏 Dahl 暑期 GPU 排程单',
+    label: '切至 2010 年夏 Dahl 视角，开启 GPU 批量训练机柜实验',
     onActivate: () => {
       if (!state.matlabChecked) return;
       state.subphase = '2010_gpu';
@@ -262,14 +266,15 @@ export function buildRedmondScene(engine) {
       phase2010.visible = true;
       engine.audio.playCue('slide_click');
       engine.emit('redmond.switched_to_dahl', {});
-      state.subtitle = '2010 年夏 · 雷德蒙德机柜（Dahl 第一人称视角）：先拉动左侧金属投料推杆，用单路通道送入 8 条同批号任务条。';
+      state.subtitle = '2010 年夏 · 雷德蒙德 GPU 机柜（George Dahl 视角，p.65–66）：邓力力排众议购入约一万美元的专用 Nvidia GPU 卡与同等价位配套服务器，Dahl 正准备在约 12 小时微软 Bing 真实语音上冲刺。先拉动左侧金属投料推杆运行单路通道。';
       refreshReceipts();
     }
   });
 
   engine.registerInteractable(feedLeverShell, {
     id: 'redmond.pull_feed',
-    label: '拉动实体投料推杆（将 8 条同批号任务送入当前通道）',
+    name: '实体投料推杆',
+    label: '拉动推杆，将 8 条同批号语音任务送入当前通道排程',
     onActivate: () => {
       if (state.subphase !== '2010_gpu') return;
       state.leverTarget = state.leverTarget < 0 ? 0.36 : -0.34;
@@ -284,7 +289,7 @@ export function buildRedmondScene(engine) {
         if (state.rightRun.lanes !== state.leftRun.lanes) {
           nextFolderShell.visible = true;
           engine.emit('redmond.parallel_compared', { left: state.leftRun.total, right: state.rightRun.total });
-          state.subtitle = `对比完成！左夹（${state.leftRun.lanes} 路）时间窗完成 ${countInWindow(state.leftRun, 9)}/8，右夹（${res.lanes} 路）完成 ${countInWindow(res, 9)}/8（识别正确率不变）。点击右侧加州来信档案袋进入蒙特利尔。`;
+          state.subtitle = `并行破局（p.66–67）：左夹单路仅完成 ${countInWindow(state.leftRun, 9)}/8，右夹 ${res.lanes} 路并行完成 ${countInWindow(res, 9)}/8！凭 GPU 算力，Dahl 在数月内超越了微软十余年打造的所有在研语音系统。点击右侧加州来信档案袋进入蒙特利尔。`;
         } else {
           engine.emit('redmond.same_channel_rerun', { lanes: res.lanes });
           state.subtitle = `通道未变（仍为 ${res.lanes} 路），左右两张回条在时间窗内产出完全相同。请扳动并行拨杆切换并行度后再试。`;
@@ -296,7 +301,8 @@ export function buildRedmondScene(engine) {
 
   engine.registerInteractable(switchShell, {
     id: 'redmond.toggle_lanes',
-    label: '扳动通道拨杆（切换单路 1x / 多路并行 4x）',
+    name: '并行通道拨杆盒',
+    label: '扳动金属拨杆，在单路（1x）与多路并行（4x）间切换',
     onActivate: () => {
       if (state.subphase !== '2010_gpu') return;
       state.lanes = state.lanes === 1 ? 4 : 1;
@@ -308,7 +314,8 @@ export function buildRedmondScene(engine) {
 
   engine.registerInteractable(bpShell, {
     id: 'redmond.train_backprop',
-    label: '可选：运行 2-3-1 原型训练示意台（真实反向传播）',
+    name: '2-3-1 微型网络实验卡（可选教学演示）',
+    label: '运行 12 轮真实反向传播训练并刷新独立测试损失（非完整声学+HMM系统）',
     onActivate: () => {
       if (state.subphase !== '2010_gpu') return;
       state.backpropEpochs = state.backpropEpochs === 0 ? 12 : state.backpropEpochs + 12;
@@ -329,17 +336,19 @@ export function buildRedmondScene(engine) {
 
   engine.registerInteractable(procShell, {
     id: 'redmond.read_procurement',
-    label: '可选：翻看 GPU 投入分歧与 Peter Lee 预算回忆侧页',
+    name: '2010 GPU 预算备忘录（原书 p.65–66）',
+    label: '查看 Acero、Hinton 与 Peter Lee 关于 GPU 投入分歧的完整回忆',
     onActivate: () => {
       if (state.subphase !== '2010_gpu') return;
       engine.audio.playCue('paper_flip');
-      state.subtitle = '采购侧页（p.65–66）：Alex Acero 反对购买约一万美元 GPU，Hinton 坚持专用卡才扛得住多日训练；Peter Lee 事后回忆若早来一年项目或难获批（数据规模由 3h 增至 12h）。';
+      state.subtitle = '预算风波（p.65–66）：邓力上司 Alex Acero（日后执掌苹果 Siri）反对买 1 万美元 GPU，叫他去 Fry’s 买便宜显卡；Hinton 致信激将“我们是经费充裕的加拿大大学，不是穷酸的卖软件公司”；新任院长 Peter Lee（原 CMU 计算机系主任）见表大惊，坦言早来一年项目恐难获批。';
     }
   });
 
   engine.registerInteractable(nextFolderShell, {
     id: 'redmond.next_montreal',
-    label: '打开 Will Neveitt 致 Hinton 加州来信档案袋，进入蒙特利尔工位',
+    name: '2010 秋加州来信档案袋（Will Neveitt → Hinton）',
+    label: '打开来信档案袋，前往下一幕：2011 蒙特利尔工位',
     onActivate: () => {
       if (!nextFolderShell.visible) return;
       engine.switchScene('montreal');
@@ -349,57 +358,62 @@ export function buildRedmondScene(engine) {
   // Rich tactile prop interactions for 2009 standing desk & 2010 GPU rack!
   engine.registerInteractable(standFig, {
     id: 'redmond.visiting_figure',
-    label: '向站立桌旁的来访研究者致意（2009 年 11 月背景）',
+    name: '站立桌旁的 Geoffrey Hinton',
+    label: '了解 Hinton 四十年背伤、大巴装睡与近三天火车赴雷德蒙德的经历（p.62–63）',
     onActivate: () => {
       if (state.subphase !== '2009_standing') return;
       state.nodPulse = 1.0;
       state.interactions++;
       engine.audio.playCue('paper_flip');
-      state.subtitle = '雷德蒙德 99 号楼站立桌（2009 年 11 月，p.63）：因背部旧伤不宜久坐，邓力特意提前备好站立式办公桌，方便来访的 Hinton 并肩讨论并编写原型。';
+      state.subtitle = 'Hinton 赴约之路（p.62–63）：四十年前替母亲搬砖块蓄热取暖器伤了椎间盘，无法坐着开车或乘机；他躺在大巴后排装睡到布法罗办签、坐近三天火车抵西雅图，再平躺出租车跨过华盛顿湖浮桥来到 99 号楼。';
     }
   });
 
   engine.registerInteractable(kbShell, {
     id: 'redmond.keyboard',
-    label: '试敲共用机械键盘与鼠标',
+    name: '共用机械键盘与鼠标',
+    label: '试敲共用键盘，还原邓力凑到同一张键盘上与 Hinton 抢敲代码的名场面（p.64）',
     onActivate: () => {
       if (state.subphase !== '2009_standing') return;
       state.kbPulse = 1.0;
       state.interactions++;
       engine.audio.playCue('key_clack');
       engine.emit('redmond.keyboard_typed', {});
-      state.subtitle = '咔哒咔哒——共用机械键盘（p.63）：两人轮流敲入并调试约 10 页 MATLAB 原型代码，证明思路可行，但距离超越领先语音系统还差算力与规模。';
+      state.subtitle = '咔哒咔哒（p.64）：兴奋的邓力竟在 Hinton 敲代码时直接伸手在同一张键盘上跟着敲！Hinton 哭笑不得：“我习惯说话被打断，但不习惯敲代码时被别人在同一张键盘上插手。”';
     }
   });
 
   engine.registerInteractable(leftPadGroup, {
     id: 'redmond.left_notepad',
-    label: '翻看站立桌左侧草稿本与钢笔',
+    name: '站立桌草稿本与蓝钢笔',
+    label: '翻阅 99 号楼“密码连环套”官僚插曲与 2010 年学生接力访问计划（p.63–65）',
     onActivate: () => {
       if (state.subphase !== '2009_standing') return;
       state.penPulse = 1.0;
       state.interactions++;
       engine.audio.playCue('pen_tap');
-      state.subtitle = '站立桌访问备忘（p.64）：记有 2010 年 Mohamed 与 Dahl 接力赴雷德蒙德访问的排期，为后续 GPU 大规模实验铺路。';
+      state.subtitle = '微软官僚插曲（p.63–65）：领内网密码要打公司座机、座机又要密码，四楼技术支持给了 1 天临时密码，一听 Hinton 要待不止一天当场收回；纸下还记着 2010 年 Mohamed 与 Dahl 错峰接力访美计划。';
     }
   });
 
   engine.registerInteractable(rackShell, {
     id: 'redmond.gpu_rack',
-    label: '巡检 2010 GPU 训练机柜负载与指示灯',
+    name: '2010 专用 Nvidia GPU 训练机柜',
+    label: '触发指示灯巡检，了解游戏显卡现成算力与 Dahl 用 12 小时 Bing 语音破局（p.64–66）',
     onActivate: () => {
       if (state.subphase !== '2010_gpu') return;
       state.rackPulse = 1.0;
       state.interactions++;
       engine.audio.playCue('rack_hum');
       engine.emit('redmond.rack_inspected', { lanes: state.lanes });
-      state.subtitle = '专用 GPU 训练机柜（2010 年夏，p.65–66）：相比消费级显卡，专用卡能连续数日稳定跑完深层语音训练，训练语料也由 3 小时增至 12 小时。';
+      state.subtitle = '现成 GPU 算力（p.64–67）：不同于 Yann LeCun 90 年代自造芯片，Nvidia 为《光环》《GTA》造的 GPU 是现成现货；邓力评价 Dahl“不太懂语音，但懂 GPU”，他在约 12 小时 Bing 嘈杂语音上连跑数日，超越微软内部所有其他在研语音系统、数月追平科技巨头十余年积累。';
     }
   });
 
   engine.registerInteractable(leftClip, {
     id: 'redmond.receipt_left',
-    label: '轻翻左夹首轮回条夹板',
+    name: '左夹 · 首轮回条立夹',
+    label: '轻翻左夹，查看首轮通道排程完整读数',
     onActivate: () => {
       if (state.subphase !== '2010_gpu') return;
       state.leftClipPulse = 1.0;
@@ -413,7 +427,8 @@ export function buildRedmondScene(engine) {
 
   engine.registerInteractable(rightClip, {
     id: 'redmond.receipt_right',
-    label: '轻翻右夹次轮对照夹板',
+    name: '右夹 · 次轮对照立夹',
+    label: '轻翻右夹，查看次轮通道排程对照读数',
     onActivate: () => {
       if (state.subphase !== '2010_gpu') return;
       state.rightClipPulse = 1.0;
@@ -427,7 +442,8 @@ export function buildRedmondScene(engine) {
 
   engine.registerInteractable(rulerShell, {
     id: 'redmond.ruler',
-    label: '核对多日训练时间窗刻线尺（t = 9）',
+    name: '多日训练时间窗刻线尺（t = 9）',
+    label: '核对单路（3/8）与 4 路并行（8/8）的截止线吞吐对比',
     onActivate: () => {
       if (state.subphase !== '2010_gpu') return;
       state.interactions++;

@@ -27,26 +27,26 @@ export function buildWhistlerScene(engine) {
   });
   root.add(room);
 
-  // Seated colleague across the hotel conference table
+  // Geoffrey Hinton standing across the conference table (STYLE_CONTROL §5 & p.62–63: Hinton never sits due to his back injury; consistent grey-brown hair across scenes!)
   const colleague = createArchivalFigure(THREE, {
     id: 's0.colleague_figure',
     era,
     skinIndex: 0,
-    hairIndex: 2,
+    hairIndex: 3,
     clothesRole: 'fabric.suit',
     glasses: true,
     expression: 'attentive',
-    posture: 'sit',
-    hairStyle: 'parted'
+    posture: 'stand_desk',
+    hairStyle: 'swept'
   });
-  colleague.position.set(0.28, 0, -0.76);
-  colleague.rotation.y = -0.18;
+  colleague.position.set(0.06, 0, -0.96);
+  colleague.rotation.y = -0.10;
   root.add(colleague);
 
-  // Framed wooden hotel banquet chair behind colleague (not a bare grey slab!)
+  // Empty framed wooden hotel banquet chair pushed slightly aside (visual storytelling: Hinton stands beside the empty chair!)
   const chairGroup = new THREE.Group();
-  chairGroup.position.set(0.26, 0, -0.94);
-  chairGroup.rotation.y = -0.18;
+  chairGroup.position.set(0.68, 0, -0.96);
+  chairGroup.rotation.y = -0.45;
   const chairWood = createRoleMaterial(THREE, 'wood.varnished', era, { variant: 'dark' });
   const chairPad = createRoleMaterial(THREE, 'fabric.upholstery', era, { noProcedural: true });
   for (const cx of [-0.22, 0.22]) {
@@ -89,15 +89,15 @@ export function buildWhistlerScene(engine) {
     nodPulse: 0,
     penPulse: 0,
     interactions: 0,
-    subtitle: '2008 年 12 月 · 惠斯勒研讨会：会场灯光渐暗。可点按桌上台灯、咖啡杯、同行、会议夹探索细节，或点击联系纸片记下疑问进入下一幕。'
+    subtitle: '2008 年 12 月 11 日，惠斯勒希尔顿几乎空荡的研讨室：邓力在微软苦干三年才把语音准确率提高约 5%，此刻偶遇多伦多的 Geoff Hinton——对方直言“深度学习开始在语音上起作用了”。点按桌上物件回顾交锋，或点击联系纸片记下疑问进入数月后。'
   };
   const baseDeskPoolIntensity = rig.deskPool.intensity;
 
-  // Crisp matte contact slip mounted on low angled stand (zero washout, razor-sharp!)
+  // Pure diegetic 2008 conference contact slip (NO UI "[点击]" prompts printed on physical paper!)
   const slipTex = createWorldTextTexture(THREE, [
-    '惠斯勒会后联系纸片',
-    '深度学习用于语音识别？',
-    '［点击：背面勾下疑问］'
+    '2008.12 · 惠斯勒研讨会便笺',
+    '多伦多团队 · 深度学习语音识别',
+    '备忘：实验室外能否成立？'
   ], { typeRole: 'type.handwriting', era, width: 420, height: 220, bg: '#EFE8D8', fg: '#14110E', accent: '#1E3C5E', fontSize: 31, padding: 24 });
   const slipShell = buildAngledCardStand(THREE, {
     id: 's0.contact_slip', era, width: 0.36, depth: 0.19, tilt: 0.30,
@@ -109,7 +109,8 @@ export function buildWhistlerScene(engine) {
 
   engine.registerInteractable(slipShell, {
     id: 'whistler.pocket_slip',
-    label: '在联系纸片背面勾下疑问“实验室外能否成立？”并进入下一幕',
+    name: '惠斯勒会后联系纸片',
+    label: '在背面勾下疑问“实验室外能否成立？”并收入口袋，前往数月后的工作桌',
     onActivate: () => {
       state.marked = true;
       engine.audio.playCue('paper_flip');
@@ -122,7 +123,8 @@ export function buildWhistlerScene(engine) {
   if (refs.lamp) {
     engine.registerInteractable(refs.lamp, {
       id: 'whistler.toggle_lamp',
-      label: '按动研讨桌台灯黄铜开关',
+      name: '研讨桌台灯',
+      label: '按动黄铜开关，切换桌面暖光照明',
       onActivate: () => {
         const on = refs.lamp.userData.toggle();
         state.lampOn = on;
@@ -139,48 +141,52 @@ export function buildWhistlerScene(engine) {
 
   engine.registerInteractable(mug, {
     id: 'whistler.coffee_cup',
-    label: '轻端研讨会咖啡杯',
+    name: '会场咖啡杯与杯碟',
+    label: '轻端咖啡杯，了解邓力的出身背景与起初为何怀疑神经网络',
     onActivate: () => {
       state.mugPulse = 1.0;
       state.interactions++;
       engine.audio.playCue('ceramic_clink');
       engine.emit('whistler.mug_checked', {});
-      state.subtitle = '2008 年 12 月惠斯勒会场：咖啡已微凉。刚听完关于深层神经网络用于语音识别的报告，邓力仍在反复权衡。';
+      state.subtitle = '邓力（p.60–61）：生于中国、赴美深造、曾任滑铁卢大学教授，现为微软语音主力。他极健谈，但正忙于自研新语音算法，听完 Hinton 的话并不真信——神经网络此前几乎从未在真实任务上奏效。';
     }
   });
 
   engine.registerInteractable(colleague, {
     id: 'whistler.colleague',
-    label: '向对坐的与会学者致意（查看时代背景）',
+    name: '站立交谈的 Geoff Hinton',
+    label: '了解 1990 年代滑铁卢旧缘、背伤习惯站立以及当晚“你一定要试试”的坚持（p.61–62）',
     onActivate: () => {
       state.nodPulse = 1.0;
       state.interactions++;
       engine.audio.playCue('paper_flip');
       engine.emit('whistler.colleague_greeted', {});
-      state.subtitle = '会后交流（p.60–61）：多伦多团队带来神经网络语音识别的初步结果，但 2008 年主流语音学者普遍对神经网络仍持怀疑态度。';
+      state.subtitle = '与站立的 Hinton 重逢（p.61–62）：因四十年背伤旧疾他几乎从不坐下；90 年代初曾任邓力滑铁卢学生论文委员，此后十余年少往来。当晚他带着明确议程强调深层信念网络（DBN）能吃进更大数据，“你一定要试试”。';
     }
   });
 
   engine.registerInteractable(folderGroup, {
     id: 'whistler.folder_pen',
-    label: '翻看右侧会议议程夹与钢笔',
+    name: '会议议程夹与钢笔',
+    label: '查看 2008 年语音识别“错词多过对词、三年仅涨 5%”的僵局',
     onActivate: () => {
       state.penPulse = 1.0;
       state.interactions++;
       engine.audio.playCue('pen_tap');
       engine.emit('whistler.folder_checked', {});
-      state.subtitle = '2008 年 12 月 11 日惠斯勒研讨会记录夹：传统语音识别长期依赖隐马尔可夫模型（HMM），尚未出现真正撼动基线的新范式。';
+      state.subtitle = '2008 年语音识别僵局（p.60–61）：商业听写软件卖了十余年仍常常错词多过对词，进展如冰川般缓慢；邓力的微软团队整整三年才把最新系统准确率提高约 5%。';
     }
   });
 
   if (refs.framedPrint) {
     engine.registerInteractable(refs.framedPrint, {
       id: 'whistler.framed_print',
-      label: '查看墙面惠斯勒山地风景挂画',
+      name: '墙面惠斯勒雪山挂画',
+      label: '查看 NIPS 惠斯勒会后研讨会与 2010 冬奥会背景',
       onActivate: () => {
         state.interactions++;
         engine.audio.playCue('slide_click');
-        state.subtitle = '加拿大不列颠哥伦比亚省惠斯勒（Whistler，p.60）：每年冬季汇聚机器学习研究者的会议举办地。';
+        state.subtitle = '加拿大惠斯勒（p.60）：即将承办 2010 冬奥会滑雪赛场的雪山小镇；每年 NIPS 温哥华主会后，数百名 AI 学者都会来此参加两天更私密的研讨与走廊长谈。';
       }
     });
   }
@@ -192,9 +198,9 @@ export function buildWhistlerScene(engine) {
     role: '邓力',
     root,
     enter({ immediate = false } = {}) {
-      engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -14, distance_m: 1.65, roll_deg: 0 }, {
-        pos: [0, 1.24, 1.32],
-        lookAt: [0.02, deskY + 0.16, -0.14],
+      engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -10, distance_m: 1.78, roll_deg: 0 }, {
+        pos: [0, 1.44, 1.50],
+        lookAt: [0.02, deskY + 0.34, -0.14],
         immediate
       });
     },
@@ -282,17 +288,17 @@ export function buildFollowupScene(engine) {
     mugPulse: 0,
     penPulse: 0,
     interactions: 0,
-    subtitle: '数月后 · 邓力的工作桌：点击多伦多寄来的牛皮纸封套拆封核查，也可点按台灯、笔记、咖啡杯与书架探索细节。'
+    subtitle: '2009 年夏至秋 · 邓力的工作桌：数月后邓力补读神经语音论文并提议再办研讨会，Hinton 随即寄来 Mohamed 与 Dahl 的论文初稿——声称约 3 小时语音即追平最佳系统。邓力不敢相信，索要了原始测试数据，点击左侧牛皮纸封套拆封核查。'
   };
   const baseDeskPoolIntensity = rig.deskPool.intensity;
 
-  // Matte dark-ink manila envelope on angled 24-deg stand (eliminates perspective squash on CJK strokes!)
+  // Pure diegetic 2009 Toronto postal manila envelope (ZERO "[点击拆封]" printed on physical paper!)
   const envTex = createWorldTextTexture(THREE, [
     '',
+    'FROM: U. OF TORONTO',
     '多伦多实验资料封套',
-    'Hinton · Mohamed · Dahl',
-    '［点击拆封］'
-  ], { typeRole: 'type.body_print', era, width: 460, height: 260, bg: '#E3D7BC', fg: '#100D0A', accent: '#100D0A', fontSize: 33, padding: 20 });
+    'Hinton · Mohamed · Dahl'
+  ], { typeRole: 'type.body_print', era, width: 460, height: 260, bg: '#E3D7BC', fg: '#100D0A', accent: '#100D0A', fontSize: 31, padding: 20 });
   const envShell = buildAngledCardStand(THREE, {
     id: 's1.envelope', era, width: 0.37, depth: 0.23, tilt: 0.42,
     cardMat: createRoleMaterial(THREE, 'paper.card.envelope', era, { map: envTex }),
@@ -305,18 +311,18 @@ export function buildFollowupScene(engine) {
   envShell.add(clasp);
   root.add(envShell);
 
-  // Crisp angled matte result card with high-contrast charcoal/oxblood typography
+  // Pure diegetic data sheet front & back (NO "点击翻面" UI text printed on paper!)
   const frontTex = createWorldTextTexture(THREE, [
-    '多伦多原始测试记录',
-    '论文结论：取得相近表现',
-    '（点击翻面核查采样条件）'
+    '多伦多原始测试记录（正面）',
+    '任务：实验室语音识别测试',
+    '摘要：与领先系统表现相近'
   ], { typeRole: 'type.typewriter', era, width: 480, height: 300, bg: '#EFEBE0', fg: '#100D0A', fontSize: 30, padding: 22 });
   const backTex = createWorldTextTexture(THREE, [
-    '背面 · 采样条件核验',
+    '背面 · 采样条件记录',
     '■ 约 3 小时实验室录音',
     '■ 计量单位：音素 (PER)',
     '□ 日常录音：［ 空白 ］',
-    '质疑：未必适用日常语音'
+    '备注：真实日常语音待检验'
   ], { typeRole: 'type.typewriter', era, width: 480, height: 300, bg: '#EAE3D0', fg: '#100D0A', accent: '#6E1E17', fontSize: 29, padding: 20 });
   const cardMat = createRoleMaterial(THREE, 'paper.card.matte', era, { map: frontTex });
   const cardShell = buildAngledCardStand(THREE, {
@@ -327,7 +333,7 @@ export function buildFollowupScene(engine) {
   cardShell.visible = false;
   root.add(cardShell);
 
-  const slotTex = createWorldTextTexture(THREE, ['日常录音验证槽', '［ 空白 · 待验证 ］'], {
+  const slotTex = createWorldTextTexture(THREE, ['日常口语归档槽', '［ 尚无记录 ］'], {
     typeRole: 'type.typewriter', era, width: 340, height: 130, bg: '#D6D8DA', fg: '#100D0A', accent: '#6E1E17', fontSize: 30, padding: 16
   });
   const slotShell = buildAngledCardStand(THREE, {
@@ -339,10 +345,11 @@ export function buildFollowupScene(engine) {
   slotShell.visible = false;
   root.add(slotShell);
 
+  // Pure diegetic November 2009 Redmond visitor itinerary slip (NO "点击进入工位二 →" button text on paper!)
   const ticketTex = createWorldTextTexture(THREE, [
-    '2009-11 · 雷德蒙德 99 号楼',
-    '点击进入工位二 →'
-  ], { typeRole: 'type.body_print', era, width: 400, height: 140, bg: '#E3D7BC', fg: '#100D0A', accent: '#1C3C61', fontSize: 29, padding: 16 });
+    '2009-11 · 受邀访问日程笺',
+    '微软研究院 · 雷德蒙德 99 号楼'
+  ], { typeRole: 'type.body_print', era, width: 420, height: 140, bg: '#E3D7BC', fg: '#100D0A', accent: '#1C3C61', fontSize: 27, padding: 16 });
   const ticketShell = buildAngledCardStand(THREE, {
     id: 's1.next_ticket_2009', era, width: 0.34, depth: 0.13, tilt: 0.40,
     cardMat: createRoleMaterial(THREE, 'paper.card.envelope', era, { map: ticketTex }),
@@ -354,20 +361,22 @@ export function buildFollowupScene(engine) {
 
   engine.registerInteractable(envShell, {
     id: 'followup.open_envelope',
-    label: '拆开多伦多实验资料封套',
+    name: '多伦多实验资料封套',
+    label: '拆开牛皮纸封套，核验邓力索要来的多伦多原始测试数据（p.62）',
     onActivate: () => {
       state.opened = true;
       cardShell.visible = true;
       envShell.position.x = -0.36;
       engine.audio.playCue('paper_flip');
       engine.emit('followup.envelope_opened', {});
-      state.subtitle = '已抽出多伦多原始数据表。注意右角翘起：点击卡片翻到背面，核对采样条件。';
+      state.subtitle = '初读多伦多论文初稿时，邓力觉得表述晦涩不够规范、“简直不敢相信他们拿到了和我一样的结果”（p.62），因此直接索要原始数据。点击桌中记录表翻到背面核查采样条件。';
     }
   });
 
   engine.registerInteractable(cardShell, {
     id: 'followup.flip_card',
-    label: '翻面核对背面“采样条件”与“日常录音”空槽',
+    name: '多伦多原始测试记录表',
+    label: '将记录表翻到背面，核查采样时长、音素单位（PER）与“日常录音”空槽',
     onActivate: () => {
       if (!state.opened) return;
       state.flipped = true;
@@ -377,13 +386,14 @@ export function buildFollowupScene(engine) {
       ticketShell.visible = true;
       engine.audio.playCue('tile_snap');
       engine.emit('followup.sampling_verified', { unit: 'PER', hours: 3, dailyEmpty: true });
-      state.subtitle = '背面显示仅约 3 小时实验室录音、按音素（PER）评估，“日常录音”栏为空。［史料注脚：邓力看过原始结果后认可其实验室表现，决定验证真实语音。］点击右侧日程夹前往雷德蒙德。';
+      state.subtitle = '亲查原始数据后邓力终于信服：它在约 3 小时实验室音素（PER）库上确实追平最佳系统，但“日常录音”栏仍为空白（p.62）。他当即决定邀请 Hinton 赴微软雷德蒙德用真实语音一验真章——点击右侧日程笺前往。';
     }
   });
 
   engine.registerInteractable(ticketShell, {
     id: 'followup.next_redmond',
-    label: '前往 2009 年 11 月雷德蒙德 99 号楼（工位二）',
+    name: '2009 年 11 月受邀访问日程笺',
+    label: '前往下一幕：雷德蒙德 99 号楼（工位二）',
     onActivate: () => {
       if (!state.flipped) return;
       engine.switchScene('redmond');
@@ -392,7 +402,8 @@ export function buildFollowupScene(engine) {
 
   engine.registerInteractable(slotShell, {
     id: 'followup.empty_slot',
-    label: '核查“日常录音验证槽”为何仍为空白',
+    name: '日常口语归档槽',
+    label: '核查此槽为何仍为空白（约 3 小时实验室录音边界）',
     onActivate: () => {
       if (!state.flipped) return;
       state.interactions++;
@@ -404,7 +415,8 @@ export function buildFollowupScene(engine) {
   if (refs.lamp) {
     engine.registerInteractable(refs.lamp, {
       id: 'followup.toggle_lamp',
-      label: '按动墨绿书房台灯开关',
+      name: '墨绿银行家台灯',
+      label: '按动台灯开关，切换书桌暖光照明',
       onActivate: () => {
         const on = refs.lamp.userData.toggle();
         state.lampOn = on;
@@ -421,34 +433,37 @@ export function buildFollowupScene(engine) {
 
   engine.registerInteractable(studyMug, {
     id: 'followup.study_mug',
-    label: '轻端书桌咖啡杯',
+    name: '书桌咖啡杯',
+    label: '查看 2009 年夏天邓力从怀疑转向邀约的心理转折（p.61–62）',
     onActivate: () => {
       state.mugPulse = 1.0;
       state.interactions++;
       engine.audio.playCue('ceramic_clink');
-      state.subtitle = '邓力的研究书桌（2009）：在审阅多伦多论文与原始记录表的间隙，仍需判断这项实验室表现能否推广到日常语音。';
+      state.subtitle = '2009 年夏的权衡（p.61–62）：邓力起初怀疑被全球语音学界系统忽视的技术走不远，直到亲手翻看原始数据才被说服，随即发出雷德蒙德邀请——殊不知 Hinton 赴美竟要先跨过严重背伤难关。';
     }
   });
 
   engine.registerInteractable(studyNotesGroup, {
     id: 'followup.study_notebook',
-    label: '翻阅左侧深色笔记本与黄铜钢笔',
+    name: '深色研究笔记与黄铜钢笔',
+    label: '翻阅音素错误率（PER）与词错率（WER）口径差异笔记',
     onActivate: () => {
       state.penPulse = 1.0;
       state.interactions++;
       engine.audio.playCue('pen_tap');
-      state.subtitle = '研究笔记：多伦多实验按音素（PER）评估，而真实语音产品按词错率（WER）评估——两者计量口径不同，不可直接混比。';
+      state.subtitle = '口径笔记（p.62, 69）：许多算法在简单实验室测试集上表现不错；多伦多按音素（PER）评估，而后续 Google Android 按词错率（WER）评估，计量单位不同不可混比。';
     }
   });
 
   if (refs.bookshelf) {
     engine.registerInteractable(refs.bookshelf, {
       id: 'followup.bookshelf',
-      label: '查看右侧语音识别文献书架',
+      name: '右侧语音识别文献架',
+      label: '浏览传统语音学界主流立场与微软研究院 1991 年积累背景',
       onActivate: () => {
         state.interactions++;
         engine.audio.playCue('book_thump');
-        state.subtitle = '语音识别与模式识别专著架：十余年来学界与工业界高度依赖隐马尔可夫模型（HMM），深层神经网络尚属边缘路线。';
+        state.subtitle = '传统语音识别文献架（p.61–63）：微软自 1991 年设立研究院起便高薪网罗语音顶尖人才，学界与工业界长期依靠手工特征与 HMM，神经网络几乎被全球语音界系统性忽视。';
       }
     });
   }
@@ -472,7 +487,7 @@ export function buildFollowupScene(engine) {
         role: '视角：邓力（先亲历核查，后现史料注脚）',
         subtitle: state.subtitle,
         l1: '测试集：约 3 小时实验室录音，按音素（PER）评估；日常录音空槽留白。严禁与第 69 页 Google 词错率（WER）直接混比。',
-        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 61–62 页。保留对实验室音素结果能否推广到真实日常语音的质疑理由。'
+        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 61–62 页。保留对实验室音素结果能否推广到真实日常语音的质疑理由；为遵守派生宪法 S10（不伪造电邮收件箱界面），原书 p.62 的电子邮件附件在本幕重构为桌面牛皮纸资料封套。'
       };
     },
     getState: () => ({ ...state }),

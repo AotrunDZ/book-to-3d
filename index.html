@@ -22,32 +22,79 @@
       <button type="button" data-jump-scene="redmond">工位二</button>
       <button type="button" data-jump-scene="montreal">工位三</button>
       <button type="button" data-jump-scene="android">工位四</button>
-      <button type="button" id="btn-info">L1/L2 出处</button>
+      <button type="button" id="btn-story" class="btn-accent" aria-expanded="false">原章故事</button>
+      <button type="button" id="btn-info" aria-expanded="false">L1/L2 出处</button>
       <button type="button" id="btn-motion">减少动态：关</button>
       <button type="button" id="btn-mute">声音：开</button>
     </nav>
   </header>
 
-  <div id="hover-tip" class="hover-tip" role="status" aria-live="polite"></div>
+  <div id="hover-tip" class="hover-tip" role="status" aria-live="polite">
+    <div id="hover-tip-title" class="hover-tip-title"></div>
+    <div id="hover-tip-action" class="hover-tip-action"></div>
+  </div>
 
-  <aside id="info-drawer" class="info-drawer" aria-label="L1 数值与 L2 史料出处">
+  <aside id="info-drawer" class="info-drawer" aria-label="第四章原书纪实档案与史料出处">
     <div class="drawer-head">
-      <strong>分层知识与史料出处（L1 / L2）</strong>
+      <div class="drawer-tabs" role="tablist" aria-label="档案面板切换">
+        <button type="button" id="tab-story" class="drawer-tab active" role="tab" aria-selected="true">原章纪实故事</button>
+        <button type="button" id="tab-l1l2" class="drawer-tab" role="tab" aria-selected="false">L1 参数 / L2 出处</button>
+      </div>
       <button type="button" id="btn-close-drawer">关闭</button>
     </div>
-    <section>
-      <h3>L1 · 真实计算与参数</h3>
-      <p id="drawer-l1"></p>
-    </section>
-    <section>
-      <h3>L2 · 史料出处与教学重构边界</h3>
-      <p id="drawer-l2"></p>
-      <p class="provenance-global">全章依据《Genius Makers》（Cade Metz，Dutton，2021）第四章第 60–70 页改编，所有桌面装置、自拟词串与计时/排程实验均为教学重构，不冒充历史原稿或真实录音。支持键盘 Tab/方向键切换物件、Enter 触发。</p>
-    </section>
+
+    <div id="panel-story" class="drawer-panel active" role="tabpanel">
+      <div class="story-epigraph">
+        <div id="story-epigraph-zh" class="epigraph-zh"></div>
+        <div id="story-epigraph-en" class="epigraph-en"></div>
+        <div id="story-epigraph-attr" class="epigraph-attr"></div>
+      </div>
+
+      <div id="story-act-tag" class="story-act-tag"></div>
+      <h2 id="story-headline" class="story-headline"></h2>
+      <div id="story-arc-links" class="story-arc-links"></div>
+
+      <div id="story-paragraphs" class="story-paragraphs"></div>
+
+      <section id="story-quotes-sec" class="story-subsec">
+        <h3>原书经典原话（经逐字校验）</h3>
+        <div id="story-quotes"></div>
+      </section>
+
+      <section class="story-subsec">
+        <h3>本幕关键人物与立场</h3>
+        <ul id="story-people" class="story-people"></ul>
+      </section>
+
+      <div id="story-desk-clues" class="story-desk-clues"></div>
+
+      <section class="story-subsec">
+        <h3>第四章《突破》全五幕脉络（p.60–70）</h3>
+        <ol id="story-timeline" class="story-timeline"></ol>
+      </section>
+    </div>
+
+    <div id="panel-l1l2" class="drawer-panel" role="tabpanel">
+      <section>
+        <h3>L1 · 真实计算与参数</h3>
+        <p id="drawer-l1"></p>
+      </section>
+      <section>
+        <h3>L2 · 史料出处与教学重构边界</h3>
+        <p id="drawer-l2"></p>
+        <p class="provenance-global">全章依据《Genius Makers》（Cade Metz，Dutton，2021）第四章第 60–70 页改编，所有桌面装置、自拟词串与计时/排程实验均为教学重构，不冒充历史原稿或真实录音。支持键盘 Tab/方向键切换物件、Enter 触发、S 键开关原章故事档案。</p>
+      </section>
+    </div>
   </aside>
 
   <footer class="hud-bottom">
-    <div id="hud-subtitle" class="subtitle-box" role="status" aria-live="polite"></div>
+    <div class="subtitle-box" role="status" aria-live="polite">
+      <div class="subtitle-meta">
+        <span id="hud-act-tag" class="subtitle-act-tag"></span>
+        <button type="button" id="btn-subtitle-story" class="subtitle-story-btn">展开本幕原书故事 ▸</button>
+      </div>
+      <div id="hud-subtitle" class="subtitle-text"></div>
+    </div>
   </footer>
 
   <script type="module" src="./src/chapter/main.mjs"></script>

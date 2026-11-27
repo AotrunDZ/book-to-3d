@@ -66,15 +66,23 @@ export function createArchivalFigure(THREE, {
       shoe.position.set(side * 0.088 * s, 0.026 * s, 0.34 * s);
       root.add(shoe);
     } else {
-      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.060 * s, 0.68 * s, 8, 14), trouserMat);
-      leg.position.set(side * 0.086 * s, 0.44 * s, 0);
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.062 * s, 0.74 * s, 8, 14), trouserMat);
+      leg.position.set(side * 0.084 * s, 0.46 * s, 0);
       leg.castShadow = true;
       root.add(leg);
 
       const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.088 * s, 0.052 * s, 0.18 * s), shoeMat);
-      shoe.position.set(side * 0.086 * s, 0.026 * s, 0.032 * s);
+      shoe.position.set(side * 0.084 * s, 0.026 * s, 0.032 * s);
       root.add(shoe);
     }
+  }
+  if (posture !== 'sit') {
+    // Seamless pelvis/jacket-hem bridge so standing figures never show a floating gap between jacket and trouser tops!
+    const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.142 * s, 0.140 * s, 0.14 * s, 28), trouserMat);
+    pelvis.scale.set(1.06, 1.0, 0.62);
+    pelvis.position.set(0, hipY - 0.02 * s, 0);
+    pelvis.castShadow = true;
+    root.add(pelvis);
   }
 
   // --- 2. Refined 7-Head Tailored Jacket Silhouette (48 radial segments => smooth curved shoulders, zero low-poly faceting!) ---
