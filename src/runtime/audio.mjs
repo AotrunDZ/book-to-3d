@@ -68,6 +68,70 @@ export class ArchivalAudio {
         osc.start(t0);
         osc.stop(t0 + 0.22);
       }
+    } else if (name === 'switch_click') {
+      // Crisp metallic brass lamp toggle switch snap
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(1180, now);
+      osc.frequency.exponentialRampToValueAtTime(220, now + 0.032);
+      gain.gain.setValueAtTime(0.075, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.038);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.042);
+    } else if (name === 'ceramic_clink') {
+      // Warm stoneware coffee cup & saucer harmonic clink
+      for (const [freq, dur, vol] of [[1120, 0.11, 0.055], [1680, 0.08, 0.03]]) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.96, now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.01);
+      }
+    } else if (name === 'key_clack') {
+      // Rapid 3-key tactile mechanical keyboard click-clack burst
+      for (let i = 0; i < 3; i++) {
+        const t0 = now + i * 0.055;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(620 + i * 90, t0);
+        osc.frequency.exponentialRampToValueAtTime(160, t0 + 0.025);
+        gain.gain.setValueAtTime(0.065, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.03);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.035);
+      }
+    } else if (name === 'rack_hum') {
+      // Brief GPU server relay click & cooling fan pulse
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(110, now);
+      osc.frequency.linearRampToValueAtTime(148, now + 0.16);
+      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.24);
+    } else if (name === 'pen_tap' || name === 'book_thump') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(name === 'pen_tap' ? 880 : 120, now);
+      osc.frequency.exponentialRampToValueAtTime(name === 'pen_tap' ? 320 : 52, now + 0.05);
+      gain.gain.setValueAtTime(name === 'pen_tap' ? 0.05 : 0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
     }
   }
 }

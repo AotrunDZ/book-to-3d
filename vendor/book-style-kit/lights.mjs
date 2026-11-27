@@ -39,19 +39,26 @@ export function createLightRig(THREE, scene, settingType, era = 'C') {
   const rigGroup = new THREE.Group();
   rigGroup.name = `light_rig.${settingType}.${era}`;
 
+  const isCampus = settingType === 'campus_interior';
+  const isLab = settingType === 'lab_machine_room';
+  const hasDeskLamp = !isCampus && !isLab;
+
   const hemiSky = new THREE.Color(kelvinToHex(spec.fill?.temp_K || 5800));
-  // Richer Kodachrome shadow contrast: trimmed ambient with warm desk bounce so lamp pools & cast shadows pop!
-  const hemiGround = new THREE.Color('#6D6052');
-  const hemi = new THREE.HemisphereLight(hemiSky, hemiGround, Math.max(0.58, Math.min(0.70, (spec.ambient || 0.85) - 0.16)));
+  // Archival Kodachrome film chiaroscuro: low ambient on lamp-lit rooms so warm lamp pools & right-side shadows truly breathe!
+  const hemiGround = new THREE.Color(isLab || isCampus ? '#565A5F' : '#423A32');
+  const hemiIntensity = hasDeskLamp ? 0.30 : (isLab ? 0.44 : 0.40);
+  const hemi = new THREE.HemisphereLight(hemiSky, hemiGround, hemiIntensity);
   rigGroup.add(hemi);
 
-  const key = new THREE.DirectionalLight(new THREE.Color(kelvinToHex(spec.key.temp_K)), (spec.key.rel || 1.0) * 2.38);
-  key.position.set(2.3, 3.7, 2.3);
+  // Key directional light moderated on lamp-lit desks so practical desk lamps drive genuine chiaroscuro falloff!
+  const keyMult = hasDeskLamp ? 1.78 : (isLab ? 2.45 : 2.65);
+  const key = new THREE.DirectionalLight(new THREE.Color(kelvinToHex(spec.key.temp_K)), (spec.key.rel || 1.0) * keyMult);
+  key.position.set(hasDeskLamp ? 1.8 : 2.2, 3.6, 2.2);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.bias = -0.00015;
   key.shadow.normalBias = 0.024;
-  key.shadow.radius = 3.6;
+  key.shadow.radius = 3.2;
   key.shadow.camera.near = 0.5;
   key.shadow.camera.far = 11;
   key.shadow.camera.left = -2.6;
@@ -61,33 +68,35 @@ export function createLightRig(THREE, scene, settingType, era = 'C') {
   rigGroup.add(key);
 
   if (spec.fill) {
-    const fill = new THREE.DirectionalLight(new THREE.Color(kelvinToHex(spec.fill.temp_K)), (spec.fill.rel || 0.45) * 0.96);
-    fill.position.set(-2.6, 2.0, 2.0);
+    const fill = new THREE.DirectionalLight(
+      new THREE.Color(kelvinToHex(Math.min(7400, (spec.fill.temp_K || 5800) + 500))),
+      (spec.fill.rel || 0.45) * (hasDeskLamp ? 0.52 : 0.68)
+    );
+    fill.position.set(-2.5, 2.1, 1.8);
     rigGroup.add(fill);
   }
 
-  // Gentle soft low-front desk bounce (lifts figure lower-jaw/chin normals evenly without local hotspots!)
-  const bounceFill = new THREE.DirectionalLight(new THREE.Color('#EFE4D2'), 0.42);
+  // Gentle soft low-front desk bounce (keeps figure chins clean without washing out deep tabletop shadows!)
+  const bounceFill = new THREE.DirectionalLight(new THREE.Color(isLab ? '#E4E8EC' : '#EFE4D2'), 0.28);
   bounceFill.position.set(0.2, 0.72, 2.8);
   rigGroup.add(bounceFill);
 
-  // Crisp metallic specular rim kicker so brushed aluminum hardware, rails & levers catch specular sheen!
-  const rimLight = new THREE.DirectionalLight(new THREE.Color(kelvinToHex(settingType === 'campus_interior' ? 6200 : 5600)), settingType === 'campus_interior' ? 1.25 : 0.65);
-  rimLight.position.set(-0.7, 2.4, -2.5);
+  // Oblique grazing window daylight kicker from right-rear (prevents straight-back mirror glare blowout on horizontal metal tracks!)
+  const rimLight = new THREE.DirectionalLight(new THREE.Color(kelvinToHex(isCampus ? 6600 : 6200)), isCampus ? 0.92 : (isLab ? 0.95 : 0.90));
+  rimLight.position.set(isCampus ? 2.5 : 0.65, 2.2, -2.1);
   rigGroup.add(rimLight);
 
-  // Distinct Kodachrome warm-tungsten desk pool vs. cool window daylight contrast (STYLE_CONTROL §6.3, §6.4)
-  const isCampus = settingType === 'campus_interior';
+  // Motivated lighting ONLY: smooth satin tungsten 2600K pool aimed toward workspace (zero foreground wood hotspot!)
   const deskPool = new THREE.SpotLight(
-    new THREE.Color(kelvinToHex(isCampus ? 5400 : (era === 'A' || era === 'B' ? 2750 : 2800))),
-    isCampus ? 1.75 : 3.55,
-    4.6,
-    Math.PI / 3.3,
-    0.66,
-    1.30
+    new THREE.Color(kelvinToHex(hasDeskLamp ? 2600 : (isLab ? 5200 : 5600))),
+    hasDeskLamp ? 3.85 : (isLab ? 1.35 : 1.45),
+    hasDeskLamp ? 4.4 : 5.2,
+    hasDeskLamp ? Math.PI / 3.8 : Math.PI / 2.3,
+    hasDeskLamp ? 0.86 : 0.92,
+    hasDeskLamp ? 1.50 : 1.20
   );
-  deskPool.position.set(isCampus ? 0.25 : -0.74, 1.48, 0.02);
-  deskPool.target.position.set(isCampus ? 0.04 : -0.16, 0.76, 0.04);
+  deskPool.position.set(hasDeskLamp ? -0.68 : 0.12, hasDeskLamp ? 1.52 : 2.40, hasDeskLamp ? -0.14 : 0.15);
+  deskPool.target.position.set(hasDeskLamp ? -0.18 : 0.04, 0.76, hasDeskLamp ? -0.02 : 0.04);
   rigGroup.add(deskPool);
   rigGroup.add(deskPool.target);
 

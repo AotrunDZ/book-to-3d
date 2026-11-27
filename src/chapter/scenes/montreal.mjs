@@ -38,8 +38,8 @@ export function buildMontrealScene(engine) {
   const { THREE } = engine;
   const era = 'D';
   const root = createSemanticShell(THREE, 'scene.montreal', { era });
-  createLightRig(THREE, root, 'office_study', era);
-  const { group: room, deskY } = buildRoomShell(THREE, {
+  const rig = createLightRig(THREE, root, 'office_study', era);
+  const { group: room, deskY, refs } = buildRoomShell(THREE, {
     era,
     architecture: 'montreal_lab',
     wallRole: 'wall.plaster',
@@ -47,10 +47,10 @@ export function buildMontrealScene(engine) {
     deskVariant: 'light',
     deskHeight: 0.76,
     hasLamp: true,
-    lampPos: [-0.83, -0.08],
+    lampPos: [-0.82, -0.17],
     lampHeightOffset: 0.0,
-    lampScale: 1.04,
-    lampRotY: 0.30 // Uncropped bell shade cleanly left of monitor bezel (ZERO screen occlusion!) casting warm tungsten pool!
+    lampScale: 1.12,
+    lampRotY: 0.16 // Tall articulated lamp arches cleanly ABOVE-LEFT of monitor bezel under 3/4 POV!
   });
   root.add(room);
 
@@ -70,10 +70,16 @@ export function buildMontrealScene(engine) {
     lastMismatch: null,
     showFormula: false,
     showOrgCard: false,
-    subtitle: '2011 · 蒙特利尔（Jaitly）：远端已连接加州打印机后的 GPU。点击下方词块插入空位，观察左栏人工计数与右栏恒定机器计数。'
+    lampOn: true,
+    monitorPings: 0,
+    monPulse: 0,
+    kbPulse: 0,
+    interactions: 0,
+    subtitle: '2011 · 蒙特利尔（Jaitly）：远端已连接加州打印机后的 GPU。点击木盘词块对齐并配对档案盒，也可点按台灯、显示器、键盘、挂历与书架探索。'
   };
+  const baseDeskPoolIntensity = rig.deskPool.intensity;
 
-  // 1. Left: Dark charcoal LCD screen positioned cleanly right of the uncropped desk lamp (zero shade overlap!)
+  // 1. Left: Dark charcoal LCD screen positioned cleanly right of the tall desk lamp (clean gap from shade!)
   const screenTex = createWorldTextTexture(THREE, [
     '● REMOTE: CONNECTED',
     '远端主机：加州 (打印机后 GPU)',
@@ -81,8 +87,8 @@ export function buildMontrealScene(engine) {
     '任务：词级转写校勘'
   ], { typeRole: 'type.typewriter', era, width: 460, height: 310, bg: '#1D2225', fg: '#DCEAE0', accent: '#6BE08A', fontSize: 21, padding: 34 });
   const monShell = buildLcdMonitor(THREE, era, screenTex);
-  monShell.position.set(-0.47, deskY, -0.18);
-  monShell.rotation.y = 0.22;
+  monShell.position.set(-0.42, deskY, -0.20);
+  monShell.rotation.y = 0.20;
   root.add(monShell);
 
   // 2. Center: Sleek recessed oak alignment tray (cavity X: [-0.313, +0.393], Z: [-0.183, +0.183])
@@ -149,24 +155,24 @@ export function buildMontrealScene(engine) {
     'IBM / RIM 婉拒 / Google 购机'
   ], { typeRole: 'type.body_print', era, width: 460, height: 190, bg: '#EFEBE0', fg: '#100D0A', fontSize: 27, padding: 18 });
   const orgShell = buildAngledCardStand(THREE, {
-    id: 's3.org_scale_card', era, width: 0.28, depth: 0.135, tilt: 0.34,
+    id: 's3.org_scale_card', era, width: 0.26, depth: 0.130, tilt: 0.38,
     cardMat: createRoleMaterial(THREE, 'paper.card.matte', era, { map: orgTex }),
     baseRole: 'wood.varnished'
   });
-  orgShell.position.set(0.63, deskY, 0.23);
+  orgShell.position.set(0.59, deskY, 0.23);
   root.add(orgShell);
 
-  // Left cue card on matte angled stand with deep charcoal-oxblood ink (high contrast under tungsten lamp!)
+  // Left cue card on matte angled stand with deep charcoal-oxblood ink & generous left oak margin!
   const bagTex = createWorldTextTexture(THREE, [
     '送往 Android 上线核验 →',
     '携带 18% 低错模型'
-  ], { typeRole: 'type.body_print', era, width: 400, height: 135, bg: '#E6DAC0', fg: '#0E0B09', accent: '#5A1610', fontSize: 27, padding: 16 });
+  ], { typeRole: 'type.body_print', era, width: 400, height: 135, bg: '#E6DAC0', fg: '#0E0B09', accent: '#5A1610', fontSize: 28, padding: 16 });
   const nextBagShell = buildAngledCardStand(THREE, {
-    id: 's3.next_bag_android', era, width: 0.29, depth: 0.12, tilt: 0.34,
+    id: 's3.next_bag_android', era, width: 0.265, depth: 0.115, tilt: 0.38,
     cardMat: createRoleMaterial(THREE, 'paper.card.envelope', era, { map: bagTex }),
     baseRole: 'wood.varnished'
   });
-  nextBagShell.position.set(-0.56, deskY, 0.23);
+  nextBagShell.position.set(-0.53, deskY, 0.25);
   nextBagShell.visible = false;
   root.add(nextBagShell);
 
@@ -254,7 +260,7 @@ export function buildMontrealScene(engine) {
       manual.edits === machine.edits ? '✓ 已追平最优对齐' : '○ 存在错位待留空',
       state.pairedVoice ? '✓ 语音夹已配对' : '○ 待配对语音夹',
       state.pairedVideo ? '✓ 视频夹已配对' : '○ 待配对视频夹'
-    ], { typeRole: 'type.typewriter', era, width: 480, height: 420, bg: '#EFEBE0', fg: '#0E0B09', accent: '#1C3C61', fontSize: 31, padding: 24 });
+    ], { typeRole: 'type.typewriter', era, width: 420, height: 390, bg: '#EFEBE0', fg: '#090705', accent: '#122E4D', fontSize: 33, padding: 20 });
     tapeMat.map = tapeTex;
     tapeMat.needsUpdate = true;
   }
@@ -342,6 +348,84 @@ export function buildMontrealScene(engine) {
     }
   });
 
+  // Rich tactile prop interactions on Montreal workbench!
+  if (refs.lamp) {
+    engine.registerInteractable(refs.lamp, {
+      id: 'montreal.toggle_lamp',
+      label: '按动左侧建筑师台灯开关',
+      onActivate: () => {
+        const on = refs.lamp.userData.toggle();
+        state.lampOn = on;
+        state.interactions++;
+        rig.deskPool.intensity = on ? baseDeskPoolIntensity : 0.0;
+        engine.audio.playCue('switch_click');
+        engine.emit('montreal.lamp_toggled', { on });
+        state.subtitle = on
+          ? '咔哒——建筑师台灯重新亮起，暖光洒在橡木校勘盘上。'
+          : '咔哒——关闭台灯，仅留蒙特利尔窗外的阴天冷光与显示器微光。';
+      }
+    });
+  }
+
+  engine.registerInteractable(monShell, {
+    id: 'montreal.monitor',
+    label: '查验远端加州 GPU 终端连接状态（PING）',
+    onActivate: () => {
+      state.monitorPings++;
+      state.monPulse = 1.0;
+      state.interactions++;
+      engine.audio.playCue('key_clack');
+      engine.emit('montreal.monitor_pinged', { pings: state.monitorPings });
+      state.subtitle = `远端 SSH 终端心跳 #${state.monitorPings} 正常（p.68）：Jaitly 在蒙特利尔远程登录 Will Neveitt 藏在加州办公室打印机后的 GPU 机器运行训练。`;
+    }
+  });
+
+  engine.registerInteractable(fgKb, {
+    id: 'montreal.keyboard',
+    label: '敲击工位机械键盘与鼠标',
+    onActivate: () => {
+      state.kbPulse = 1.0;
+      state.interactions++;
+      engine.audio.playCue('key_clack');
+      state.subtitle = '咔哒咔哒——在蒙特利尔本地键盘输入命令，远程驱动三千公里外加州办公室里的 GPU 完成语音识别词级训练。';
+    }
+  });
+
+  engine.registerInteractable(tapeShell, {
+    id: 'montreal.receipt_tape',
+    label: '查看木盘右格校勘回执单摘要',
+    onActivate: () => {
+      state.interactions++;
+      engine.audio.playCue('paper_flip');
+      const m = getMetrics();
+      state.subtitle = `校勘回执单（自拟教学词串）：当前 ${m.sample.label}，左栏人工 ${m.manual.edits}/${m.manual.words}，右栏恒定机器最少编辑 ${m.machine.edits}/${m.machine.words}。`;
+    }
+  });
+
+  if (refs.calendar) {
+    engine.registerInteractable(refs.calendar, {
+      id: 'montreal.calendar',
+      label: '查看墙面 2011 年 10 月挂历时间锚点',
+      onActivate: () => {
+        state.interactions++;
+        engine.audio.playCue('paper_flip');
+        state.subtitle = '2011 年 10 月（p.68–69）：借助加州远端 GPU，语音服务词错率从约 23% 降至 21%，仅隔两周又降到 18%，成为工程界公认的分水岭。';
+      }
+    });
+  }
+
+  if (refs.bookshelf) {
+    engine.registerInteractable(refs.bookshelf, {
+      id: 'montreal.bookshelf',
+      label: '查看右侧蒙特利尔实验室文献架',
+      onActivate: () => {
+        state.interactions++;
+        engine.audio.playCue('book_thump');
+        state.subtitle = '多伦多/蒙特利尔研究文献架（p.67–69）：Mohamed 前往 IBM、黑莓 RIM 婉拒，Google 率先购置 GPU 验证深度语音模型。';
+      }
+    });
+  }
+
   rebuildTilesAndTape();
 
   return {
@@ -351,9 +435,10 @@ export function buildMontrealScene(engine) {
     role: 'Jaitly',
     root,
     enter({ immediate = false } = {}) {
-      engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -18, distance_m: 1.64, roll_deg: 0 }, {
-        pos: [0.02, 1.34, 1.38],
-        lookAt: [0.02, deskY + 0.12, -0.04],
+      // Intimate three-quarter archival workbench POV (~10 deg yaw, matching ref-montreal-work.png!)
+      engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -18, distance_m: 1.66, roll_deg: 0 }, {
+        pos: [-0.21, 1.35, 1.38],
+        lookAt: [0.05, deskY + 0.11, -0.05],
         immediate
       });
     },
@@ -368,6 +453,17 @@ export function buildMontrealScene(engine) {
       };
     },
     getState: () => ({ ...state, metrics: getMetrics() }),
-    update() {}
+    update(dt) {
+      if (state.monPulse > 0) {
+        state.monPulse = Math.max(0, state.monPulse - dt * 2.5);
+        const blink = engine.reducedMotion ? 0 : Math.sin(state.monPulse * Math.PI * 3);
+        if (monShell.userData.led) monShell.userData.led.material.emissiveIntensity = 0.95 + Math.max(0, blink) * 1.4;
+      }
+      if (state.kbPulse > 0) {
+        state.kbPulse = Math.max(0, state.kbPulse - dt * 4.5);
+        const dip = engine.reducedMotion ? 0 : Math.sin(state.kbPulse * Math.PI * 2) * 0.002;
+        if (fgKb.userData.keysInst) fgKb.userData.keysInst.position.y = dip;
+      }
+    }
   };
 }

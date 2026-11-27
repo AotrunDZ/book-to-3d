@@ -34,11 +34,12 @@ export function createArchivalFigure(THREE, {
   const skinMat = createRoleMaterial(THREE, 'figure.skin', era, { paletteIndex: skinIndex, noProcedural: true });
   const hairMat = createRoleMaterial(THREE, 'figure.hair', era, { paletteIndex: hairIndex, noProcedural: true });
   const featMat = createRoleMaterial(THREE, 'figure.feature', era, { noProcedural: true });
-  const suitMat = createRoleMaterial(THREE, clothesRole, era, { noProcedural: true });
+  // Enable subtle woven wool twill micro-grain on suit/casual jackets (eliminates smooth clay-like fabric!)
+  const suitMat = createRoleMaterial(THREE, clothesRole, era);
   // Same-fabric tailored lapels matching jacket color (NEVER mismatched high-contrast chest shields!)
   const lapelMat = suitMat.clone();
   lapelMat.roughness = Math.max(0.55, (suitMat.roughness || 0.8) - 0.08);
-  const trouserMat = createRoleMaterial(THREE, 'fabric.suit', era, { noProcedural: true });
+  const trouserMat = createRoleMaterial(THREE, 'fabric.suit', era);
   const shirtMat = createRoleMaterial(THREE, 'fabric.shirt', era, { noProcedural: true });
   const shoeMat = createRoleMaterial(THREE, 'rubber.black', era, { noProcedural: true });
 
@@ -76,19 +77,21 @@ export function createArchivalFigure(THREE, {
     }
   }
 
-  // --- 2. Refined 7-Head Tailored Jacket Silhouette (natural broader shoulders, zero barrel torso!) ---
+  // --- 2. Refined 7-Head Tailored Jacket Silhouette (48 radial segments => smooth curved shoulders, zero low-poly faceting!) ---
   const torsoPts = [
     new THREE.Vector2(0.001, 0.000),
     new THREE.Vector2(0.122 * s, 0.015 * s),
     new THREE.Vector2(0.130 * s, 0.160 * s),
     new THREE.Vector2(0.150 * s, 0.355 * s),
-    new THREE.Vector2(0.156 * s, 0.448 * s),
-    new THREE.Vector2(0.138 * s, 0.494 * s),
+    new THREE.Vector2(0.156 * s, 0.435 * s),
+    new THREE.Vector2(0.150 * s, 0.468 * s),
+    new THREE.Vector2(0.136 * s, 0.494 * s),
+    new THREE.Vector2(0.110 * s, 0.508 * s),
     new THREE.Vector2(0.080 * s, 0.516 * s),
     new THREE.Vector2(0.044 * s, 0.522 * s),
     new THREE.Vector2(0.001, 0.522 * s)
   ];
-  const torso = new THREE.Mesh(new THREE.LatheGeometry(torsoPts, 36), suitMat);
+  const torso = new THREE.Mesh(new THREE.LatheGeometry(torsoPts, 48), suitMat);
   torso.scale.set(1.22, 1.0, 0.64);
   torso.position.set(0, hipY, 0);
   torso.castShadow = true;
@@ -140,8 +143,8 @@ export function createArchivalFigure(THREE, {
 
   // --- 3. Smooth Sloped Tailored Shoulders, Articulated Sleeves & Grounded Tapered Hands (ZERO desk clipping!) ---
   for (const side of [-1, 1]) {
-    // Sleek tucked shoulder transition blending jacket slope smoothly into sleeve (zero shoulder-pad bump!)
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.039 * s, 18, 14), suitMat);
+    // High-subdivision tucked shoulder cap blending jacket smoothly into sleeve (zero angular low-poly silhouette!)
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.039 * s, 28, 22), suitMat);
     cap.scale.set(0.86, 0.94, 0.88);
     cap.position.set(side * 0.148 * s, shoulderY - 0.056 * s, -0.004 * s);
     cap.castShadow = true;
@@ -155,11 +158,11 @@ export function createArchivalFigure(THREE, {
         ])
       : posture === 'stand_desk'
         ? (side === -1
-            // Left arm bends naturally forward so hand rests cleanly ON TOP of standing desk (world Y ~ 1.045 > deskY 1.02, world Z ~ -0.52!)
+            // Left arm bends naturally forward so full cuff & rounded hand rest cleanly ABOVE standing desk (world Y ~ 1.078, bottom ~ 1.032 > deskY 1.02!)
             ? new THREE.CatmullRomCurve3([
                 new THREE.Vector3(-0.148 * s, shoulderY - 0.058 * s, -0.004 * s),
-                new THREE.Vector3(-0.178 * s, shoulderY - 0.228 * s, 0.042 * s),
-                new THREE.Vector3(-0.158 * s, shoulderY - 0.364 * s, 0.225 * s)
+                new THREE.Vector3(-0.178 * s, shoulderY - 0.220 * s, 0.046 * s),
+                new THREE.Vector3(-0.158 * s, shoulderY - 0.340 * s, 0.225 * s)
               ])
             // Right forearm elevated slightly in a relaxed conversational gesture above standing desk
             : new THREE.CatmullRomCurve3([
@@ -178,39 +181,42 @@ export function createArchivalFigure(THREE, {
 
     const endPt = armCurve.getPoint(1);
     const tangent = armCurve.getTangent(1);
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.031 * s, 0.033 * s, 0.022 * s, 14), shirtMat);
-    cuff.position.copy(endPt);
+    // Crisp white dress-shirt cuff protruding cleanly past sleeve hem on BOTH seated & standing figures!
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.034 * s, 0.036 * s, 0.024 * s, 16), shirtMat);
+    cuff.position.copy(endPt).addScaledVector(tangent, 0.011 * s);
     cuff.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
     root.add(cuff);
 
-    // Sculpted stylized matte hand (tapered palm + subtle inner thumb, aligned with forearm & floating cleanly atop desk!)
+    // Sculpted stylized matte hand (tapered palm + sculpted finger pad + inner thumb, cleanly resting atop desk!)
     const handGroup = new THREE.Group();
-    handGroup.position.copy(endPt).addScaledVector(tangent, 0.024 * s);
+    handGroup.position.copy(endPt).addScaledVector(tangent, 0.028 * s);
     const flatFwd = new THREE.Vector3(tangent.x, Math.max(-0.08, tangent.y * 0.25), Math.max(0.45, tangent.z)).normalize();
     handGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), flatFwd);
 
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.026 * s, 14, 12), skinMat);
-    palm.scale.set(0.98, 0.44, 1.32);
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.025 * s, 14, 12), skinMat);
+    palm.scale.set(0.96, 0.42, 1.28);
     palm.position.set(0, 0.004 * s, 0.012 * s);
     palm.castShadow = true;
     handGroup.add(palm);
 
-    const fingers = new THREE.Mesh(new THREE.CapsuleGeometry(0.011 * s, 0.026 * s, 6, 10), skinMat);
+    const fingers = new THREE.Mesh(new THREE.CapsuleGeometry(0.010 * s, 0.025 * s, 6, 10), skinMat);
     fingers.rotation.x = Math.PI / 2;
-    fingers.scale.set(1.65, 1.0, 0.52);
-    fingers.position.set(0, 0.003 * s, 0.042 * s);
+    fingers.scale.set(1.52, 1.0, 0.48);
+    fingers.position.set(0, 0.002 * s, 0.041 * s);
     fingers.castShadow = true;
     handGroup.add(fingers);
 
-    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0068 * s, 0.018 * s, 5, 8), skinMat);
-    thumb.rotation.set(Math.PI / 2, 0, side * -0.42);
-    thumb.position.set(side * -0.022 * s, 0.002 * s, 0.018 * s);
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0066 * s, 0.019 * s, 5, 8), skinMat);
+    thumb.rotation.set(Math.PI / 2, 0, side * -0.44);
+    thumb.position.set(side * -0.023 * s, 0.001 * s, 0.018 * s);
     handGroup.add(thumb);
     root.add(handGroup);
   }
 
-  // --- 4. Slender Tapered Neck & 7-Head Seamless Oval Head (ZERO vertical chin crease!) ---
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.032 * s, 0.040 * s, 0.070 * s, 20), skinMat);
+  // --- 4. Slender Matte Tapered Neck & 7-Head Seamless Oval Head (ZERO vertical specular banding or chin crease!) ---
+  const neckMat = skinMat.clone();
+  neckMat.roughness = 0.88;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.032 * s, 0.040 * s, 0.070 * s, 28), neckMat);
   neck.position.set(0, shoulderY + 0.040 * s, 0.006 * s);
   neck.castShadow = true;
   root.add(neck);
@@ -246,39 +252,45 @@ export function createArchivalFigure(THREE, {
   headGroup.add(head);
 
   // Sculpted natural side-parted hair (NO bowl/beanie brim line across the forehead! Tapered sideburns meet the ears!)
-  // 1. Rear & crown cranium coverage tucked behind the open hairline
-  const hairRear = new THREE.Mesh(new THREE.SphereGeometry(0.094 * s, 28, 22), hairMat);
-  hairRear.scale.set(0.99, 0.99, 0.94);
-  hairRear.position.set(0, 0.024 * s, -0.024 * s);
+  // 1. Rear & crown cranium coverage tucked behind the open hairline (solid crown coverage, receiveShadow=false prevents two-tone dark hair seam!)
+  const hairRear = new THREE.Mesh(new THREE.SphereGeometry(0.095 * s, 32, 24), hairMat);
+  hairRear.scale.set(1.00, 1.02, 0.96);
+  hairRear.position.set(0, 0.032 * s, -0.020 * s);
   hairRear.castShadow = true;
+  hairRear.receiveShadow = false;
   headGroup.add(hairRear);
 
-  // 2. Slim natural combed side-part sweep (sits smoothly along cranium — zero puffy ridge!)
-  const mainSweep = new THREE.Mesh(new THREE.SphereGeometry(0.070 * s, 24, 18), hairMat);
-  mainSweep.scale.set(1.22, 0.40, 1.08);
-  mainSweep.position.set(hairStyle === 'swept' ? 0.015 * s : 0.018 * s, 0.082 * s, 0.008 * s);
-  mainSweep.rotation.set(0.14, -0.10, -0.20);
-  mainSweep.castShadow = true;
+  // 2. Open-bottom upper-dome combed side-part sweep tapered closely to forehead contour (soft hairline, zero overhanging shadow ledge!)
+  const mainSweep = new THREE.Mesh(new THREE.SphereGeometry(0.072 * s, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+  mainSweep.scale.set(1.20, 0.50, 1.04);
+  mainSweep.position.set(hairStyle === 'swept' ? 0.014 * s : 0.017 * s, 0.072 * s, -0.002 * s);
+  mainSweep.rotation.set(0.10, -0.10, -0.18);
+  mainSweep.castShadow = false;
+  mainSweep.receiveShadow = false;
   headGroup.add(mainSweep);
 
-  // 3. Smaller opposite-side combed lock framing the side part cleanly
-  const minorLock = new THREE.Mesh(new THREE.SphereGeometry(0.056 * s, 20, 16), hairMat);
-  minorLock.scale.set(1.02, 0.48, 1.06);
-  minorLock.position.set(-0.048 * s, 0.076 * s, 0.004 * s);
-  minorLock.rotation.set(0.12, 0.14, 0.34);
+  // 3. Open-bottom opposite-side combed lock framing the side part cleanly with zero self-shadow undercut
+  const minorLock = new THREE.Mesh(new THREE.SphereGeometry(0.058 * s, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+  minorLock.scale.set(1.02, 0.52, 1.04);
+  minorLock.position.set(-0.046 * s, 0.068 * s, -0.002 * s);
+  minorLock.rotation.set(0.08, 0.14, 0.30);
+  minorLock.castShadow = false;
+  minorLock.receiveShadow = false;
   headGroup.add(minorLock);
 
   // 4. Tapered side-hair & sideburns flowing naturally down to meet the tops/fronts of the ears!
   for (const side of [-1, 1]) {
-    const sidePad = new THREE.Mesh(new THREE.SphereGeometry(0.050 * s, 18, 14), hairMat);
+    const sidePad = new THREE.Mesh(new THREE.SphereGeometry(0.050 * s, 20, 16), hairMat);
     sidePad.scale.set(0.55, 1.15, 1.12);
     sidePad.position.set(side * 0.076 * s, 0.044 * s, -0.018 * s);
+    sidePad.receiveShadow = false;
     headGroup.add(sidePad);
 
     const sideburn = new THREE.Mesh(new THREE.CapsuleGeometry(0.0095 * s, 0.036 * s, 6, 10), hairMat);
     sideburn.scale.set(0.62, 1.0, 1.15);
     sideburn.position.set(side * 0.084 * s, 0.016 * s, 0.004 * s);
     sideburn.rotation.x = 0.08;
+    sideburn.receiveShadow = false;
     headGroup.add(sideburn);
   }
 
@@ -339,6 +351,7 @@ export function createArchivalFigure(THREE, {
 
   root.add(headGroup);
   root.add(createContactShadow(THREE, 0.44 * s, 0.44 * s, 0.25));
+  root.userData.headGroup = headGroup;
   if (nameTag) root.userData.nameTag = nameTag;
   return root;
 }

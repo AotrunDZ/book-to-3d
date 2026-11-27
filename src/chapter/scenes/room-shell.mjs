@@ -21,18 +21,64 @@ function createSkyGradientTexture(THREE, { top = '#7E9FB8', bottom = '#E5DAC6', 
   ctx.fillRect(0, 0, 512, 512);
 
   if (courtyard) {
-    ctx.fillStyle = 'rgba(116, 74, 60, 0.32)';
-    ctx.fillRect(0, 290, 512, 222);
-    ctx.fillStyle = 'rgba(136, 86, 70, 0.45)';
-    ctx.fillRect(24, 210, 210, 302);
-    ctx.fillRect(290, 240, 196, 272);
-    ctx.fillStyle = 'rgba(225, 222, 214, 0.55)';
+    // Atmospheric multi-depth university brick courtyard with sunlit/shaded facades, stone cornices, lintels & diagonal glass sheen!
+    const mist = ctx.createLinearGradient(0, 140, 0, 512);
+    mist.addColorStop(0, 'rgba(205, 218, 228, 0.0)');
+    mist.addColorStop(0.55, 'rgba(182, 194, 204, 0.36)');
+    mist.addColorStop(1, 'rgba(148, 152, 154, 0.52)');
+    ctx.fillStyle = mist;
+    ctx.fillRect(0, 140, 512, 372);
+    // Distant muted brick wing (atmospheric recession)
+    ctx.fillStyle = 'rgba(138, 102, 88, 0.36)';
+    ctx.fillRect(195, 250, 130, 262);
+    // Closer left & right university brick buildings with roof cornice & side-wall shadow plane
+    ctx.fillStyle = 'rgba(134, 82, 64, 0.62)';
+    ctx.fillRect(20, 196, 188, 316);
+    ctx.fillStyle = 'rgba(92, 54, 42, 0.58)';
+    ctx.fillRect(208, 206, 26, 306);
+    ctx.fillStyle = 'rgba(128, 78, 62, 0.60)';
+    ctx.fillRect(298, 224, 192, 288);
+    ctx.fillStyle = 'rgba(86, 52, 42, 0.56)';
+    ctx.fillRect(276, 232, 22, 280);
+    // Stone roof cornices
+    ctx.fillStyle = 'rgba(218, 212, 200, 0.72)';
+    ctx.fillRect(16, 190, 222, 10);
+    ctx.fillRect(272, 218, 222, 10);
+    // Recessed windows with dark interior depth, lintel & stone sill
     for (let r = 0; r < 3; r++) {
       for (let col = 0; col < 3; col++) {
-        ctx.fillRect(46 + col * 60, 245 + r * 72, 34, 46);
-        ctx.fillRect(312 + col * 58, 265 + r * 68, 32, 42);
+        const lx = 40 + col * 56;
+        const ly = 230 + r * 78;
+        ctx.fillStyle = 'rgba(216, 210, 198, 0.72)';
+        ctx.fillRect(lx - 3, ly - 5, 38, 5);
+        ctx.fillStyle = 'rgba(72, 82, 92, 0.62)';
+        ctx.fillRect(lx, ly, 32, 46);
+        ctx.fillStyle = 'rgba(220, 226, 230, 0.45)';
+        ctx.fillRect(lx + 2, ly + 2, 28, 20);
+        ctx.fillStyle = 'rgba(222, 216, 204, 0.78)';
+        ctx.fillRect(lx - 3, ly + 46, 38, 5);
+
+        const rx = 316 + col * 56;
+        const ry = 252 + r * 72;
+        ctx.fillStyle = 'rgba(216, 210, 198, 0.70)';
+        ctx.fillRect(rx - 3, ry - 5, 36, 5);
+        ctx.fillStyle = 'rgba(72, 82, 92, 0.60)';
+        ctx.fillRect(rx, ry, 30, 42);
+        ctx.fillStyle = 'rgba(220, 226, 230, 0.42)';
+        ctx.fillRect(rx + 2, ry + 2, 26, 18);
+        ctx.fillStyle = 'rgba(222, 216, 204, 0.75)';
+        ctx.fillRect(rx - 3, ry + 42, 36, 5);
       }
     }
+    // Diagonal exterior windowpane glass reflection streak
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.beginPath();
+    ctx.moveTo(95, 0);
+    ctx.lineTo(175, 0);
+    ctx.lineTo(55, 512);
+    ctx.lineTo(-25, 512);
+    ctx.closePath();
+    ctx.fill();
   } else if (pines) {
     // Soft atmospheric overcast horizon + diffused distant architectural skyline & soft fog (ZERO jagged triangles or dot!)
     const haze = ctx.createLinearGradient(0, 260, 0, 512);
@@ -142,6 +188,7 @@ export function buildRoomShell(THREE, {
 } = {}) {
   const group = createSemanticShell(THREE, `room.${architecture}`, { era, architecture });
   const wEra = wallEra || era;
+  const refs = {};
 
   // Floor + subtle architectural baseboard strip
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(9.0, 9.0), createRoleMaterial(THREE, floorRole, era));
@@ -174,6 +221,26 @@ export function buildRoomShell(THREE, {
       pilaster.position.set(px, 1.7, -1.62);
       group.add(pilaster);
     }
+    // Restrained archival framed alpine print positioned cleanly clear of the top-left HUD badge for warm hotel lodge depth!
+    const frameWood = createRoleMaterial(THREE, 'wood.varnished', 'C', { variant: 'dark' });
+    const printGroup = new THREE.Group();
+    const printFrame = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.38, 0.022), frameWood);
+    printFrame.position.set(-0.46, 1.48, -1.63);
+    printFrame.castShadow = true;
+    printGroup.add(printFrame);
+    const printTex = createSkyGradientTexture(THREE, { top: '#8DA4B4', bottom: '#DCD5C6', pines: true });
+    const printMat = createRoleMaterial(THREE, 'paper.card.matte', 'C', { map: printTex });
+    const printInner = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.28), printMat);
+    printInner.position.set(-0.46, 1.48, -1.616);
+    printGroup.add(printInner);
+    refs.framedPrint = printGroup;
+    group.add(printGroup);
+    // Full-height wainscot panel battens joining FLUSH into the underside of the horizontal chair rail (y = 1.18)!
+    for (const mx of [-0.95, 0.0, 0.95]) {
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.026, 1.18, 0.018), frameWood);
+      trim.position.set(mx, 0.59, -1.602);
+      group.add(trim);
+    }
     const sconceBack = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.22, 0.03), createRoleMaterial(THREE, 'metal.brass', 'C'));
     sconceBack.position.set(-1.15, 1.82, -1.62);
     group.add(sconceBack);
@@ -199,17 +266,17 @@ export function buildRoomShell(THREE, {
     }
 
     // Bright overcast cool daylight sky shining cleanly through open horizontal aluminum slats!
-    const skyTex = createSkyGradientTexture(THREE, { top: '#94B8D4', bottom: '#EEF3F7' });
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 1.24), createRoleMaterial(THREE, 'sky', 'C', { map: skyTex, emissiveIntensity: 0.38 }));
+    const skyTex = createSkyGradientTexture(THREE, { top: '#8AB2D4', bottom: '#F1F5F8' });
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 1.24), createRoleMaterial(THREE, 'sky', 'C', { map: skyTex, emissiveIntensity: 0.56 }));
     pane.position.set(0, 1.84, -1.63);
     group.add(pane);
     const glassSheen = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 1.24), createRoleMaterial(THREE, 'glass.clear', 'D'));
     glassSheen.position.set(0, 1.84, -1.615);
     group.add(glassSheen);
     for (let s = 0; s < 9; s++) {
-      const slat = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.008, 0.018), trimMat);
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.008, 0.022), trimMat);
       slat.position.set(0, 1.32 + s * 0.130, -1.59);
-      slat.rotation.x = 0.08;
+      slat.rotation.x = 0.18;
       group.add(slat);
     }
     const frameBars = [
@@ -255,7 +322,8 @@ export function buildRoomShell(THREE, {
       group.add(m);
     }
 
-    // Complete accurate October 2011 wall calendar (Sat Oct 1 through Mon Oct 31!), shifted clear of white window sill!
+    // Complete accurate October 2011 wall calendar (Sat Oct 1 through Mon Oct 31!) with archival photo header & brass pushpin!
+    const calendarGroup = new THREE.Group();
     const calTex = createWorldTextTexture(THREE, [
       'OCTOBER 2011',
       ' S  M  T  W  T  F  S',
@@ -266,11 +334,23 @@ export function buildRoomShell(THREE, {
       '23 24 25 26 27 28 29',
       '30 31'
     ], { typeRole: 'type.typewriter', era: 'D', width: 280, height: 320, bg: '#EFEBE0', fg: '#14110E', accent: '#6E1E17', fontSize: 19, padding: 16 });
-    const cal = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.008), createRoleMaterial(THREE, 'paper.card.matte', 'D', { map: calTex }));
-    cal.position.set(0.96, 1.12, -1.62);
-    group.add(cal);
+    const cal = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.31, 0.008), createRoleMaterial(THREE, 'paper.card.matte', 'D', { map: calTex }));
+    cal.position.set(0.96, 1.07, -1.62);
+    calendarGroup.add(cal);
+    // Muted university campus header illustration panel & brass pushpin above calendar grid (matches ref-montreal-work.png!)
+    const calPhotoTex = createSkyGradientTexture(THREE, { top: '#8EA7BC', bottom: '#C7B8A3', courtyard: true });
+    const calHeader = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.008), createRoleMaterial(THREE, 'paper.card.matte', 'D', { map: calPhotoTex }));
+    calHeader.position.set(0.96, 1.288, -1.62);
+    calendarGroup.add(calHeader);
+    const calPin = new THREE.Mesh(new THREE.SphereGeometry(0.007, 10, 10), createRoleMaterial(THREE, 'metal.brass', 'D'));
+    calPin.position.set(0.96, 1.338, -1.613);
+    calendarGroup.add(calPin);
+    refs.calendar = calendarGroup;
+    group.add(calendarGroup);
 
-    group.add(buildBookshelf(THREE, 'D', 1.66, -1.48));
+    const montrealShelf = buildBookshelf(THREE, 'D', 1.66, -1.48);
+    refs.bookshelf = montrealShelf;
+    group.add(montrealShelf);
   } else if (architecture === 'tech_campus') {
     // 2011–2012 Google tech campus interior (matching ref-android-work.png!): complete enclosed room with grounded legged workstations, full office chairs, sunlit exterior curtain wall, aluminum glass partition + frosted band, and ceiling LED troffers!
     const farWall = new THREE.Mesh(new THREE.PlaneGeometry(10.0, 4.0), createRoleMaterial(THREE, 'wall.plaster', 'D'));
@@ -285,13 +365,13 @@ export function buildRoomShell(THREE, {
       group.add(sw);
     }
 
-    // Bright sunlit exterior curtain wall & interior daylight fill behind open office (matches ref-android-work.png!)
-    const skyTex = createSkyGradientTexture(THREE, { top: '#A8CBE4', bottom: '#F4F7FA', pines: true });
-    const farWin = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 1.95), createRoleMaterial(THREE, 'sky', 'D', { map: skyTex, emissiveIntensity: 0.92 }));
+    // Bright sunlit exterior curtain wall & interior daylight fill behind open office (matches ref-android-work.png luminous daylight!)
+    const skyTex = createSkyGradientTexture(THREE, { top: '#9AC5E4', bottom: '#F8FBFE', pines: true });
+    const farWin = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 1.95), createRoleMaterial(THREE, 'sky', 'D', { map: skyTex, emissiveIntensity: 1.25 }));
     farWin.position.set(0.1, 1.38, -3.60);
     group.add(farWin);
-    const officeSun = new THREE.PointLight('#EEF5FC', 4.5, 8.0, 1.2);
-    officeSun.position.set(0.0, 1.80, -2.55);
+    const officeSun = new THREE.PointLight('#F2F8FE', 5.8, 8.5, 1.15);
+    officeSun.position.set(0.0, 1.82, -2.55);
     group.add(officeSun);
     const farMullMat = createRoleMaterial(THREE, 'metal.brushed', 'D');
     for (let fx = -2.8; fx <= 3.2; fx += 1.2) {
@@ -331,20 +411,24 @@ export function buildRoomShell(THREE, {
           ws.add(dLeg);
         }
       }
+      // Sculpted beveled LCD monitor (dark outer bezel + silver chin + subtly glowing screen + V-stand!)
       const mGroup = new THREE.Group();
       mGroup.position.set(spec.monX, 0.758, -0.14);
       mGroup.rotation.y = spec.monRot;
-      const mFoot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.012, 0.12), bgSteelMat);
+      const mFoot = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.012, 0.13), bgSteelMat);
       mFoot.position.y = 0.006;
       mGroup.add(mFoot);
-      const mNeck = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 0.024), bgSteelMat);
-      mNeck.position.set(0, 0.062, -0.02);
+      const mNeck = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.125, 0.028), bgSteelMat);
+      mNeck.position.set(0, 0.064, -0.02);
       mGroup.add(mNeck);
-      const mBody = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.28, 0.028), bgMonMat);
-      mBody.position.y = 0.222;
+      const mBody = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.30, 0.036), bgMonMat);
+      mBody.position.y = 0.228;
       mGroup.add(mBody);
-      const mScr = new THREE.Mesh(new THREE.PlaneGeometry(0.40, 0.24), bgScreenMat);
-      mScr.position.set(0, 0.222, 0.016);
+      const mChin = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.026, 0.038), bgSteelMat);
+      mChin.position.set(0, 0.091, 0.001);
+      mGroup.add(mChin);
+      const mScr = new THREE.Mesh(new THREE.PlaneGeometry(0.41, 0.235), createRoleMaterial(THREE, 'screen.lcd', 'D', { emissiveIntensity: 0.42 }));
+      mScr.position.set(0, 0.238, 0.020);
       mGroup.add(mScr);
       ws.add(mGroup);
 
@@ -355,6 +439,7 @@ export function buildRoomShell(THREE, {
         ws.add(stack);
       }
 
+      // Ergonomic Era-D open-office mesh chair (distinct dark spine frame + upholstered cushion + twin armrests + lumbar curve!)
       const chair = new THREE.Group();
       chair.position.set(spec.chairX, 0, 0.34);
       chair.rotation.y = spec.chairRot;
@@ -364,13 +449,27 @@ export function buildRoomShell(THREE, {
       const baseStar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.03, 5), bgMonMat);
       baseStar.position.y = 0.03;
       chair.add(baseStar);
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.055, 0.42), bgChairMat);
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.058, 0.42), bgChairMat);
       seat.position.y = 0.46;
       chair.add(seat);
-      const back = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.048), bgChairMat);
-      back.position.set(0, 0.73, 0.19);
-      back.rotation.x = 0.08;
-      chair.add(back);
+      // Dark contoured outer frame surrounding lighter mesh backrest cushion
+      const backFrame = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.50, 0.034), bgMonMat);
+      backFrame.position.set(0, 0.74, 0.20);
+      backFrame.rotation.x = 0.10;
+      chair.add(backFrame);
+      const backMesh = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.43, 0.044), bgChairMat);
+      backMesh.position.set(0, 0.74, 0.195);
+      backMesh.rotation.x = 0.10;
+      chair.add(backMesh);
+      // Twin T-shaped armrests for genuine ergonomic chair silhouette through frosted glass!
+      for (const ax of [-0.23, 0.23]) {
+        const armPost = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.19, 0.032), bgMonMat);
+        armPost.position.set(ax, 0.56, 0.04);
+        chair.add(armPost);
+        const armPad = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.024, 0.24), bgMonMat);
+        armPad.position.set(ax, 0.66, 0.02);
+        chair.add(armPad);
+      }
       ws.add(chair);
       group.add(ws);
     }
@@ -386,29 +485,40 @@ export function buildRoomShell(THREE, {
       gBar.position.set(0, 1.974, gz);
       group.add(gBar);
     }
-    const ledMat = createRoleMaterial(THREE, 'light.panel_led', 'D', { emissiveIntensity: 1.35 });
-    for (const [lx, lz] of [[-1.20, -1.82], [0.0, -1.82], [1.20, -1.82], [-1.35, -2.30], [0.0, -2.30], [1.35, -2.30], [-0.75, -2.90], [0.75, -2.90]]) {
-      const troffer = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.018, 0.28), ledMat);
-      troffer.position.set(lx, 1.94, lz);
+    const ledMat = createRoleMaterial(THREE, 'light.panel_led', 'D', { emissiveIntensity: 1.65 });
+    for (const [lx, lz] of [[-1.15, -1.72], [0.0, -1.72], [1.15, -1.72], [-1.35, -2.30], [0.0, -2.30], [1.35, -2.30], [-0.75, -2.90], [0.75, -2.90]]) {
+      const troffer = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.022, 0.28), ledMat);
+      troffer.position.set(lx, 1.84, lz);
       group.add(troffer);
     }
 
-    // Architectural brushed-aluminum framed glass conference wall + frosted horizontal privacy band + crisp glass specular reflection sheen!
+    // Architectural brushed-aluminum framed glass conference wall: crystal-clear reflective upper/lower panes + distinctly contrasting milky-frosted privacy band!
     const alumFrame = createRoleMaterial(THREE, 'metal.brushed', 'D');
     const clearGlass = createRoleMaterial(THREE, 'glass.clear', 'D');
+    clearGlass.opacity = 0.12;
+    clearGlass.roughness = 0.04;
     const frostedGlass = createRoleMaterial(THREE, 'glass.frosted', 'D');
+    frostedGlass.emissive = new THREE.Color('#EAEFF2');
+    frostedGlass.emissiveIntensity = 0.28;
+    frostedGlass.opacity = 0.84;
 
     const glassWall = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 2.02), clearGlass);
     glassWall.position.set(0, 1.01, -1.56);
     group.add(glassWall);
 
-    // Subtle diagonal glass specular reflection bands across panes (anchors real glass depth!)
-    const sheenMat = new THREE.MeshBasicMaterial({ color: '#F2F6FA', transparent: true, opacity: 0.075, depthWrite: false });
-    for (const [sx, sw] of [[-1.35, 0.28], [-0.22, 0.16], [1.08, 0.24]]) {
+    // Subtle diagonal glass specular reflection bands + crisp visible overhead ceiling LED panel reflections right inside upper clear panes!
+    const sheenMat = new THREE.MeshBasicMaterial({ color: '#F6FAFD', transparent: true, opacity: 0.16, depthWrite: false });
+    for (const [sx, sw] of [[-1.35, 0.34], [-0.20, 0.20], [1.08, 0.28]]) {
       const streak = new THREE.Mesh(new THREE.PlaneGeometry(sw, 2.25), sheenMat);
       streak.position.set(sx, 1.05, -1.552);
       streak.rotation.z = -0.26;
       group.add(streak);
+    }
+    const ledReflMat = new THREE.MeshBasicMaterial({ color: '#F8FBFE', transparent: true, opacity: 0.56, depthWrite: false });
+    for (const [rx, ry] of [[-1.30, 1.44], [-0.08, 1.44], [1.14, 1.44], [-1.25, 1.62], [0.05, 1.62], [1.22, 1.62]]) {
+      const refl = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.078), ledReflMat);
+      refl.position.set(rx, ry, -1.548);
+      group.add(refl);
     }
 
     const frostedBand = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 0.42), frostedGlass);
@@ -454,7 +564,9 @@ export function buildRoomShell(THREE, {
       b.position.set(x, y, z);
       group.add(b);
     }
-    group.add(buildBookshelf(THREE, era, 1.52, -1.48));
+    const studyShelf = buildBookshelf(THREE, era, 1.52, -1.48);
+    refs.bookshelf = studyShelf;
+    group.add(studyShelf);
   }
 
   // Grounded crafted archival desk (distinct wood variants + optional blotter pad to break repetition!)
@@ -501,11 +613,15 @@ export function buildRoomShell(THREE, {
   group.add(deskGroup);
 
   if (hasLamp) {
-    const lamp = buildArticulatedDeskLamp(THREE, era, { shadeRole: lampShadeRole, scale: lampScale });
+    // Compute exact local distance from lamp base straight back to rear desk lip so cord ALWAYS drapes down cleanly at rear edge!
+    const rearDistWorld = Math.max(0.24, deskDepth * 0.5 + lampPos[1]);
+    const cordDropDist = rearDistWorld / (lampScale * Math.max(0.75, Math.cos(lampRotY)));
+    const lamp = buildArticulatedDeskLamp(THREE, era, { shadeRole: lampShadeRole, scale: lampScale, cordDropDist });
     lamp.position.set(lampPos[0], deskHeight + lampHeightOffset, lampPos[1]);
     lamp.rotation.y = lampRotY;
+    refs.lamp = lamp;
     group.add(lamp);
   }
 
-  return { group, deskY: deskHeight };
+  return { group, deskY: deskHeight, refs };
 }

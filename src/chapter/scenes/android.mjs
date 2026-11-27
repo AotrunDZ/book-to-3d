@@ -43,42 +43,71 @@ export function buildAndroidScene(engine) {
     epilogueStage: 'testing',
     slipProgress: 0,
     slipTarget: 0,
-    subtitle: '2011–2012 · Android 上线核验台（Vanhoucke）：已装入 18% 低错模型，默认处于“未优化原型在线请求”档。拉动发件杆发送一次在线请求。'
+    gatePulse: 0,
+    penPulse: 0,
+    padPulse: 0,
+    leftClipPulse: 0,
+    rightClipPulse: 0,
+    interactions: 0,
+    subtitle: '2011–2012 · Android 上线核验台（Vanhoucke）：可拉动发件杆、切换拨杆与模型卡，也可点按红线截止闸、双夹板、笔筒、记事本与请求纸条探索。'
   };
 
+  // Unified machined dark-anodized instrument sub-plate tying toggle, lever & dispatch track into one cohesive lab rig!
+  const rigPlinth = new THREE.Group();
+  const plinthPlate = new THREE.Mesh(
+    new THREE.BoxGeometry(0.60, 0.005, 0.30),
+    createRoleMaterial(THREE, 'metal.painted_steel', era)
+  );
+  plinthPlate.position.set(-0.12, deskY + 0.0025, 0.19);
+  plinthPlate.receiveShadow = true;
+  plinthPlate.castShadow = true;
+  rigPlinth.add(plinthPlate);
+  const chromeBoltMat = createRoleMaterial(THREE, 'metal.chrome', era);
+  for (const bx of [-0.40, 0.16]) {
+    for (const bz of [0.06, 0.32]) {
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.004, 10), chromeBoltMat);
+      bolt.position.set(bx, deskY + 0.006, bz);
+      rigPlinth.add(bolt);
+    }
+  }
+  root.add(rigPlinth);
+
   const trackShell = buildDispatchTrack(THREE, era);
-  trackShell.position.set(0.08, deskY, 0.02);
+  trackShell.position.set(0.08, deskY + 0.004, 0.02);
   root.add(trackShell);
 
-  // Thin 3mm high-contrast matte archival paper request slip sliding inside the twin rails
+  // Thin 3mm dead-matte archival paper request slip with bold high-contrast ink (zero specular glare washout!)
   const carrierShell = createSemanticShell(THREE, 's4.slip_carrier', { era });
   const slipTex = createWorldTextTexture(THREE, ['REQ #402', '在线语音请求'], {
-    typeRole: 'type.typewriter', era, width: 220, height: 130, bg: '#EFEBE0', fg: '#100E0C', accent: '#6E1E17', fontSize: 29, padding: 10, align: 'center'
+    typeRole: 'type.typewriter', era, width: 240, height: 140, bg: '#EAE3D2', fg: '#060504', accent: '#3D0A06', fontSize: 34, padding: 10, align: 'center'
   });
+  const slipMat = createRoleMaterial(THREE, 'paper.card.matte', era, { map: slipTex });
+  slipMat.roughness = 0.99;
   const carrierMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(0.118, 0.0035, 0.088),
-    createRoleMaterial(THREE, 'paper.card.matte', era, { map: slipTex })
+    new THREE.BoxGeometry(0.122, 0.0038, 0.090),
+    slipMat
   );
-  carrierMesh.position.set(0.08, deskY + 0.015, -0.22);
+  carrierMesh.position.set(0.08, deskY + 0.019, -0.22);
+  carrierMesh.rotation.x = 0.04;
   carrierMesh.castShadow = true;
   carrierShell.add(carrierMesh);
   root.add(carrierShell);
 
   const dispatchShell = buildSlottedLever(THREE, { id: 's4.dispatch_lever', era, handleRole: 'metal.chrome', label: '发件杆' });
-  dispatchShell.position.set(-0.11, deskY, 0.20);
+  dispatchShell.position.set(-0.11, deskY + 0.004, 0.20);
   root.add(dispatchShell);
 
   const latencyShell = buildToggleSwitch(THREE, { id: 's4.latency_lever', era, labelTop: '未优化原型', labelBottom: '联合优化', housingRole: 'metal.brushed.machined' });
-  latencyShell.position.set(-0.33, deskY, 0.21);
+  latencyShell.position.set(-0.33, deskY + 0.004, 0.21);
   root.add(latencyShell);
 
   // Angled matte display plaque laterally left (zero glare, zero collision!)
   const modelMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
   const modelShell = buildAngledCardStand(THREE, {
-    id: 's4.model_slot', era, width: 0.25, depth: 0.11, tilt: 0.36,
+    id: 's4.model_slot', era, width: 0.25, depth: 0.11, tilt: 0.38,
     cardMat: modelMat, baseRole: 'metal.painted_steel'
   });
-  modelShell.position.set(-0.57, deskY, 0.19);
+  modelShell.position.set(-0.61, deskY, 0.19);
   root.add(modelShell);
 
   const stationery = buildPenCupAndNotepad(THREE, era);
@@ -216,6 +245,83 @@ export function buildAndroidScene(engine) {
     }
   });
 
+  // Rich tactile prop interactions on Android launch workbench!
+  if (trackShell.userData.gateGroup) {
+    engine.registerInteractable(trackShell.userData.gateGroup, {
+      id: 'android.deadline_gate',
+      label: '查验红线截止闸（0.5s 在线时延门槛）',
+      onActivate: () => {
+        state.gatePulse = 1.0;
+        state.interactions++;
+        engine.audio.playCue('slide_click');
+        engine.emit('android.gate_inspected', {});
+        state.subtitle = '0.5 秒在线红线（p.70）：手机端 Android 语音识别依赖云端实时返回；未优化原型虽然词错率降至 18%，却比上线实时门槛慢约十倍。';
+      }
+    });
+  }
+
+  engine.registerInteractable(carrierShell, {
+    id: 'android.slip_carrier',
+    label: '查看轨道内的 REQ #402 在线语音请求纸条',
+    onActivate: () => {
+      state.interactions++;
+      engine.audio.playCue('tile_snap');
+      state.subtitle = `REQ #402 在线请求状态：当前装入 ${state.lowErrorModel ? '18% 低错新模型' : '23% 高错旧模型'} × ${state.optimized ? '联合优化配置（0.32s）' : '未优化原型（2.4s）'}。拉动发件杆即可重新派发。`;
+    }
+  });
+
+  engine.registerInteractable(leftClip, {
+    id: 'android.receipt_left',
+    label: '轻翻左夹首张测试回条',
+    onActivate: () => {
+      state.leftClipPulse = 1.0;
+      state.interactions++;
+      engine.audio.playCue('paper_flip');
+      state.subtitle = state.leftRun
+        ? `左夹首张回条：${state.leftRun.optimized ? '联合优化' : '未优化原型'}，词错率 ${Math.round(state.leftRun.rate * 100)}%，耗时 ${state.leftRun.elapsed}s（${state.leftRun.timePass ? '按时达标' : '越线迟到'}）。`
+        : '左夹为空：拉动“发件杆”发送首条在线语音请求。';
+    }
+  });
+
+  engine.registerInteractable(rightClip, {
+    id: 'android.receipt_right',
+    label: '轻翻右夹并列对照回条',
+    onActivate: () => {
+      state.rightClipPulse = 1.0;
+      state.interactions++;
+      engine.audio.playCue('paper_flip');
+      state.subtitle = state.rightRun
+        ? `右夹对照回条：${state.rightRun.optimized ? '联合优化' : '未优化原型'}，词错率 ${Math.round(state.rightRun.rate * 100)}%，耗时 ${state.rightRun.elapsed}s（${state.rightRun.timePass ? '按时达标' : '越线迟到'}）。`
+        : '右夹等待对照：切换“在线时延拨杆”或“模型卡槽”后再次拉动发件杆即可并列对比。';
+    }
+  });
+
+  if (stationery.userData.penCupGroup) {
+    engine.registerInteractable(stationery.userData.penCupGroup, {
+      id: 'android.pen_cup',
+      label: '轻拨桌面笔筒与签字笔',
+      onActivate: () => {
+        state.penPulse = 1.0;
+        state.interactions++;
+        engine.audio.playCue('pen_tap');
+        state.subtitle = '山景城工程桌笔筒（p.70）：Vanhoucke 的语音团队与新建深度学习实验室密切合作，用不到六个月把技术推向 Android 在线服务。';
+      }
+    });
+  }
+
+  if (stationery.userData.notepadGroup) {
+    engine.registerInteractable(stationery.userData.notepadGroup, {
+      id: 'android.notepad',
+      label: '翻阅 ANDROID LAUNCH LOG 记事本',
+      onActivate: () => {
+        state.padPulse = 1.0;
+        state.interactions++;
+        engine.audio.playCue('paper_flip');
+        state.subtitle = '上线手记（p.70）：上线门槛需同时满足词错率 ≤ 20% 与在线响应 ≤ 0.5s；上线后还将迎来降噪芯片供应商的意外来电。';
+      }
+    });
+  }
+
   refreshCards();
 
   return {
@@ -225,9 +331,10 @@ export function buildAndroidScene(engine) {
     role: 'Vanhoucke',
     root,
     enter({ immediate = false } = {}) {
-      engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -15, distance_m: 1.62, roll_deg: 0 }, {
-        pos: [0.09, 1.30, 1.35],
-        lookAt: [0.00, deskY + 0.12, -0.05],
+      // Genuine three-quarter right-of-center workbench POV (~12 deg yaw, matching ref-android-work.png!)
+      engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -15, distance_m: 1.64, roll_deg: 0 }, {
+        pos: [0.31, 1.32, 1.36],
+        lookAt: [-0.02, deskY + 0.11, -0.05],
         immediate
       });
     },
@@ -248,6 +355,28 @@ export function buildAndroidScene(engine) {
       }
       const p = dispatchShell.userData.pivot;
       if (p) p.rotation.x += (state.leverTarget - p.rotation.x) * Math.min(1, dt * 8);
+      if (state.gatePulse > 0 && trackShell.userData.gateGroup) {
+        state.gatePulse = Math.max(0, state.gatePulse - dt * 3.5);
+        trackShell.userData.gateGroup.position.y = engine.reducedMotion ? 0 : Math.sin(state.gatePulse * Math.PI) * 0.009;
+      }
+      if (state.penPulse > 0 && stationery.userData.penGroups) {
+        state.penPulse = Math.max(0, state.penPulse - dt * 3.5);
+        const w = engine.reducedMotion ? 0 : Math.sin(state.penPulse * Math.PI * 2) * 0.09;
+        stationery.userData.penGroups[0].rotation.z = 0.16 + w;
+        stationery.userData.penGroups[1].rotation.z = -0.18 - w;
+      }
+      if (state.padPulse > 0 && stationery.userData.notepadGroup) {
+        state.padPulse = Math.max(0, state.padPulse - dt * 3.0);
+        stationery.userData.notepadGroup.position.z = engine.reducedMotion ? 0 : Math.sin(state.padPulse * Math.PI) * 0.012;
+      }
+      if (state.leftClipPulse > 0 && leftClip.userData.boardGroup) {
+        state.leftClipPulse = Math.max(0, state.leftClipPulse - dt * 3.2);
+        leftClip.userData.boardGroup.rotation.x = -0.18 + (engine.reducedMotion ? 0 : Math.sin(state.leftClipPulse * Math.PI) * 0.09);
+      }
+      if (state.rightClipPulse > 0 && rightClip.userData.boardGroup) {
+        state.rightClipPulse = Math.max(0, state.rightClipPulse - dt * 3.2);
+        rightClip.userData.boardGroup.rotation.x = -0.18 + (engine.reducedMotion ? 0 : Math.sin(state.rightClipPulse * Math.PI) * 0.09);
+      }
     }
   };
 }

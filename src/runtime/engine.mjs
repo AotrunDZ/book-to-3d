@@ -20,8 +20,8 @@ export function registerChapter4DerivedRoles() {
   registerDerivedRole('paper.notebook.linen', { parent: 'paper.notebook', color: '#DED6C4', roughOffset: 0.12 });
   registerDerivedRole('fabric.upholstery.blotter', { parent: 'fabric.upholstery', color: '#394D43', roughOffset: 0.05 });
   registerDerivedRole('metal.painted_steel.lamp_study', { parent: 'metal.painted_steel', color: '#384D42', roughOffset: 0 });
-  registerDerivedRole('metal.brushed.track_bed', { parent: 'metal.brushed', color: '#9BA2AA', roughOffset: -0.14, metalOffset: 0.25 });
-  registerDerivedRole('metal.brushed.machined', { parent: 'metal.brushed', color: '#CFD5DC', roughOffset: -0.18, metalOffset: 0.30 });
+  registerDerivedRole('metal.brushed.track_bed', { parent: 'metal.brushed', color: '#9BA2AA', roughOffset: 0.05, metalOffset: 0.14 });
+  registerDerivedRole('metal.brushed.machined', { parent: 'metal.brushed', color: '#C6CDD4', roughOffset: 0.03, metalOffset: 0.16 });
 }
 
 export class ExperienceEngine {
@@ -131,12 +131,16 @@ export class ExperienceEngine {
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       this.director.setPointerNormalized(this.pointer.x, this.pointer.y);
       const hit = this.pickInteractable();
-      this.hovered = hit;
+      if (hit !== this.hovered) {
+        if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
+        this.hovered = hit;
+        if (this.hovered) this.applyHoverHighlight(this.hovered.object, true);
+      }
       this.canvas.style.cursor = hit ? 'pointer' : 'default';
       const tip = document.getElementById('hover-tip');
       if (tip) {
         if (hit) {
-          tip.textContent = hit.label;
+          tip.textContent = `点击互动 · ${hit.label}`;
           tip.style.display = 'block';
         } else {
           tip.style.display = 'none';
@@ -177,18 +181,52 @@ export class ExperienceEngine {
     });
   }
 
+  applyHoverHighlight(obj, active) {
+    if (!obj) return;
+    // Restrained archival hover highlight (warm micro-sheen, zero neon; cleanly restores original emissive!)
+    obj.traverse(child => {
+      if (!child.isMesh || !child.material || Array.isArray(child.material)) return;
+      const mat = child.material;
+      if (!('emissive' in mat)) return;
+      if (active) {
+        if (child.userData.__origEmissive === undefined) {
+          child.userData.__origEmissive = mat.emissive.getHex();
+          child.userData.__origEmissiveIntensity = mat.emissiveIntensity;
+        }
+        if (child.userData.__origEmissiveIntensity <= 0.1) {
+          mat.emissive.set('#4A4236');
+          mat.emissiveIntensity = 0.22;
+        }
+      } else if (child.userData.__origEmissive !== undefined) {
+        mat.emissive.setHex(child.userData.__origEmissive);
+        mat.emissiveIntensity = child.userData.__origEmissiveIntensity;
+        delete child.userData.__origEmissive;
+        delete child.userData.__origEmissiveIntensity;
+      }
+    });
+  }
+
   announceFocus() {
     const item = this.interactables[this.focusIndex];
     const tip = document.getElementById('hover-tip');
     if (tip && item) {
-      tip.textContent = `键盘焦点：${item.label}（按 Enter 触发）`;
+      tip.textContent = `键盘焦点 · ${item.label}（按 Enter 触发）`;
       tip.style.display = 'block';
     }
   }
 
   pickInteractable() {
     this.raycaster.setFromCamera(this.pointer, this.camera);
-    const targets = this.interactables.map(i => i.object);
+    // Filter out hidden interactables (e.g. phase2009 vs phase2010 or unlocked cards!)
+    const isEffectivelyVisible = o => {
+      let cur = o;
+      while (cur) {
+        if (cur.visible === false) return false;
+        cur = cur.parent;
+      }
+      return true;
+    };
+    const targets = this.interactables.filter(i => isEffectivelyVisible(i.object)).map(i => i.object);
     const hits = this.raycaster.intersectObjects(targets, true);
     if (!hits.length) return null;
     let obj = hits[0].object;

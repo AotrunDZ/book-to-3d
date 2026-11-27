@@ -12,7 +12,7 @@ html, body {
 .film-vignette {
   pointer-events: none; position: fixed; inset: 0;
   background:
-    radial-gradient(circle at 50% 48%, rgba(255,244,225,0.015) 0%, rgba(0,0,0,0) 64%, rgba(16,22,26,0.14) 100%),
+    radial-gradient(circle at 50% 48%, rgba(255,244,225,0.015) 0%, rgba(0,0,0,0) 60%, rgba(16,22,28,0.19) 100%),
     repeating-radial-gradient(circle at 18% 32%, rgba(255,255,255,0.014) 0 1px, rgba(0,0,0,0.014) 1px 2px);
 }
 #slide-curtain {

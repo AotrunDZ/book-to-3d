@@ -46,13 +46,15 @@ export function createWorldTextTexture(THREE, lines, {
     ctx.strokeRect(7, 7, width - 14, height - 14);
   }
 
-  const maxTextW = width - padding * 2;
+  // Generous inner margin inset so final CJK characters & top headlines NEVER crowd card border lines!
+  const safePad = padding + (border ? 8 : 4);
+  const maxTextW = width - safePad * 2;
   ctx.textAlign = align;
-  const anchorX = align === 'center' ? width * 0.5 : padding;
+  const anchorX = align === 'center' ? width * 0.5 : safePad;
   const list = Array.isArray(lines) ? lines : String(lines).split('\n');
   let y = list.length === 1 && !title
     ? Math.round(height * 0.5 + fontSize * 0.35)
-    : padding + Math.round(fontSize * 0.96);
+    : safePad + Math.round(fontSize * 1.10);
 
   if (title) {
     ctx.fillStyle = accent || fg;
@@ -66,7 +68,9 @@ export function createWorldTextTexture(THREE, lines, {
   list.forEach((line, idx) => {
     const isHeadline = !title && idx === 0 && list.length > 1;
     ctx.fillStyle = isHeadline && accent ? accent : fg;
-    ctx.font = `${isHeadline ? '700' : '600'} ${Math.round(fontSize * (isHeadline ? 1.12 : 1.0))}px ${fontFamily}`;
+    // Use crisp 700 weight for small CJK archival print strokes so angled tabletop cards never thin out!
+    const weight = isHeadline ? '700' : (typeRole === 'type.body_print' || typeRole === 'type.typewriter' ? '700' : '600');
+    ctx.font = `${weight} ${Math.round(fontSize * (isHeadline ? 1.12 : 1.0))}px ${fontFamily}`;
     ctx.fillText(line, anchorX, y, maxTextW);
     y += Math.round(fontSize * 1.44);
   });

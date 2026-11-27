@@ -106,6 +106,23 @@ function makeProceduralTexture(THREE, kind, baseHex) {
       ctx.fillStyle = hash2d(i, 307) > 0.45 ? 'rgba(116,100,76,0.042)' : 'rgba(255,252,244,0.035)';
       ctx.fillRect(x, y, 2, 1);
     }
+  } else if (kind === 'fabric') {
+    // Subtle woven tailored wool twill micro-grain (prevents smooth plastic/clay suit jackets!)
+    for (let i = 0; i < 4200; i++) {
+      const x = Math.floor(hash2d(i, 41) * 512);
+      const y = Math.floor(hash2d(i, 89) * 512);
+      const bright = hash2d(i, 127) > 0.5;
+      ctx.fillStyle = bright ? 'rgba(255,252,246,0.036)' : 'rgba(14,16,20,0.048)';
+      ctx.fillRect(x, y, 2, 2);
+    }
+  } else if (kind === 'laminate') {
+    // Subtle matte corporate desk laminate micro-speckle (breaks flat grey CG look!)
+    for (let i = 0; i < 3000; i++) {
+      const x = Math.floor(hash2d(i, 67) * 512);
+      const y = Math.floor(hash2d(i, 149) * 512);
+      ctx.fillStyle = hash2d(i, 251) > 0.5 ? 'rgba(255,255,255,0.022)' : 'rgba(24,28,32,0.028)';
+      ctx.fillRect(x, y, 2, 2);
+    }
   }
 
   const tex = new THREE.CanvasTexture(c);
@@ -132,10 +149,13 @@ export function resolveRoleSpec(role, era = 'C', opts = {}) {
   }
   const roughRange = spec.rough || [0.6, 0.8];
   const metalRange = spec.metal || [0, 0];
-  const roughness = Math.min(1, Math.max(0.02, (roughRange[0] + roughRange[1]) * 0.5 + (derived?.roughOffset || 0)));
+  // Use upper-mid satin roughness (0.52) for varnished wood so oak/chestnut/walnut hold rich grain with zero blown-out specular hotspot!
+  const baseRough = role === 'wood.varnished' ? (roughRange[0] + roughRange[1]) * 0.5 + 0.03 : (roughRange[0] + roughRange[1]) * 0.5;
+  const roughness = Math.min(1, Math.max(0.02, baseRough + (derived?.roughOffset || 0)));
   const metalness = Math.min(1, Math.max(0, (metalRange[0] + metalRange[1]) * 0.5 + (derived?.metalOffset || 0)));
   const emissive_level = derived?.emissive_level ?? spec.emissive_level ?? 4;
-  return { hex, roughness, metalness, emissive_level, opacity: spec.opacity ?? 1, grain: spec.grain || null };
+  const inferredGrain = spec.grain || ((role === 'fabric.suit' || role === 'fabric.casual') ? 'fabric' : (role === 'plastic.silver' ? 'laminate' : null));
+  return { hex, roughness, metalness, emissive_level, opacity: spec.opacity ?? 1, grain: inferredGrain };
 }
 
 export function createRoleMaterial(THREE, role, era = 'C', opts = {}) {
