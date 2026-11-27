@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>第四章 · 突破（Genius Makers 3D 档案纪实体验）</title>
+  <link rel="stylesheet" href="./experience.css" />
+</head>
+<body>
+  <canvas id="stage-canvas" aria-label="第四章突破三维交互场景"></canvas>
+  <div class="film-vignette" aria-hidden="true"></div>
+  <div id="slide-curtain" aria-hidden="true"></div>
+
+  <header class="hud-top">
+    <div class="scene-badge">
+      <div id="hud-scene-title" class="scene-title">载入中…</div>
+      <div id="hud-role" class="scene-role"></div>
+    </div>
+    <nav class="hud-actions" aria-label="工具与章节导航">
+      <button type="button" data-jump-scene="whistler">序幕</button>
+      <button type="button" data-jump-scene="followup">工位一</button>
+      <button type="button" data-jump-scene="redmond">工位二</button>
+      <button type="button" data-jump-scene="montreal">工位三</button>
+      <button type="button" data-jump-scene="android">工位四</button>
+      <button type="button" id="btn-info">L1/L2 出处</button>
+      <button type="button" id="btn-motion">减少动态：关</button>
+      <button type="button" id="btn-mute">声音：开</button>
+    </nav>
+  </header>
+
+  <div id="hover-tip" class="hover-tip" role="status" aria-live="polite"></div>
+
+  <aside id="info-drawer" class="info-drawer" aria-label="L1 数值与 L2 史料出处">
+    <div class="drawer-head">
+      <strong>分层知识与史料出处（L1 / L2）</strong>
+      <button type="button" id="btn-close-drawer">关闭</button>
+    </div>
+    <section>
+      <h3>L1 · 真实计算与参数</h3>
+      <p id="drawer-l1"></p>
+    </section>
+    <section>
+      <h3>L2 · 史料出处与教学重构边界</h3>
+      <p id="drawer-l2"></p>
+      <p class="provenance-global">全章依据《Genius Makers》（Cade Metz，Dutton，2021）第四章第 60–70 页改编，所有桌面装置、自拟词串与计时/排程实验均为教学重构，不冒充历史原稿或真实录音。支持键盘 Tab/方向键切换物件、Enter 触发。</p>
+    </section>
+  </aside>
+
+  <footer class="hud-bottom">
+    <div id="hud-subtitle" class="subtitle-box" role="status" aria-live="polite"></div>
+  </footer>
+
+  <script type="module" src="./src/chapter/main.mjs"></script>
+</body>
+</html>
