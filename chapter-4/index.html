@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>第四章 · 突破（Genius Makers 3D 档案纪实体验）</title>
+  <link rel="stylesheet" href="./experience.css" />
+</head>
+<body>
+  <canvas id="stage-canvas" aria-label="第四章突破三维交互场景"></canvas>
+  <div class="film-vignette" aria-hidden="true"></div>
+  <div id="slide-curtain" aria-hidden="true"></div>
+
+  <header class="hud-top">
+    <div class="scene-badge">
+      <div id="hud-scene-title" class="scene-title">载入中…</div>
+      <div id="hud-role" class="scene-role"></div>
+    </div>
+    <nav class="hud-actions" aria-label="章节与工具导航">
+      <button type="button" data-jump-scene="whistler" title="第一幕 · 2008 惠斯勒">Ⅰ 2008</button>
+      <button type="button" data-jump-scene="followup" title="第二幕 · 数月后核查">Ⅱ 2009</button>
+      <button type="button" data-jump-scene="redmond" title="第三幕 · 雷德蒙德 99 号楼">Ⅲ 09–10</button>
+      <button type="button" data-jump-scene="montreal" title="第四幕 · 蒙特利尔远程">Ⅳ 2011</button>
+      <button type="button" data-jump-scene="android" title="第五幕 · 山景城核验">Ⅴ 尾声</button>
+      <button type="button" id="btn-info" aria-expanded="false">L1/L2 史料</button>
+      <button type="button" id="btn-motion">动态：开</button>
+      <button type="button" id="btn-mute">声音：开</button>
+    </nav>
+  </header>
+
+  <div id="hover-tip" class="hover-tip" role="status" aria-live="polite">
+    <div id="hover-tip-title" class="hover-tip-title"></div>
+    <div id="hover-tip-action" class="hover-tip-action"></div>
+  </div>
+
+  <aside id="info-drawer" class="info-drawer" aria-label="L1 参数、L2 出处与延伸史料">
+    <div class="drawer-head">
+      <div class="drawer-tabs" role="tablist" aria-label="档案面板切换">
+        <button type="button" id="tab-l1l2" class="drawer-tab active" role="tab" aria-selected="true">L1 参数 / L2 出处</button>
+        <button type="button" id="tab-story" class="drawer-tab" role="tab" aria-selected="false">L2 延伸纪实</button>
+      </div>
+      <button type="button" id="btn-close-drawer">关闭</button>
+    </div>
+
+    <div id="panel-l1l2" class="drawer-panel active" role="tabpanel">
+      <section>
+        <h3>L1 · 真实计算与参数</h3>
+        <p id="drawer-l1"></p>
+      </section>
+      <section>
+        <h3>L2 · 史料出处与教学重构边界</h3>
+        <p id="drawer-l2"></p>
+        <p class="provenance-global">全章依据《Genius Makers》（Cade Metz，Dutton，2021）第 60–70 页改编，所有桌面装置、自拟词串与计时/排程实验均为教学重构，不冒充历史原稿或真实录音。支持键盘 Tab/方向键切换物件、Enter 触发、Esc 关闭面板。</p>
+      </section>
+    </div>
+
+    <div id="panel-story" class="drawer-panel" role="tabpanel">
+      <div class="story-epigraph">
+        <div id="story-epigraph-zh" class="epigraph-zh"></div>
+        <div id="story-epigraph-en" class="epigraph-en"></div>
+        <div id="story-epigraph-attr" class="epigraph-attr"></div>
+      </div>
+      <div id="story-act-tag" class="story-act-tag"></div>
+      <h2 id="story-headline" class="story-headline"></h2>
+      <div id="story-arc-links" class="story-arc-links"></div>
+      <div id="story-paragraphs" class="story-paragraphs"></div>
+      <section id="story-quotes-sec" class="story-subsec">
+        <h3>原书经典原话（经逐字校验）</h3>
+        <div id="story-quotes"></div>
+      </section>
+      <section class="story-subsec">
+        <h3>本幕关键人物与立场</h3>
+        <ul id="story-people" class="story-people"></ul>
+      </section>
+      <section class="story-subsec">
+        <h3>第四章《突破》五幕脉络（p.60–70）</h3>
+        <ol id="story-timeline" class="story-timeline"></ol>
+      </section>
+    </div>
+  </aside>
+
+  <footer class="hud-bottom">
+    <div class="subtitle-box" role="status" aria-live="polite">
+      <div class="subtitle-meta">
+        <span id="hud-act-tag" class="subtitle-act-tag"></span>
+        <span id="hud-shot-tag" class="subtitle-shot-tag"></span>
+      </div>
+      <div id="hud-subtitle" class="subtitle-text"></div>
+    </div>
+  </footer>
+
+  <script type="module" src="./src/chapter/main.mjs"></script>
+</body>
+</html>
