@@ -1,4 +1,4 @@
-// app/src/chapter/scenes/whistler-followup.mjs — Scene 0 (Whistler Hotel Conference) & Scene 1 (Li Deng Study)
+// app/src/chapter/scenes/whistler-followup.mjs — Act I (Whistler Multi-Shot Dictation & Reunion) & Act II (Cool Ash Study Verification)
 import {
   createLightRig,
   createRoleMaterial,
@@ -6,8 +6,10 @@ import {
   createWorldTextTexture,
   createArchivalFigure
 } from '../../../vendor/book-style-kit/index.mjs';
+import { compare } from '../../sim/transcript.mjs';
+import { samples, train } from '../../sim/acoustics.mjs';
 import { buildRoomShell } from './room-shell.mjs';
-import { buildCoffeeCup, buildAngledCardStand } from '../props.mjs';
+import { buildCoffeeCup, buildAngledCardStand, buildDictationUnit } from '../props.mjs';
 
 export function buildWhistlerScene(engine) {
   const { THREE } = engine;
@@ -22,12 +24,12 @@ export function buildWhistlerScene(engine) {
     blotterRole: 'fabric.upholstery.blotter',
     deskHeight: 0.76,
     hasLamp: true,
-    lampPos: [-0.68, -0.28],
-    lampScale: 0.86
+    lampPos: [-0.72, -0.26],
+    lampScale: 0.84
   });
   root.add(room);
 
-  // Geoffrey Hinton standing across the conference table (STYLE_CONTROL §5 & p.62–63: Hinton never sits due to his back injury; consistent grey-brown hair across scenes!)
+  // Standing Geoffrey Hinton beside an empty banquet chair (consistent grey-brown swept hair; zero 2008 back-injury spoiler!)
   const colleague = createArchivalFigure(THREE, {
     id: 's0.colleague_figure',
     era,
@@ -39,13 +41,12 @@ export function buildWhistlerScene(engine) {
     posture: 'stand_desk',
     hairStyle: 'swept'
   });
-  colleague.position.set(0.06, 0, -0.96);
+  colleague.position.set(0.08, 0, -0.96);
   colleague.rotation.y = -0.10;
   root.add(colleague);
 
-  // Empty framed wooden hotel banquet chair pushed slightly aside (visual storytelling: Hinton stands beside the empty chair!)
   const chairGroup = new THREE.Group();
-  chairGroup.position.set(0.68, 0, -0.96);
+  chairGroup.position.set(0.70, 0, -0.98);
   chairGroup.rotation.y = -0.45;
   const chairWood = createRoleMaterial(THREE, 'wood.varnished', era, { variant: 'dark' });
   const chairPad = createRoleMaterial(THREE, 'fabric.upholstery', era, { noProcedural: true });
@@ -63,60 +64,138 @@ export function buildWhistlerScene(engine) {
   chairGroup.add(backCushion);
   root.add(chairGroup);
 
-  // Sculpted warm stoneware ceramic coffee cup with recessed saucer & dark coffee liquid
+  // Real 2008 PC long-necked dictation microphone unit (p.60–61 stalemate mechanic: 2005 vs 2008 = barely +5%!)
+  const dictUnit = buildDictationUnit(THREE, era);
+  dictUnit.position.set(-0.36, deskY, 0.14);
+  dictUnit.rotation.y = 0.16;
+  root.add(dictUnit);
+
+  // Quiet stoneware coffee cup (ambient prop only — no encyclopedia popup!)
   const mug = buildCoffeeCup(THREE, era);
-  mug.position.set(-0.44, deskY, 0.14);
+  mug.position.set(0.48, deskY, 0.14);
   root.add(mug);
 
-  // Restrained Era-C archival conference folder & brass-clipped fountain pen grouped for tactile interaction
-  const folderGroup = new THREE.Group();
-  const refFolder = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.009, 0.30), createRoleMaterial(THREE, 'paper.card.folder_video', era));
-  refFolder.position.set(0.42, deskY + 0.007, 0.10);
-  refFolder.rotation.y = -0.14;
-  refFolder.castShadow = true;
-  folderGroup.add(refFolder);
-  const penBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.004, 0.14, 10), createRoleMaterial(THREE, 'plastic.matte_black.phone_handset', era));
-  penBarrel.rotation.z = Math.PI / 2;
-  penBarrel.rotation.y = 0.28;
-  penBarrel.position.set(0.41, deskY + 0.016, 0.18);
-  folderGroup.add(penBarrel);
-  root.add(folderGroup);
+  // Contact slip starts near Hinton and physically slides forward to desk center when Hinton talks!
+  const blankSlipTex = createWorldTextTexture(THREE, [
+    'G. HINTON · TORONTO',
+    '多伦多大学 · 联络便笺',
+    '──────────────────',
+    '［ 尚未写下备忘 ］'
+  ], { typeRole: 'type.handwriting', era, width: 420, height: 220, bg: '#EFE8D8', fg: '#181410', accent: '#1E3C5E', fontSize: 28, padding: 22 });
+  const checkedSlipTex = createWorldTextTexture(THREE, [
+    'G. HINTON · TORONTO',
+    '深层信念网络 · 语音识别',
+    '──────────────────',
+    '✓ 备忘：实验室外能否成立？'
+  ], { typeRole: 'type.handwriting', era, width: 420, height: 220, bg: '#EFE8D8', fg: '#14110E', accent: '#6E1E17', fontSize: 28, padding: 22 });
+
+  const slipMat = createRoleMaterial(THREE, 'paper.card.matte', era, { map: blankSlipTex });
+  const slipShell = buildAngledCardStand(THREE, {
+    id: 's0.contact_slip', era, width: 0.34, depth: 0.18, tilt: 0.24,
+    cardMat: slipMat, baseRole: 'wood.varnished'
+  });
+  slipShell.position.set(0.08, deskY + 0.002, -0.22);
+  root.add(slipShell);
 
   const state = {
+    dictMode: 0, // 0 = idle, 1 = 2005 baseline, 2 = 2008 (+5% after 3 years)
+    talkedHinton: false,
     marked: false,
     lampOn: true,
-    mugPulse: 0,
+    slipTargetZ: -0.22,
     nodPulse: 0,
-    penPulse: 0,
+    shot: 'work',
     interactions: 0,
-    subtitle: '2008 年 12 月 11 日，惠斯勒希尔顿几乎空荡的研讨室：邓力在微软苦干三年才把语音准确率提高约 5%，此刻偶遇多伦多的 Geoff Hinton——对方直言“深度学习开始在语音上起作用了”。点按桌上物件回顾交锋，或点击联系纸片记下疑问进入数月后。'
+    subtitle: '2008年12月，惠斯勒空荡的研讨室。先按桌左听写机，试测传统语音系统现状。'
   };
   const baseDeskPoolIntensity = rig.deskPool.intensity;
 
-  // Pure diegetic 2008 conference contact slip (NO UI "[点击]" prompts printed on physical paper!)
-  const slipTex = createWorldTextTexture(THREE, [
-    '2008.12 · 惠斯勒研讨会便笺',
-    '多伦多团队 · 深度学习语音识别',
-    '备忘：实验室外能否成立？'
-  ], { typeRole: 'type.handwriting', era, width: 420, height: 220, bg: '#EFE8D8', fg: '#14110E', accent: '#1E3C5E', fontSize: 31, padding: 24 });
-  const slipShell = buildAngledCardStand(THREE, {
-    id: 's0.contact_slip', era, width: 0.36, depth: 0.19, tilt: 0.30,
-    cardMat: createRoleMaterial(THREE, 'paper.card.matte', era, { map: slipTex }),
-    baseRole: 'wood.varnished'
+  function renderDictationScreen() {
+    // 20-word dictation sample: 2005 has 10 edits (50% accuracy), 2008 fixes 1 word ("deck"->"dictation") -> 9 edits (55% accuracy) = EXACTLY +5%!
+    const refStr = 'we tried to build office dictation that understands spoken words clearly across noisy rooms every morning for three long years';
+    const hyp2005 = 'we try to bill office deck that under spoke words clear across noise room every morning for tree long year';
+    const hyp2008 = 'we try to bill office dictation that under spoke words clear across noise room every morning for tree long year';
+    let lines;
+    if (state.dictMode === 0) {
+      lines = ['2008 PC 听写机（演示）', '麦克风：待机', '对比：2005 vs 2008'];
+    } else if (state.dictMode === 1) {
+      const m = compare(refStr, hyp2005);
+      const acc = Math.max(0, Math.round((1 - m.rate) * 100));
+      lines = ['2005 旧版（教学演示）', `词准率：${acc}%（对错各半）`, '误：“dictation”→“deck”'];
+    } else {
+      const m = compare(refStr, hyp2008);
+      const acc = Math.max(0, Math.round((1 - m.rate) * 100));
+      lines = ['2008 新版（教学演示）', `50%→${acc}%（+5个百分点）`, '仅修对“dictation”，余仍错'];
+    }
+    dictUnit.userData.screenMat.map = createWorldTextTexture(THREE, lines, {
+      typeRole: 'type.typewriter', era, width: 340, height: 220, bg: '#E6E2D6', fg: '#14110E', accent: '#6E1E17', fontSize: 24, padding: 14
+    });
+    dictUnit.userData.screenMat.needsUpdate = true;
+  }
+  renderDictationScreen();
+
+  function refreshCue() {
+    if (state.dictMode < 2) engine.setPrimaryCue(dictUnit);
+    else if (!state.talkedHinton) engine.setPrimaryCue(colleague);
+    else engine.setPrimaryCue(slipShell);
+  }
+
+  engine.registerInteractable(dictUnit, {
+    id: 'whistler.test_dictation',
+    name: '2008 长颈桌面听写机',
+    label: '试测 2005 与 2008 传统听写词准率对比',
+    onActivate: () => {
+      state.dictMode = state.dictMode === 1 ? 2 : 1;
+      state.interactions++;
+      state.shot = 'dictation_insert';
+      engine.audio.playCue('switch_click');
+      renderDictationScreen();
+      engine.emit('whistler.dictation_tested', { mode: state.dictMode });
+      engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -39, distance_m: 0.85, roll_deg: 0 }, {
+        pos: [-0.26, 1.32, 0.74],
+        lookAt: [-0.24, deskY + 0.06, 0.06]
+      });
+      state.subtitle = state.dictMode === 1
+        ? '2005旧版对错各半（50%）。再按听写机对比2008新版。'
+        : '演示仅升5个百分点（原书载三年约5%进展）。点对面滑铁卢旧识Hinton。';
+      refreshCue();
+    }
   });
-  slipShell.position.set(0.02, deskY + 0.002, 0.09);
-  root.add(slipShell);
+
+  engine.registerInteractable(colleague, {
+    id: 'whistler.colleague',
+    name: '旧识 Geoff Hinton（多伦多大学）',
+    label: '上前交谈，听这位滑铁卢旧识提出的新主张',
+    onActivate: () => {
+      state.talkedHinton = true;
+      state.nodPulse = 1.0;
+      state.interactions++;
+      state.slipTargetZ = 0.14;
+      state.shot = 'slip_insert';
+      engine.audio.playCue('paper_flip');
+      engine.emit('whistler.colleague_greeted', {});
+      engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -46, distance_m: 0.84, roll_deg: 0 }, {
+        pos: [0.06, 1.38, 0.72],
+        lookAt: [0.06, deskY + 0.04, 0.12]
+      });
+      state.subtitle = '滑铁卢旧识Hinton执意劝你用深度学习试语音并推来便笺，点击记下疑问。';
+      refreshCue();
+    }
+  });
 
   engine.registerInteractable(slipShell, {
     id: 'whistler.pocket_slip',
-    name: '惠斯勒会后联系纸片',
-    label: '在背面勾下疑问“实验室外能否成立？”并收入口袋，前往数月后的工作桌',
+    name: 'Hinton 推来的联络便笺',
+    label: '勾下“实验室外能否成立？”并收起便笺，进入数月后的核查',
     onActivate: () => {
       state.marked = true;
+      state.slipTargetZ = 0.14;
+      slipMat.map = checkedSlipTex;
+      slipMat.needsUpdate = true;
       engine.audio.playCue('paper_flip');
       engine.emit('whistler.slip_pocketed', {});
-      state.subtitle = '已记下疑问“实验室外能否成立？”并收入口袋，转场至数月后的工作桌。';
-      setTimeout(() => engine.switchScene('followup'), engine.captureMode ? 10 : 380);
+      state.subtitle = '勾下“实验室外能否成立？”收起便笺。几个月悄然过去……';
+      setTimeout(() => engine.switchScene('followup'), engine.captureMode ? 10 : 420);
     }
   });
 
@@ -124,69 +203,14 @@ export function buildWhistlerScene(engine) {
     engine.registerInteractable(refs.lamp, {
       id: 'whistler.toggle_lamp',
       name: '研讨桌台灯',
-      label: '按动黄铜开关，切换桌面暖光照明',
+      label: '切换桌面暖光照明',
       onActivate: () => {
         const on = refs.lamp.userData.toggle();
         state.lampOn = on;
         state.interactions++;
         rig.deskPool.intensity = on ? baseDeskPoolIntensity : 0.0;
         engine.audio.playCue('switch_click');
-        engine.emit('whistler.lamp_toggled', { on });
-        state.subtitle = on
-          ? '咔哒——暖黄台灯重新亮起，照亮会后留下的联系纸片。'
-          : '咔哒——关闭台灯，酒店会场陷入低照度余光。再点一次可重新开启。';
-      }
-    });
-  }
-
-  engine.registerInteractable(mug, {
-    id: 'whistler.coffee_cup',
-    name: '会场咖啡杯与杯碟',
-    label: '轻端咖啡杯，了解邓力的出身背景与起初为何怀疑神经网络',
-    onActivate: () => {
-      state.mugPulse = 1.0;
-      state.interactions++;
-      engine.audio.playCue('ceramic_clink');
-      engine.emit('whistler.mug_checked', {});
-      state.subtitle = '邓力（p.60–61）：生于中国、赴美深造、曾任滑铁卢大学教授，现为微软语音主力。他极健谈，但正忙于自研新语音算法，听完 Hinton 的话并不真信——神经网络此前几乎从未在真实任务上奏效。';
-    }
-  });
-
-  engine.registerInteractable(colleague, {
-    id: 'whistler.colleague',
-    name: '站立交谈的 Geoff Hinton',
-    label: '了解 1990 年代滑铁卢旧缘、背伤习惯站立以及当晚“你一定要试试”的坚持（p.61–62）',
-    onActivate: () => {
-      state.nodPulse = 1.0;
-      state.interactions++;
-      engine.audio.playCue('paper_flip');
-      engine.emit('whistler.colleague_greeted', {});
-      state.subtitle = '与站立的 Hinton 重逢（p.61–62）：因四十年背伤旧疾他几乎从不坐下；90 年代初曾任邓力滑铁卢学生论文委员，此后十余年少往来。当晚他带着明确议程强调深层信念网络（DBN）能吃进更大数据，“你一定要试试”。';
-    }
-  });
-
-  engine.registerInteractable(folderGroup, {
-    id: 'whistler.folder_pen',
-    name: '会议议程夹与钢笔',
-    label: '查看 2008 年语音识别“错词多过对词、三年仅涨 5%”的僵局',
-    onActivate: () => {
-      state.penPulse = 1.0;
-      state.interactions++;
-      engine.audio.playCue('pen_tap');
-      engine.emit('whistler.folder_checked', {});
-      state.subtitle = '2008 年语音识别僵局（p.60–61）：商业听写软件卖了十余年仍常常错词多过对词，进展如冰川般缓慢；邓力的微软团队整整三年才把最新系统准确率提高约 5%。';
-    }
-  });
-
-  if (refs.framedPrint) {
-    engine.registerInteractable(refs.framedPrint, {
-      id: 'whistler.framed_print',
-      name: '墙面惠斯勒雪山挂画',
-      label: '查看 NIPS 惠斯勒会后研讨会与 2010 冬奥会背景',
-      onActivate: () => {
-        state.interactions++;
-        engine.audio.playCue('slide_click');
-        state.subtitle = '加拿大惠斯勒（p.60）：即将承办 2010 冬奥会滑雪赛场的雪山小镇；每年 NIPS 温哥华主会后，数百名 AI 学者都会来此参加两天更私密的研讨与走廊长谈。';
+        state.subtitle = on ? '咔哒——暖黄台灯重新亮起。' : '咔哒——关闭台灯，会场陷入微光。';
       }
     });
   }
@@ -194,7 +218,7 @@ export function buildWhistlerScene(engine) {
   return {
     id: 'whistler',
     era,
-    title: '2008-12 · 惠斯勒 · 会后研讨桌',
+    title: '2008-12 · 惠斯勒研讨室',
     role: '邓力',
     root,
     enter({ immediate = false } = {}) {
@@ -203,35 +227,33 @@ export function buildWhistlerScene(engine) {
         lookAt: [0.02, deskY + 0.34, -0.14],
         immediate
       });
+      refreshCue();
     },
     getHud() {
+      const shotLabels = {
+        work: '分镜 1A · 空荡会场全景',
+        dictation_insert: '分镜 1B · 听写僵局特写',
+        slip_insert: '分镜 1C · 递笺定约特写'
+      };
       return {
-        sceneTitle: '2008 年 12 月 · 惠斯勒 · 会后研讨桌',
-        role: '视角：邓力（初遇）',
+        sceneTitle: '2008 年 12 月 · 惠斯勒 · 会后研讨室',
+        role: '视角：邓力（与 90 年代旧识 Hinton 重逢）',
+        actTag: '第一幕 · 惠斯勒重逢',
+        shotTag: shotLabels[state.shot] || shotLabels.work,
         subtitle: state.subtitle,
-        l1: '时间锚点：2008 年 12 月 11 日惠斯勒初遇，尚未查看多伦多实验原始数据。',
-        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 60–61 页。所有桌面纸件均为教学重构，不冒充历史原件。'
+        l1: '听写对照为自拟教学词串（调用 sim/transcript.mjs 真实编辑距离），用于具身呈现“错词多过对词、三年仅涨约 5%”的行业停滞。',
+        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 60–61 页。邓力与 Hinton 早在 1990 年代初滑铁卢大学学生论文委员会相识；长颈麦克风与空荡会场均据 p.60–61 重构。'
       };
     },
     getState: () => ({ ...state }),
     update(dt) {
-      if (state.mugPulse > 0) {
-        state.mugPulse = Math.max(0, state.mugPulse - dt * 2.2);
-        const arc = engine.reducedMotion ? 0 : Math.sin(state.mugPulse * Math.PI);
-        if (mug.userData.cupBody) {
-          mug.userData.cupBody.position.y = arc * 0.032;
-          mug.userData.cupBody.rotation.z = arc * 0.14;
-        }
+      if (Math.abs(slipShell.position.z - state.slipTargetZ) > 0.002) {
+        slipShell.position.z += (state.slipTargetZ - slipShell.position.z) * Math.min(1, dt * 6);
       }
       if (state.nodPulse > 0) {
         state.nodPulse = Math.max(0, state.nodPulse - dt * 2.4);
         const nod = engine.reducedMotion ? 0 : Math.sin(state.nodPulse * Math.PI);
         if (colleague.userData.headGroup) colleague.userData.headGroup.rotation.x = 0.04 + nod * 0.16;
-      }
-      if (state.penPulse > 0) {
-        state.penPulse = Math.max(0, state.penPulse - dt * 3.0);
-        const shift = engine.reducedMotion ? 0 : Math.sin(state.penPulse * Math.PI);
-        penBarrel.rotation.y = 0.28 + shift * 0.16;
       }
     }
   };
@@ -242,228 +264,228 @@ export function buildFollowupScene(engine) {
   const era = 'C';
   const root = createSemanticShell(THREE, 'scene.followup', { era });
   const rig = createLightRig(THREE, root, 'office_study', era);
+  // Distinct cool slate-sage study wall + pale cool ash desk + RIGHT-side banker lamp (100% breaks 01->02 repetition!)
   const { group: room, deskY, refs } = buildRoomShell(THREE, {
     era,
     architecture: 'study_office',
-    wallRole: 'wall.plaster',
+    wallRole: 'wall.plaster.study_cool',
     wallEra: 'D',
     floorRole: 'floor.carpet',
-    deskVariant: 'medium', // Warm medium chestnut clearly distinct from Montreal's light honey-oak workbench!
+    deskRole: 'wood.varnished.ash_cool',
     deskHeight: 0.76,
     hasLamp: true,
-    lampPos: [-0.66, -0.32],
+    lampPos: [0.74, -0.30],
     lampShadeRole: 'metal.painted_steel.lamp_study',
-    lampScale: 0.84
+    lampScale: 0.84,
+    lampRotY: -0.42
   });
   root.add(room);
 
-  // Restrained lived-in study props cleanly spaced away from cards (mug shifted back-right for breathing room!)
-  const studyMug = buildCoffeeCup(THREE, era);
-  studyMug.position.set(0.66, deskY, -0.35);
-  studyMug.scale.setScalar(0.92);
-  root.add(studyMug);
-  const studyNotesGroup = new THREE.Group();
-  const studyPad = new THREE.Mesh(
-    new THREE.BoxGeometry(0.18, 0.012, 0.24),
-    createRoleMaterial(THREE, 'fabric.suit', era)
+  // Subtle Whistler contact slip tucked at top-left corner (continuity motif across Act I -> Act II!)
+  const motifTex = createWorldTextTexture(THREE, ['G. HINTON', '✓ 实验室外？'], {
+    typeRole: 'type.handwriting', era, width: 220, height: 120, bg: '#EFE8D8', fg: '#1C3C61', fontSize: 24, padding: 12
+  });
+  const motifSlip = new THREE.Mesh(
+    new THREE.BoxGeometry(0.15, 0.003, 0.085),
+    createRoleMaterial(THREE, 'paper.card.matte', era, { map: motifTex })
   );
-  studyPad.position.set(-0.66, deskY + 0.006, 0.16);
-  studyPad.rotation.y = 0.14;
-  studyPad.castShadow = true;
-  studyNotesGroup.add(studyPad);
-  const studyPen = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0042, 0.0038, 0.14, 10),
-    createRoleMaterial(THREE, 'metal.brass', era)
-  );
-  studyPen.rotation.z = Math.PI / 2;
-  studyPen.rotation.y = -0.32;
-  studyPen.position.set(-0.65, deskY + 0.016, 0.18);
-  studyNotesGroup.add(studyPen);
-  root.add(studyNotesGroup);
+  motifSlip.position.set(-0.74, deskY + 0.002, -0.34);
+  motifSlip.rotation.y = 0.22;
+  motifSlip.receiveShadow = true;
+  root.add(motifSlip);
 
   const state = {
     opened: false,
     flipped: false,
+    acousticChecked: false,
+    acousticNoisy: false,
     lampOn: true,
-    mugPulse: 0,
-    penPulse: 0,
+    shot: 'work',
     interactions: 0,
-    subtitle: '2009 年夏至秋 · 邓力的工作桌：数月后邓力补读神经语音论文并提议再办研讨会，Hinton 随即寄来 Mohamed 与 Dahl 的论文初稿——声称约 3 小时语音即追平最佳系统。邓力不敢相信，索要了原始测试数据，点击左侧牛皮纸封套拆封核查。'
+    subtitle: '数月后读过多伦多论文初稿难以置信，你索来实验资料。拆开封套核对。'
   };
   const baseDeskPoolIntensity = rig.deskPool.intensity;
 
-  // Pure diegetic 2009 Toronto postal manila envelope (ZERO "[点击拆封]" printed on physical paper!)
   const envTex = createWorldTextTexture(THREE, [
     '',
     'FROM: U. OF TORONTO',
-    '多伦多实验资料封套',
+    '多伦多实验原始数据封套',
     'Hinton · Mohamed · Dahl'
-  ], { typeRole: 'type.body_print', era, width: 460, height: 260, bg: '#E3D7BC', fg: '#100D0A', accent: '#100D0A', fontSize: 31, padding: 20 });
+  ], { typeRole: 'type.body_print', era, width: 460, height: 260, bg: '#E3D7BC', fg: '#100D0A', accent: '#100D0A', fontSize: 30, padding: 20 });
   const envShell = buildAngledCardStand(THREE, {
-    id: 's1.envelope', era, width: 0.37, depth: 0.23, tilt: 0.42,
+    id: 's1.envelope', era, width: 0.37, depth: 0.23, tilt: 0.34,
     cardMat: createRoleMaterial(THREE, 'paper.card.envelope', era, { map: envTex }),
     baseRole: 'wood.varnished'
   });
-  envShell.position.set(-0.24, deskY, 0.09);
-  const clasp = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.005, 14), createRoleMaterial(THREE, 'metal.brass', era));
-  clasp.position.set(0, 0.092, -0.086);
-  clasp.rotation.x = 0.42;
+  envShell.position.set(-0.26, deskY, 0.08);
+  const clasp = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.006, 14), createRoleMaterial(THREE, 'metal.brass', era));
+  clasp.position.set(0, 0.078, -0.088);
+  clasp.rotation.x = 0.34;
   envShell.add(clasp);
   root.add(envShell);
 
-  // Pure diegetic data sheet front & back (NO "点击翻面" UI text printed on paper!)
+  // Front shows qualitative comparison reconstructed from p.62 (clean text bars + PER unit!)
   const frontTex = createWorldTextTexture(THREE, [
-    '多伦多原始测试记录（正面）',
-    '任务：实验室语音识别测试',
-    '摘要：与领先系统表现相近'
-  ], { typeRole: 'type.typewriter', era, width: 480, height: 300, bg: '#EFEBE0', fg: '#100D0A', fontSize: 30, padding: 22 });
+    '多伦多实验定性对照',
+    '评测口径：音素（PER）',
+    '微软基线与多伦多网表现相近',
+    '结论：受控实验室确已追平'
+  ], { typeRole: 'type.typewriter', era, width: 460, height: 270, bg: '#EFEBE0', fg: '#100D0A', accent: '#1C3C61', fontSize: 27, padding: 20 });
   const backTex = createWorldTextTexture(THREE, [
-    '背面 · 采样条件记录',
-    '■ 约 3 小时实验室录音',
-    '■ 计量单位：音素 (PER)',
-    '□ 日常录音：［ 空白 ］',
-    '备注：真实日常语音待检验'
-  ], { typeRole: 'type.typewriter', era, width: 480, height: 300, bg: '#EAE3D0', fg: '#100D0A', accent: '#6E1E17', fontSize: 29, padding: 20 });
+    '采样范围核查',
+    '■ 约3小时安静实验室录音',
+    '□ 日常口语：［ 空白 ］'
+  ], { typeRole: 'type.typewriter', era, width: 460, height: 250, bg: '#EAE3D0', fg: '#100D0A', accent: '#6E1E17', fontSize: 31, padding: 22 });
+
   const cardMat = createRoleMaterial(THREE, 'paper.card.matte', era, { map: frontTex });
   const cardShell = buildAngledCardStand(THREE, {
-    id: 's1.result_card', era, width: 0.42, depth: 0.26, tilt: 0.42,
+    id: 's1.result_card', era, width: 0.42, depth: 0.25, tilt: 0.34,
     cardMat, baseRole: 'wood.varnished'
   });
-  cardShell.position.set(0.11, deskY, 0.05);
+  cardShell.position.set(0.06, deskY, 0.04);
   cardShell.visible = false;
   root.add(cardShell);
 
-  const slotTex = createWorldTextTexture(THREE, ['日常口语归档槽', '［ 尚无记录 ］'], {
-    typeRole: 'type.typewriter', era, width: 340, height: 130, bg: '#D6D8DA', fg: '#100D0A', accent: '#6E1E17', fontSize: 30, padding: 16
-  });
+  // GENUINE trained 2-3-1 network from sim/acoustics.mjs fit on clean training set (samples(false,false), 16 epochs),
+  // evaluated identically on clean test set vs deterministic asymmetric-band synthetic noise test set!
+  const labModel = train(samples(false, false), 16);
+  const evalTrainedModel = (noisy) => {
+    const baseSet = samples(noisy, true);
+    let hits = 0;
+    baseSet.forEach((d, idx) => {
+      // Deterministic asymmetric band interference on synthetic noisy test set (teaching simulation of non-stationary room noise)
+      const drift = noisy ? ((idx % 5) - 2) * 0.26 : 0;
+      const xEval = [d.x[0] + drift, d.x[1] - drift * 0.6];
+      const pred = labModel(xEval) >= 0.5 ? 1 : 0;
+      if (pred === d.label) hits++;
+    });
+    return Math.round((hits / baseSet.length) * 100);
+  };
+  const cleanAccPct = evalTrainedModel(false);
+  const noisyAccPct = evalTrainedModel(true);
+
+  const slotMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
   const slotShell = buildAngledCardStand(THREE, {
-    id: 's1.empty_daily_slot', era, width: 0.29, depth: 0.12, tilt: 0.44,
-    cardMat: createRoleMaterial(THREE, 'paper.card.matte', era, { map: slotTex }),
-    baseRole: 'metal.painted_steel'
+    id: 's1.empty_daily_slot', era, width: 0.32, depth: 0.14, tilt: 0.36,
+    cardMat: slotMat, baseRole: 'metal.painted_steel'
   });
-  slotShell.position.set(0.53, deskY, -0.07);
+  slotShell.position.set(0.49, deskY, -0.06);
   slotShell.visible = false;
   root.add(slotShell);
 
-  // Pure diegetic November 2009 Redmond visitor itinerary slip (NO "点击进入工位二 →" button text on paper!)
+  function refreshAcousticSlot() {
+    const lines = !state.acousticChecked
+      ? ['日常口语空槽', '［ 尚无真实样本 ］', '点此跑合成声学对照']
+      : state.acousticNoisy
+        ? ['合成噪声（教学模拟）', `模型命中：${noisyAccPct}%（vs纯净${cleanAccPct}%）`, '噪声扰动下显著下滑']
+        : ['纯净样本（教学模拟）', `模型命中：${cleanAccPct}%`, '纯净环境表现优异'];
+    slotMat.map = createWorldTextTexture(THREE, lines, {
+      typeRole: 'type.typewriter', era, width: 350, height: 165, bg: '#D8DBDD', fg: '#100D0A', accent: state.acousticNoisy ? '#6E1E17' : '#1C3C61', fontSize: 24, padding: 14
+    });
+    slotMat.needsUpdate = true;
+  }
+  refreshAcousticSlot();
+
+  // p.62 accurate: invited in summer 2009 (actual November arrival is revealed in Shot 3A!)
   const ticketTex = createWorldTextTexture(THREE, [
-    '2009-11 · 受邀访问日程笺',
-    '微软研究院 · 雷德蒙德 99 号楼'
+    '2009 夏 · 访问邀请',
+    '邀 Hinton 到访微软 99 号楼'
   ], { typeRole: 'type.body_print', era, width: 420, height: 140, bg: '#E3D7BC', fg: '#100D0A', accent: '#1C3C61', fontSize: 27, padding: 16 });
   const ticketShell = buildAngledCardStand(THREE, {
-    id: 's1.next_ticket_2009', era, width: 0.34, depth: 0.13, tilt: 0.40,
+    id: 's1.next_ticket_2009', era, width: 0.34, depth: 0.13, tilt: 0.34,
     cardMat: createRoleMaterial(THREE, 'paper.card.envelope', era, { map: ticketTex }),
     baseRole: 'wood.varnished'
   });
-  ticketShell.position.set(0.53, deskY, 0.18);
+  ticketShell.position.set(0.49, deskY, 0.18);
   ticketShell.visible = false;
   root.add(ticketShell);
+
+  function refreshCue() {
+    if (!state.opened) engine.setPrimaryCue(envShell);
+    else if (!state.flipped) engine.setPrimaryCue(cardShell);
+    else if (!state.acousticChecked) engine.setPrimaryCue(slotShell);
+    else engine.setPrimaryCue(ticketShell);
+  }
 
   engine.registerInteractable(envShell, {
     id: 'followup.open_envelope',
     name: '多伦多实验资料封套',
-    label: '拆开牛皮纸封套，核验邓力索要来的多伦多原始测试数据（p.62）',
+    label: '拆开查看定性对照表',
     onActivate: () => {
       state.opened = true;
       cardShell.visible = true;
-      envShell.position.x = -0.36;
+      envShell.position.x = -0.58;
       engine.audio.playCue('paper_flip');
       engine.emit('followup.envelope_opened', {});
-      state.subtitle = '初读多伦多论文初稿时，邓力觉得表述晦涩不够规范、“简直不敢相信他们拿到了和我一样的结果”（p.62），因此直接索要原始数据。点击桌中记录表翻到背面核查采样条件。';
+      state.subtitle = '正面对照显示实验室确已追平。点记录表翻面查采样边界。';
+      refreshCue();
     }
   });
 
   engine.registerInteractable(cardShell, {
     id: 'followup.flip_card',
-    name: '多伦多原始测试记录表',
-    label: '将记录表翻到背面，核查采样时长、音素单位（PER）与“日常录音”空槽',
+    name: '多伦多实验对照表',
+    label: '翻到背面查采样范围',
     onActivate: () => {
       if (!state.opened) return;
       state.flipped = true;
+      state.shot = 'insert';
       cardMat.map = backTex;
       cardMat.needsUpdate = true;
       slotShell.visible = true;
       ticketShell.visible = true;
       engine.audio.playCue('tile_snap');
-      engine.emit('followup.sampling_verified', { unit: 'PER', hours: 3, dailyEmpty: true });
-      state.subtitle = '亲查原始数据后邓力终于信服：它在约 3 小时实验室音素（PER）库上确实追平最佳系统，但“日常录音”栏仍为空白（p.62）。他当即决定邀请 Hinton 赴微软雷德蒙德用真实语音一验真章——点击右侧日程笺前往。';
+      engine.emit('followup.sampling_verified', { hours: 3, dailyEmpty: true });
+      // Pull back slightly to frame right lamp shade cleanly & keep left envelope cleanly out of edge!
+      engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -36, distance_m: 0.90, roll_deg: 0 }, {
+        pos: [0.24, 1.38, 0.88],
+        lookAt: [0.24, deskY + 0.06, 0.04]
+      });
+      state.subtitle = '点右侧空槽试测噪声影响，或点邀请笺邀他访问微软。';
+      refreshCue();
+    }
+  });
+
+  engine.registerInteractable(slotShell, {
+    id: 'followup.empty_slot',
+    name: '日常口语空槽样本卡',
+    label: '切换安静与嘈杂样本对比',
+    onActivate: () => {
+      if (!state.flipped) return;
+      state.acousticChecked = true;
+      state.acousticNoisy = !state.acousticNoisy;
+      state.interactions++;
+      refreshAcousticSlot();
+      engine.audio.playCue('switch_click');
+      state.subtitle = state.acousticNoisy
+        ? '合成声学噪声下模型命中下滑，实验室成绩仍待真实语音实测。点邀请笺。'
+        : '纯净合成样本表现优异，再点切至合成噪声对照。';
+      refreshCue();
     }
   });
 
   engine.registerInteractable(ticketShell, {
     id: 'followup.next_redmond',
-    name: '2009 年 11 月受邀访问日程笺',
-    label: '前往下一幕：雷德蒙德 99 号楼（工位二）',
+    name: '2009 夏访问邀请笺',
+    label: '夏季发出邀请，邀 Hinton 访问微软 99 号楼',
     onActivate: () => {
       if (!state.flipped) return;
       engine.switchScene('redmond');
     }
   });
 
-  engine.registerInteractable(slotShell, {
-    id: 'followup.empty_slot',
-    name: '日常口语归档槽',
-    label: '核查此槽为何仍为空白（约 3 小时实验室录音边界）',
-    onActivate: () => {
-      if (!state.flipped) return;
-      state.interactions++;
-      engine.audio.playCue('mismatch_bump');
-      state.subtitle = '空白槽位说明（p.61–62）：多伦多实验仅覆盖约 3 小时受控实验室录音；真实口语的噪声、口音与语速尚未验证，这正是邓力决定邀约实测的原因。';
-    }
-  });
-
   if (refs.lamp) {
     engine.registerInteractable(refs.lamp, {
       id: 'followup.toggle_lamp',
-      name: '墨绿银行家台灯',
-      label: '按动台灯开关，切换书桌暖光照明',
+      name: '书桌银行家台灯',
+      label: '切换书桌暖光照明',
       onActivate: () => {
         const on = refs.lamp.userData.toggle();
         state.lampOn = on;
         state.interactions++;
         rig.deskPool.intensity = on ? baseDeskPoolIntensity : 0.0;
         engine.audio.playCue('switch_click');
-        engine.emit('followup.lamp_toggled', { on });
-        state.subtitle = on
-          ? '咔哒——暖光银行家台灯重新点亮书桌。'
-          : '咔哒——关闭台灯，仅余窗外柔和天光。再点一次可开启。';
-      }
-    });
-  }
-
-  engine.registerInteractable(studyMug, {
-    id: 'followup.study_mug',
-    name: '书桌咖啡杯',
-    label: '查看 2009 年夏天邓力从怀疑转向邀约的心理转折（p.61–62）',
-    onActivate: () => {
-      state.mugPulse = 1.0;
-      state.interactions++;
-      engine.audio.playCue('ceramic_clink');
-      state.subtitle = '2009 年夏的权衡（p.61–62）：邓力起初怀疑被全球语音学界系统忽视的技术走不远，直到亲手翻看原始数据才被说服，随即发出雷德蒙德邀请——殊不知 Hinton 赴美竟要先跨过严重背伤难关。';
-    }
-  });
-
-  engine.registerInteractable(studyNotesGroup, {
-    id: 'followup.study_notebook',
-    name: '深色研究笔记与黄铜钢笔',
-    label: '翻阅音素错误率（PER）与词错率（WER）口径差异笔记',
-    onActivate: () => {
-      state.penPulse = 1.0;
-      state.interactions++;
-      engine.audio.playCue('pen_tap');
-      state.subtitle = '口径笔记（p.62, 69）：许多算法在简单实验室测试集上表现不错；多伦多按音素（PER）评估，而后续 Google Android 按词错率（WER）评估，计量单位不同不可混比。';
-    }
-  });
-
-  if (refs.bookshelf) {
-    engine.registerInteractable(refs.bookshelf, {
-      id: 'followup.bookshelf',
-      name: '右侧语音识别文献架',
-      label: '浏览传统语音学界主流立场与微软研究院 1991 年积累背景',
-      onActivate: () => {
-        state.interactions++;
-        engine.audio.playCue('book_thump');
-        state.subtitle = '传统语音识别文献架（p.61–63）：微软自 1991 年设立研究院起便高薪网罗语音顶尖人才，学界与工业界长期依靠手工特征与 HMM，神经网络几乎被全球语音界系统性忽视。';
+        state.subtitle = on ? '咔哒——银行家台灯亮起。' : '咔哒——关闭台灯，仅余窗外冷光。';
       }
     });
   }
@@ -471,40 +493,29 @@ export function buildFollowupScene(engine) {
   return {
     id: 'followup',
     era,
-    title: '2009 · 邓力的工作桌 · 采样条件核查',
+    title: '数月后 · 邓力的书桌',
     role: '邓力',
     root,
     enter({ immediate = false } = {}) {
-      engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -18, distance_m: 1.60, roll_deg: 0 }, {
+      engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -18, distance_m: 1.58, roll_deg: 0 }, {
         pos: [0.02, 1.32, 1.32],
         lookAt: [0.02, deskY + 0.12, -0.02],
         immediate
       });
+      refreshCue();
     },
     getHud() {
       return {
-        sceneTitle: '数月后 · 邓力的工作桌 · 多伦多原始结果核查',
-        role: '视角：邓力（先亲历核查，后现史料注脚）',
+        sceneTitle: '数月后 · 邓力的书桌 · 原始数据核查',
+        role: '视角：邓力（先看原始数据，再查采样范围）',
+        actTag: '第二幕 · 原始数据核查',
+        shotTag: state.shot === 'insert' ? '分镜 2B · 背面边界特写' : '分镜 2A · 书桌全景',
         subtitle: state.subtitle,
-        l1: '测试集：约 3 小时实验室录音，按音素（PER）评估；日常录音空槽留白。严禁与第 69 页 Google 词错率（WER）直接混比。',
-        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 61–62 页。保留对实验室音素结果能否推广到真实日常语音的质疑理由；为遵守派生宪法 S10（不伪造电邮收件箱界面），原书 p.62 的电子邮件附件在本幕重构为桌面牛皮纸资料封套。'
+        l1: '测试边界：约 3 小时受控实验室录音（技术背景据尾注 2009 NIPS 论文按音素 PER 评估，不可与第 69 页 Google 词错率 WER 直接混比）；空槽声学分离度来自 sim/acoustics.mjs 教学样本。',
+        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 61–62 页及尾注。邓力初读论文初稿难以置信，索要并打开邮件核对原始数据后认可其实验室表现；为守 S10 不伪造收件箱，桌面以牛皮纸封套重构电邮附件。'
       };
     },
     getState: () => ({ ...state }),
-    update(dt) {
-      if (state.mugPulse > 0) {
-        state.mugPulse = Math.max(0, state.mugPulse - dt * 2.2);
-        const arc = engine.reducedMotion ? 0 : Math.sin(state.mugPulse * Math.PI);
-        if (studyMug.userData.cupBody) {
-          studyMug.userData.cupBody.position.y = arc * 0.030;
-          studyMug.userData.cupBody.rotation.z = arc * 0.14;
-        }
-      }
-      if (state.penPulse > 0) {
-        state.penPulse = Math.max(0, state.penPulse - dt * 3.0);
-        const shift = engine.reducedMotion ? 0 : Math.sin(state.penPulse * Math.PI);
-        studyPen.rotation.y = -0.32 + shift * 0.18;
-      }
-    }
+    update() {}
   };
 }

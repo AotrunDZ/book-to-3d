@@ -1,8 +1,9 @@
 // app/src/chapter/chronicle.mjs — Complete page-grounded non-fiction narrative chronicle for Chapter 4: BREAKTHROUGH (pp. 60–70)
-// Strictly grounded in Cade Metz, Genius Makers (Dutton, 2021), Ch. 4 (pp. 60–70); respects derived constitution S1–S12.
+// Strictly grounded in Cade Metz, Genius Makers (Dutton, 2021), Ch. 4 (pp. 60–70); all English verbatim quotes sourced 1:1 from quotes-data.mjs (L2 drawer only).
+import { formatRegisteredQuote } from './quotes-data.mjs';
 
 export const CHAPTER_EPIGRAPH = {
-  en: '“Do what you want at Google—not what Google wants you to do.”',
+  en: formatRegisteredQuote('q01_dahl_epigraph'),
   zh: '“在 Google 做你想做的事——而不是 Google 想让你做的事。”',
   attribution: 'George Dahl 临别赠予 Navdeep Jaitly 的话 · 第四章题记（原书 p.60, p.69）'
 };
@@ -12,7 +13,7 @@ export const CHAPTER_TIMELINE = [
   { key: 'followup', label: '工位一 · 2009 夏 书桌核查', brief: '邓力不信多伦多 3 小时音素论文初稿，亲查原始数据后发出邀请（p.61–62）' },
   { key: 'redmond', label: '工位二 · 2009–2010 微软 99 号楼', brief: 'Hinton 忍背伤坐三天火车赴约、共用键盘写 10 页原型；力排众议购 GPU，Dahl 凭 12 小时 Bing 语音破局（p.62–66）' },
   { key: 'montreal', label: '工位三 · 2011 蒙特利尔/加州', brief: '热潮席卷 IBM、被 RIM 婉拒；Jaitly 远程连入加州打印机后的 GPU，用 2000 小时级雄心将词错率压到 18%（p.67–69）' },
-  { key: 'android', label: '工位四 · 2011–2012 山景城', brief: '两支团队半年内攻克十倍延迟静默上线 Android；降噪芯片商来电宣告神经网络自己学会了应对噪声（p.70）' }
+  { key: 'android', label: '第五幕 · 不到六个月后 山景城', brief: 'Google 力争抢先上线；两支团队攻克十倍延迟静默推上 Android，降噪芯片商来电宣告神经网络自己学会了应对噪声（p.70）' }
 ];
 
 export const SCENE_CHRONICLES = {
@@ -61,17 +62,17 @@ export const SCENE_CHRONICLES = {
       },
       {
         pages: 'p.62',
-        text: '怀疑归怀疑，邓力没有一棒打死，而是直接向多伦多索要实验的原始测试数据。当他打开邮件、亲眼核对逐条原始读数之后，怀疑化为了信服——他确认 Hinton 团队确实在受控实验室里拿到了与自己相近的成绩，而下一步必须跨出实验室，到微软用真实口语检验它的真正上限。同年夏天，邓力正式邀请 Hinton 前往西雅图近郊的微软雷德蒙德研究院访问。（为遵守派生宪法 S10 不伪造电邮收件箱，本幕桌面以牛皮纸资料封套重构原书电邮附件。）'
+        text: '怀疑归怀疑，邓力没有一棒打死，而是直接向多伦多索要实验的原始测试数据。打开邮件核对数据之后，怀疑化为了信服——他确认 Hinton 团队确实在受控实验室里拿到了与自己相近的成绩，而下一步必须跨出实验室，用真实口语检验它的真正上限。也是在 2009 年夏天，邓力正式邀请 Hinton 前往西雅图近郊的微软雷德蒙德研究院访问。（为遵守派生宪法 S10 不伪造电邮收件箱，本幕桌面以牛皮纸资料封套重构原书电邮附件。）'
       }
     ],
     people: [
-      { name: '邓力（审慎核查者）', note: '不盲信论文结论，坚持追问实验口径（约 3 小时实验室录音、按音素 PER 计量），亲查原始数据后才拍板发出微软邀请（p.61–62）。' },
+      { name: '邓力（审慎核查者）', note: '不盲信论文结论，坚持追问实验口径（约 3 小时实验室录音、按音素 PER 计量），亲查原始数据后才认可实验室成绩（p.61–62）。' },
       { name: 'Mohamed & Dahl（多伦多团队）', note: 'Hinton 门下两位研究生，在约 3 小时实验室语音库上做出追平顶尖基线的深度信念网络结果（p.62, 65）。' }
     ],
     quotes: [
       {
-        en: '“The paper just wasn’t done properly,” Li Deng says. “I just couldn’t believe they had gotten the same results as me.”',
-        zh: '“那篇论文写得实在不够规范，”邓力回忆说，“我简直不敢相信他们拿到了和我一样的结果。”',
+        en: formatRegisteredQuote('q02_deng_draft'),
+        zh: '“我简直不敢相信他们拿到了和我一样的结果。”——邓力回忆读到多伦多论文初稿时（原书另提及他最初觉得论文写得不够规范）',
         page: 'p.62'
       }
     ],
@@ -83,7 +84,7 @@ export const SCENE_CHRONICLES = {
     actTag: '第三幕（上）· 2009 年 11 月 · 微软雷德蒙德 99 号楼（原书 p.62–64）',
     headline: '三天火车、站立桌、荒诞密码与共用一张键盘',
     prevLink: '承接工位一：收到邓力邀请后，Hinton 同意赴微软合作验证真实语音，但首先必须克服困扰四十年的严重背伤。',
-    nextLink: '引向 2010 年夏：10 页 MATLAB 原型证明神经网络能随数据增长而变强，但要超越领先系统，还必须引进昂贵的 GPU 算力。',
+    nextLink: '引向 2010 年夏：至多 10 页 MATLAB 原型跑通后，邓力判断神经网络具备随数据增长持续变强的潜力，决定引进昂贵的 GPU 算力。',
     paragraphs: [
       {
         pages: 'p.62–63',
@@ -104,8 +105,8 @@ export const SCENE_CHRONICLES = {
     ],
     quotes: [
       {
-        en: '“I was used to people interrupting each other,” he says. “I was not used to being interrupted while typing code on a keyboard by someone else typing code on the same keyboard.”',
-        zh: '“我习惯了说话时被人打断，”他说，“但还不习惯在键盘上敲代码时，被另一个人在同一张键盘上敲代码打断。”——Geoffrey Hinton',
+        en: formatRegisteredQuote('q03_hinton_keyboard'),
+        zh: 'Hinton 事后打趣说，自己习惯了说话被打断，但不习惯在键盘上敲代码时，被另一个人在同一张键盘上敲代码打断。',
         page: 'p.64'
       }
     ],
@@ -116,7 +117,7 @@ export const SCENE_CHRONICLES = {
     actIndex: 2,
     actTag: '第三幕（下）· 2010 年夏 · 微软 99 号楼 GPU 机柜（原书 p.64–66）',
     headline: '一万美元 GPU 预算大战与 George Dahl 的历史拐点',
-    prevLink: '承接 2009 站立桌：MATLAB 原型证明思路可行，邓力坚持让 Mohamed 与 Dahl 错峰接力访美，不能让项目中断。',
+    prevLink: '承接 2009 站立桌：MATLAB 原型跑通，邓力判断其具扩展潜力，坚持让 Mohamed 与 Dahl 错峰接力访美，不能让项目中断。',
     nextLink: '引向工位三：短短数月追平科技巨头十余年积累后，论文公开发表，随即引发 IBM、黑莓 RIM 与 Google 的连锁反应。',
     paragraphs: [
       {
@@ -125,7 +126,7 @@ export const SCENE_CHRONICLES = {
       },
       {
         pages: 'p.65–66',
-        text: '邓力安排 Mohamed 与 Dahl 分阶段赴雷德蒙德接力攻关，而多伦多团队明确告知必须购置约一万美元的高端 Nvidia GPU 卡以及同样昂贵的配套服务器。邓力的上司 Alex Acero（日后执掌苹果 Siri）坚决反对，认为 GPU 是玩游戏的，让他去本地 Fry’s 电子商店买廉价通用显卡。Hinton 鼓励邓力据理力争：通用显卡连跑数日高温训练必会烧毁，并在邮件里带刺地幽默激将。邓力最终拍板买下硬件。同年新任微软雷德蒙德研究院院长 Peter Lee（在 CMU 任职二十余年并任计算机系主任）审阅预算表时看到付给 Hinton 师徒与 GPU 的开销大惊失色——他在 80 年代就觉得神经网络荒唐，此刻更觉疯狂，但项目已在全速推进。'
+        text: '邓力安排 Mohamed 与 Dahl 分阶段赴雷德蒙德接力攻关，而多伦多团队明确告知必须购置约一万美元的高端 Nvidia GPU 卡以及同样昂贵的配套服务器。邓力起初也嫌昂贵，他的上司 Alex Acero（日后执掌苹果 Siri）坚决反对，认为 GPU 是玩游戏的，让他去本地 Fry’s 电子商店买廉价通用显卡。Hinton 鼓励邓力据理力争：通用显卡连跑数日高温训练可能烧毁，并在邮件里反讽称经费充裕的加拿大大学正打算订三台，而非穷酸的卖软件公司。邓力最终拍板买下硬件。同年新任微软雷德蒙德研究院院长 Peter Lee（在 CMU 任职二十余年并任计算机系主任）审阅预算表时看到付给 Hinton 师徒与 GPU 的开销大惊失色——他在 80 年代就觉得神经网络荒唐，此刻更觉疯狂，但项目已在全速推进。'
       },
       {
         pages: 'p.66–67',
@@ -139,13 +140,13 @@ export const SCENE_CHRONICLES = {
     ],
     quotes: [
       {
-        en: '“We are about to order 3, but then we are a well funded Canadian university, not a poor software seller.”',
-        zh: '“我们正准备订 3 台——当然，我们是经费充裕的加拿大大学，不是一家穷酸的卖软件公司。”——Hinton 致邓力邮件',
+        en: formatRegisteredQuote('q04_hinton_gpu_email'),
+        zh: 'Hinton 在发给邓力的邮件里反讽说，他们正准备订 3 台——毕竟“我们是经费充裕的加拿大大学，不是一家穷酸的卖软件公司”。',
         page: 'p.65'
       },
       {
-        en: '“I sometimes think that if I had been hired at Microsoft a year earlier,” Lee says, “none of this stuff would have happened.”',
-        zh: '“我有时会想，如果我早一年被微软雇来，”Peter Lee 回忆道，“这一切大概都不会发生。”',
+        en: formatRegisteredQuote('q05_peter_lee_budget'),
+        zh: 'Peter Lee 事后回忆说，如果他早一年被微软雇来，这一切大概都不会发生。',
         page: 'p.66'
       }
     ],
@@ -161,11 +162,11 @@ export const SCENE_CHRONICLES = {
     paragraphs: [
       {
         pages: 'p.67–68',
-        text: '几个月后，站在多伦多国王学院路窗前的 Hinton 收到陌生人 Will Neveitt 从 Google 发来的邮件，希望派一名学生去加州总部实习。此时 Mohamed 已在纽约北郊的 IBM 沃森研究院复制微软成果，Dahl 正忙于其他课题，Hinton 便转向此前几乎未涉足该语音项目、刚从计算生物学转攻 AI、和 Dahl 挤在杂物间改造办公室里的 Navdeep Jaitly。Hinton 原本想把 Jaitly 推荐给黑莓制造商 RIM，但已错过触屏浪潮的 RIM 表示对语音毫无兴趣，再次与下一波技术浪潮擦肩。Jaitly 起初因妻子临产、且正申请美国绿卡拿不到美国工签而婉拒了 Google，几天后改变主意，请 Neveitt 购置了一台塞满 GPU 的机器。'
+        text: '几个月后，站在多伦多国王学院路窗前的 Hinton 收到陌生人 Will Neveitt 从 Google 发来的邮件，希望派一名学生去加州总部实习。此时 Mohamed 已在纽约北郊的 IBM 沃森研究院复制微软成果，Dahl 正忙于其他课题，Hinton 便转向此前几乎未涉足该语音项目、刚从计算生物学转攻 AI、和 Dahl 挤在杂物间改造办公室里的 Navdeep Jaitly。Hinton 原本想把 Jaitly 推荐给黑莓制造商 RIM，但已错过触屏浪潮的 RIM 表示对语音毫无兴趣，再次与下一波技术浪潮擦肩。Jaitly 起初因妻子临产、且正申请美国绿卡而无法取得赴美工作签证便婉拒了 Google，几天后改变主意，请 Neveitt 购置了一台塞满 GPU 的机器。'
       },
       {
         pages: 'p.68',
-        text: '等暑期开始时，Neveitt 已经离职。法裔工程师 Vincent Vanhoucke 接手了一台没人会用的庞大 GPU 机器，以及一位拿不到美国签证的加拿大实习生。他只好联系 Google 蒙特利尔小办公室借了张空桌，先让 Jaitly 短访加州把机器装好，再回到蒙特利尔隔空联网训练。由于满机箱 GPU 风扇日夜轰鸣，Vanhoucke 怕同事嫌吵拔掉电源，特意把机器藏在走廊尽头的打印机后面——谁听见响声都会怪打印机吵。这台孤零零的电脑在 Google 堪称异类：Google 坐拥遍布全球数据中心的数十万台服务器，工程师习惯“全在数据中心跑”，唯独数据中心里没有一块 GPU。'
+        text: '等暑期开始时，Neveitt 已经离职。法裔工程师 Vincent Vanhoucke 接手了一台没人会用的庞大 GPU 机器，以及一位无法取得赴美工作签证的加拿大实习生。他只好联系 Google 蒙特利尔小办公室借了张空桌，先让 Jaitly 短访加州把机器装好，再赴蒙特利尔远程工作。由于满机箱 GPU 风扇日夜轰鸣，Vanhoucke 怕同事嫌吵拔掉电源，特意把机器藏在走廊尽头的打印机后面——谁听见响声都会怪打印机吵。这台孤零零的电脑在 Google 堪称异类：Google 坐拥遍布全球数据中心的数十万台服务器，工程师习惯“全在数据中心跑”，唯独数据中心里没有一块 GPU。'
       },
       {
         pages: 'p.68–69',
@@ -173,28 +174,33 @@ export const SCENE_CHRONICLES = {
       },
       {
         pages: 'p.69–70',
-        text: '回到蒙特利尔远程接入那台嗡嗡作响的 GPU 后，Jaitly 不到一周便训出第一个网络，将词错率压到 21%，直接击败当时全球 Android 语音服务停滞在 23% 的在线系统；再过两周，词错率一路降到 18%！原以为双方根本不在一个量级的 Vanhoucke 团队彻底震撼。紧接着 Jaitly 又训出第二套用于 YouTube 视频词检索的系统（例如精准定位视频中说出 “surprise” 的时刻），在暑期结束前把错率从 53% 降至 48%。独自留在蒙特利尔反而没人束缚他：他每晚工作到十一点或午夜，回家再彻夜照看患肠绞痛的新生儿，次日照旧投入——他说这让人上瘾，因为结果每天都在变好。'
+        text: '赴蒙特利尔远程工作并连上那台嗡嗡作响的 GPU 后，Jaitly 不到一周便训出第一个网络，将词错率压到 21%，直接击败当时全球 Android 语音服务停滞在 23% 的在线系统；再过两周，词错率一路降到 18%！原以为双方根本不在一个量级的 Vanhoucke 团队彻底震撼。紧接着 Jaitly 又训出第二套用于 YouTube 视频词检索的系统（例如精准定位视频中说出 “surprise” 的时刻），在暑期结束前把错率从 53% 降至 48%。独自留在蒙特利尔反而没人束缚他：他每晚工作到十一点或午夜，回家再彻夜照看患肠绞痛的新生儿，次日照旧投入——他说这让人上瘾，因为结果每天都在变好。'
       }
     ],
     people: [
-      { name: 'Navdeep Jaitly', note: '印度裔加拿大研究者，原计算生物学家；受限于签证与新生儿照料留在蒙特利尔远程训练，一人接连攻克 Android 语音（23%→21%→18%）与 YouTube 视频检索（53%→48%）（p.67–70）。' },
+      { name: 'Navdeep Jaitly', note: '印度裔加拿大研究者，原计算生物学家；因无法取得赴美工作签证由 Vanhoucke 安排赴蒙特利尔远程工作（同时照料新生儿），接连攻克 Android 语音（23%→21%→18%）与 YouTube 视频检索（53%→48%）（p.67–70）。' },
       { name: 'Vincent Vanhoucke', note: '法裔 Google 语音工程负责人，接替离职的 Will Neveitt；机智地把 GPU 藏在打印机后并安排蒙特利尔工位，见证团队原有认知被彻底颠覆（p.68–69）。' },
       { name: 'IBM / RIM / Will Neveitt', note: 'Mohamed 赴 IBM 沃森研究院；黑莓 RIM 婉拒语音识别；Will Neveitt 促成 Google 购机后离职（p.67–68）。' }
     ],
     quotes: [
       {
-        en: '“Do what you want at Google—not what Google wants you to do.”',
+        en: formatRegisteredQuote('q01_dahl_epigraph'),
         zh: '“在 Google 做你想做的事——而不是 Google 想让你做的事。”——George Dahl',
         page: 'p.60, p.69'
       },
       {
-        en: '“Has anyone ever trained on two thousand hours?” … “No,” Hinton said. “But I don’t see why it wouldn’t work.”',
-        zh: '“有人用两千小时数据训练过吗？”“没有，”Hinton 回信说，“但我看不出为什么行不通。”',
+        en: formatRegisteredQuote('q06_jaitly_2000h'),
+        zh: '“有人用两千小时数据训练过吗？”——Navdeep Jaitly 写信请教 Hinton',
         page: 'p.69'
       },
       {
-        en: '“We just thought we were in a different league,” Vanhoucke says. “It turns out we were not.”',
-        zh: '“我们原本以为双方根本不在一个量级，”Vanhoucke 说，“结果并不是。”',
+        en: formatRegisteredQuote('q07_hinton_2000h'),
+        zh: '“没有，”Hinton 回信说，“但我看不出为什么行不通。”',
+        page: 'p.69'
+      },
+      {
+        en: formatRegisteredQuote('q08_vanhoucke_league'),
+        zh: '“我们原本以为双方根本不在一个量级，”Vanhoucke 事后坦言，结果并非如此。',
         page: 'p.69'
       }
     ],
@@ -203,14 +209,14 @@ export const SCENE_CHRONICLES = {
 
   android: {
     actIndex: 4,
-    actTag: '第五幕 · 2011–2012 · 山景城 Android 上线核验台与来电尾声（原书 p.70）',
-    headline: '十倍延迟突围、半年静默上线与“失灵”的降噪芯片',
-    prevLink: '承接蒙特利尔：Jaitly 带着 18% 低错成绩返回多伦多，Google 深知微软与 IBM 也在紧追不舍，决心抢先上线。',
-    nextLink: '全章回响：从 2008 年惠斯勒无人相信的边缘想法，到静默改写全球 Android 智能手机语音识别、淘汰专用硬件降噪芯片，深度学习时代正式拉开序幕。',
+    actTag: '第五幕 · 不到六个月后 · Android 上线核验台与来电尾声（原书 p.70）',
+    headline: '十倍延迟突围、不到六个月静默上线与“失灵”的降噪芯片',
+    prevLink: '承接蒙特利尔：Jaitly 带着 18% 低错成绩返回多伦多，Google 深知微软与 IBM 也在推进同类技术，力争抢先推向产品。',
+    nextLink: '全章回响：从 2008 年惠斯勒初闻怀疑的边缘想法，到静默改写全球 Android 智能手机语音识别、降噪芯片供应商发现其芯片已无法进一步提升新版识别表现，深度学习时代正式拉开序幕。',
     paragraphs: [
       {
         pages: 'p.70',
-        text: 'Jaitly 一家返回多伦多后，Vanhoucke 立即动员整个 Google 语音团队全面转向这项新技术。Google 很清楚微软和 IBM 都在秘密打造同类深度神经网络系统，必须抢在竞争对手之前推向真实产品。然而横亘在眼前的是一道致命工程难关：Jaitly 的原型虽然准确度惊人，但处理实时在线网络请求的速度慢了整整约十倍——在这种延迟下，根本没有普通用户愿意对着手机等待。'
+        text: 'Jaitly 一家返回多伦多后，Vanhoucke 立即动员整个 Google 语音团队全面转向这项新技术。Google 很清楚微软和 IBM 也在推进同类深度神经网络系统，力争抢在竞争对手之前推向真实产品。然而横亘在眼前的是一道致命工程难关：Jaitly 的原型虽然准确度惊人，但处理实时在线网络请求的速度慢了整整约十倍——在这种延迟下，根本没有普通用户愿意对着手机等待。'
       },
       {
         pages: 'p.70',
@@ -222,11 +228,11 @@ export const SCENE_CHRONICLES = {
       }
     ],
     people: [
-      { name: 'Vincent Vanhoucke 与 Google 语音团队', note: '直面比在线实时门槛慢约十倍的工程难题，竞速抢先于微软和 IBM 上线（p.70）。' },
+      { name: 'Vincent Vanhoucke 与 Google 语音团队', note: '直面比在线实时门槛慢约十倍的工程难题，得知微软与 IBM 也在推进而力争抢先推向产品（p.70）。' },
       { name: '加州总部新建深度学习实验室', note: '包含另一位 Hinton 门生，与语音团队联手在不到六个月内将新技术推上全球 Android 在线语音服务（p.70）。' },
       { name: 'Android 降噪芯片小供应商', note: '上线后意外致电称其硬件不再带来准确率增益，从侧面印证了深度神经网络对抗真实噪声的跨越式能力（p.70）。' }
     ],
     quotes: [],
-    deskClues: '桌面探索线索：先拉动【发件杆】亲历 18% 原型（教学模拟 3.2s，较优化版 0.32s 慢 10 倍）越过【0.5s 教学红线截止闸】迟到；再切换【时延拨杆】与【声学模型卡】验证四组合；点按【笔筒】【记事本】与【2012 上线归档夹】触发来电尾声，拿起【黑色办公话机】听筒完成全章。'
+    deskClues: '桌面探索线索：先拉动【发件杆】亲历 18% 原型越过【0.5s 红线截止闸】迟到；再切换【时延拨杆】与【声学模型卡】验证四组合；达标后打开【上线核验归档夹】接听【办公话机】来电，并拨动【降噪芯片开关】实测抗噪反差。'
   }
 };

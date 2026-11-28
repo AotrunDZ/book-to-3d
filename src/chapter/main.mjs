@@ -26,18 +26,16 @@ const elTitle = document.getElementById('hud-scene-title');
 const elRole = document.getElementById('hud-role');
 const elSubtitle = document.getElementById('hud-subtitle');
 const elActTag = document.getElementById('hud-act-tag');
+const elShotTag = document.getElementById('hud-shot-tag');
 const elDrawer = document.getElementById('info-drawer');
 const elL1 = document.getElementById('drawer-l1');
 const elL2 = document.getElementById('drawer-l2');
-const btnStory = document.getElementById('btn-story');
 const btnInfo = document.getElementById('btn-info');
-const btnSubtitleStory = document.getElementById('btn-subtitle-story');
-const tabStory = document.getElementById('tab-story');
 const tabL1L2 = document.getElementById('tab-l1l2');
-const panelStory = document.getElementById('panel-story');
+const tabStory = document.getElementById('tab-story');
 const panelL1L2 = document.getElementById('panel-l1l2');
+const panelStory = document.getElementById('panel-story');
 
-// Populate static chapter epigraph once
 const elEpiZh = document.getElementById('story-epigraph-zh');
 const elEpiEn = document.getElementById('story-epigraph-en');
 const elEpiAttr = document.getElementById('story-epigraph-attr');
@@ -45,7 +43,7 @@ if (elEpiZh) elEpiZh.textContent = CHAPTER_EPIGRAPH.zh;
 if (elEpiEn) elEpiEn.textContent = CHAPTER_EPIGRAPH.en;
 if (elEpiAttr) elEpiAttr.textContent = CHAPTER_EPIGRAPH.attribution;
 
-let activeTab = 'story';
+let activeTab = 'l1l2';
 let lastChronicleKey = null;
 
 function setDrawerTab(tabName) {
@@ -59,36 +57,25 @@ function setDrawerTab(tabName) {
   panelL1L2?.classList.toggle('active', !isStory);
 }
 
-function openDrawer(tabName) {
-  setDrawerTab(tabName);
-  elDrawer.classList.add('open');
-  syncDrawerButtonState();
-}
-
-function toggleDrawer(tabName) {
-  if (elDrawer.classList.contains('open') && activeTab === tabName) {
-    elDrawer.classList.remove('open');
-  } else {
-    openDrawer(tabName);
-  }
-  syncDrawerButtonState();
-}
-
 function syncDrawerButtonState() {
   const isOpen = elDrawer.classList.contains('open');
   document.body.classList.toggle('drawer-open', isOpen);
-  btnStory?.setAttribute('aria-expanded', String(isOpen && activeTab === 'story'));
-  btnInfo?.setAttribute('aria-expanded', String(isOpen && activeTab === 'l1l2'));
-  if (btnSubtitleStory) {
-    btnSubtitleStory.textContent = isOpen && activeTab === 'story' ? '收起本幕原书故事 ▾' : '展开本幕原书故事 ▸';
-  }
+  btnInfo?.setAttribute('aria-expanded', String(isOpen));
+}
+
+function openDrawer(tabName = 'l1l2') {
+  setDrawerTab(tabName);
+  elDrawer.classList.add('open');
+  syncDrawerButtonState();
 }
 
 function resolveChronicleKey() {
   const sceneId = engine.activeScene?.id || 'whistler';
   if (sceneId === 'redmond') {
     const sub = engine.activeScene?.getState?.()?.subphase;
-    return sub === '2010_gpu' ? 'redmond_2010' : 'redmond_2009';
+    if (sub === '2009_standing') return 'redmond_2009';
+    if (sub === '2011_printer') return 'montreal';
+    return 'redmond_2010';
   }
   return sceneId;
 }
@@ -96,7 +83,6 @@ function resolveChronicleKey() {
 function renderChronicle(key) {
   const data = SCENE_CHRONICLES[key];
   if (!data) return;
-  if (elActTag) elActTag.textContent = data.actTag;
   if (lastChronicleKey === key) return;
   lastChronicleKey = key;
 
@@ -107,7 +93,6 @@ function renderChronicle(key) {
   const quotesSec = document.getElementById('story-quotes-sec');
   const quotesEl = document.getElementById('story-quotes');
   const peopleEl = document.getElementById('story-people');
-  const cluesEl = document.getElementById('story-desk-clues');
   const timelineEl = document.getElementById('story-timeline');
 
   if (actTagEl) actTagEl.textContent = data.actTag;
@@ -169,8 +154,6 @@ function renderChronicle(key) {
     }
   }
 
-  if (cluesEl) cluesEl.textContent = data.deskClues;
-
   if (timelineEl) {
     timelineEl.replaceChildren();
     const curSceneId = engine.activeScene?.id;
@@ -189,6 +172,8 @@ function syncHud() {
   elTitle.textContent = h.sceneTitle;
   elRole.textContent = h.role;
   elSubtitle.textContent = h.subtitle;
+  if (elActTag) elActTag.textContent = h.actTag || h.sceneTitle;
+  if (elShotTag) elShotTag.textContent = h.shotTag || '';
   elL1.textContent = h.l1;
   elL2.textContent = h.l2;
 
@@ -200,11 +185,13 @@ function syncHud() {
 }
 engine.onHudUpdate = syncHud;
 
-btnStory?.addEventListener('click', () => toggleDrawer('story'));
-btnSubtitleStory?.addEventListener('click', () => toggleDrawer('story'));
-btnInfo?.addEventListener('click', () => toggleDrawer('l1l2'));
-tabStory?.addEventListener('click', () => { setDrawerTab('story'); syncDrawerButtonState(); });
+btnInfo?.addEventListener('click', () => {
+  if (elDrawer.classList.contains('open')) elDrawer.classList.remove('open');
+  else openDrawer('l1l2');
+  syncDrawerButtonState();
+});
 tabL1L2?.addEventListener('click', () => { setDrawerTab('l1l2'); syncDrawerButtonState(); });
+tabStory?.addEventListener('click', () => { setDrawerTab('story'); syncDrawerButtonState(); });
 document.getElementById('btn-close-drawer')?.addEventListener('click', () => {
   elDrawer.classList.remove('open');
   syncDrawerButtonState();
@@ -212,9 +199,7 @@ document.getElementById('btn-close-drawer')?.addEventListener('click', () => {
 
 window.addEventListener('keydown', e => {
   if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
-  if (e.key === 's' || e.key === 'S') {
-    toggleDrawer('story');
-  } else if (e.key === 'Escape' && elDrawer.classList.contains('open')) {
+  if (e.key === 'Escape' && elDrawer.classList.contains('open')) {
     elDrawer.classList.remove('open');
     syncDrawerButtonState();
   }
@@ -223,7 +208,7 @@ window.addEventListener('keydown', e => {
 document.getElementById('btn-motion')?.addEventListener('click', e => {
   engine.reducedMotion = !engine.reducedMotion;
   engine.director.reducedMotion = engine.reducedMotion;
-  e.target.textContent = engine.reducedMotion ? '减少动态：开' : '减少动态：关';
+  e.target.textContent = engine.reducedMotion ? '动态：简' : '动态：开';
 });
 document.getElementById('btn-mute')?.addEventListener('click', e => {
   engine.audio.muted = !engine.audio.muted;
@@ -241,6 +226,7 @@ if ((testMode || captureMode) && !playtestMode) {
     goto: (sceneId) => engine.switchScene(sceneId, { immediate: true }),
     do: (actionId) => engine.triggerAction(actionId),
     openStory: () => openDrawer('story'),
+    openL1L2: () => openDrawer('l1l2'),
     closeDrawer: () => { elDrawer.classList.remove('open'); syncDrawerButtonState(); },
     state: () => ({
       scene: engine.activeScene?.id,

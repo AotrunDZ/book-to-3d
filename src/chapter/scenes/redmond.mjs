@@ -1,4 +1,4 @@
-// app/src/chapter/scenes/redmond.mjs — Scene 2: Microsoft Building 99 (Corporate Grey Desk + Blinds + GPU Rack)
+// app/src/chapter/scenes/redmond.mjs — Act III: 4-Shot Redmond Journey (3A Hinton+Deng Co-Typing -> 3B Budget Thermal Sim -> 3C Full-Scale GPU Rack -> 3D California Printer-Corner GPU!)
 import {
   createLightRig,
   createRoleMaterial,
@@ -11,11 +11,13 @@ import { samples, train } from '../../sim/acoustics.mjs';
 import { buildRoomShell } from './room-shell.mjs';
 import {
   buildMechanicalKeyboard,
+  buildLcdMonitor,
   buildGpuRack,
-  buildSlottedLever,
+  buildBatchConsole,
   buildToggleSwitch,
   buildAngledCardStand,
   buildReceiptClipboard,
+  buildCaliforniaPrinterAndGpu,
   createTimelineRulerTexture
 } from '../props.mjs';
 
@@ -24,7 +26,7 @@ export function buildRedmondScene(engine) {
   const era = 'D';
   const root = createSemanticShell(THREE, 'scene.redmond', { era });
   createLightRig(THREE, root, 'lab_machine_room', era);
-  // Corporate grey laminate desk + Microsoft office blinds & partition wall (breaks orange wood repetition!)
+
   const { group: room, deskY } = buildRoomShell(THREE, {
     era,
     architecture: 'microsoft_office',
@@ -37,30 +39,38 @@ export function buildRedmondScene(engine) {
   root.add(room);
 
   const state = {
-    subphase: '2009_standing',
+    subphase: '2009_standing', // '2009_standing' | '2010_budget' | '2010_gpu' | '2011_printer'
     matlabChecked: false,
+    keyBursts: 0,
+    budgetOption: 'generic', // 'generic' (Acero) | 'dedicated' (Hinton)
+    budgetTestedGeneric: false,
+    budgetPassedDedicated: false,
     lanes: 1,
-    leverTarget: -0.34,
     leftRun: null,
     rightRun: null,
+    run1x: null,
+    run4x: null,
     backpropNoisy: false,
     backpropEpochs: 0,
     backpropLoss: null,
-    nodPulse: 0,
+    printerConfigured: false,
+    printerInspected: false,
+    coTypePulse: 0,
+    idleTypeTime: 0,
     kbPulse: 0,
-    penPulse: 0,
+    btnPulse: 0,
     rackPulse: 0,
-    leftClipPulse: 0,
-    rightClipPulse: 0,
     interactions: 0,
-    subtitle: '2009 年 11 月 · 微软雷德蒙德 99 号楼（邓力视角）：Hinton 因四十年背伤无法久坐或乘机，坐大巴躺平到布法罗办签、再坐近三天火车赴西雅图，邓力特意提前备好站立桌。点按来访者、共用键盘、草稿本或 MATLAB 原型卡查看原书故事。'
+    // p.63-64 mandatory L0: back injury prevents driving/flying + ~3-day train + Bldg 99 login password + Hinton already typing MATLAB!
+    subtitle: '2009年11月99号楼。Hinton因背伤不能开车乘机、坐近三天火车赴约，闯过密码后正写MATLAB，点键盘插手同敲。'
   };
 
-  // --- Subphase 1: 2009 Standing Desk & Shared Mechanical Keyboard ---
+  // =========================================================================
+  // SHOT 3A: 2009 Standing Desk + REAL 2009 LCD Monitor + Shared Keyboard
+  // =========================================================================
   const phase2009 = new THREE.Group();
   root.add(phase2009);
 
-  // Standing visiting researcher elevated cleanly higher than seated figures with natural standing desk posture!
   const standFig = createArchivalFigure(THREE, {
     id: 's2.visiting_figure',
     era: 'C',
@@ -72,252 +82,590 @@ export function buildRedmondScene(engine) {
     posture: 'stand_desk',
     hairStyle: 'swept'
   });
-  standFig.position.set(-0.34, 0.08, -0.78);
-  standFig.rotation.y = 0.22;
+  // Stand closer to desk & angled gently toward shared keyboard so hands actively engage keyboard space!
+  standFig.position.set(-0.24, 0.08, -0.62);
+  standFig.rotation.y = 0.20;
   phase2009.add(standFig);
+  const rhBaseY = standFig.userData.rightHandGroup?.position.y ?? 1.112;
+  const rhBaseZ = standFig.userData.rightHandGroup?.position.z ?? 0.278;
+  const lhBaseY = standFig.userData.leftHandGroup?.position.y ?? 1.098;
+
+  const matlabScreenTexIdle = createWorldTextTexture(THREE, [
+    'MATLAB · bldg99_speech.m',
+    '────────────────────────',
+    'author: Hinton（主写，至多10页）',
+    'status: TYPING · 等待运行',
+    'data: MS Speech Prototype'
+  ], { typeRole: 'type.typewriter', era: 'C', width: 460, height: 310, bg: '#1D2428', fg: '#DCEAE0', accent: '#EED096', fontSize: 22, padding: 26 });
+  const matlabScreenTexDone = createWorldTextTexture(THREE, [
+    'MATLAB · RUN COMPLETE',
+    '────────────────────────',
+    '✓ 原型跑通（Hinton主写，至多10页）',
+    '○ 尚不及当前领先商业系统',
+    '→ 需扩大数据与并行算力'
+  ], { typeRole: 'type.typewriter', era: 'C', width: 460, height: 310, bg: '#1D2428', fg: '#DCEAE0', accent: '#6BE08A', fontSize: 21, padding: 26 });
+
+  const matlabMon = buildLcdMonitor(THREE, 'C', matlabScreenTexIdle);
+  matlabMon.position.set(0.36, deskY, -0.22);
+  matlabMon.rotation.y = -0.26;
+  phase2009.add(matlabMon);
 
   const kbShell = buildMechanicalKeyboard(THREE, 'C', { withMouse: true });
-  kbShell.position.set(-0.24, deskY, 0.14);
+  kbShell.scale.setScalar(0.80);
+  kbShell.position.set(-0.14, deskY, 0.08);
   phase2009.add(kbShell);
 
-  // Subtle grounded research notepad & silver pen grouped for tactile interaction
-  const leftPadGroup = new THREE.Group();
-  const notePad = new THREE.Mesh(
-    new THREE.BoxGeometry(0.16, 0.010, 0.21),
-    createRoleMaterial(THREE, 'paper.notebook.linen', 'C')
-  );
-  notePad.position.set(-0.68, deskY + 0.005, 0.22);
-  notePad.rotation.y = 0.12;
-  notePad.castShadow = true;
-  notePad.receiveShadow = true;
-  leftPadGroup.add(notePad);
-  const notePen = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0042, 0.0038, 0.135, 10),
-    createRoleMaterial(THREE, 'metal.painted_steel.rack_accent', 'C')
-  );
-  notePen.rotation.z = Math.PI / 2;
-  notePen.rotation.y = -0.35;
-  notePen.position.set(-0.67, deskY + 0.014, 0.24);
-  notePen.castShadow = true;
-  leftPadGroup.add(notePen);
-  phase2009.add(leftPadGroup);
-
-  // Steeper 29-deg angled high-contrast matte record card (zero perspective squash!)
-  const matlabTex = createWorldTextTexture(THREE, [
-    '2009 · 站立桌原型记录',
-    '约 10 页 MATLAB 原型：能工作',
-    '对比领先系统：尚未超越',
-    '2010 年 Mohamed/Dahl 分阶段访问'
-  ], { typeRole: 'type.typewriter', era: 'C', width: 520, height: 280, bg: '#EFEBE0', fg: '#0E0B09', fontSize: 30, padding: 20 });
-  const matlabShell = buildAngledCardStand(THREE, {
-    id: 's2.matlab_card', era: 'C', width: 0.45, depth: 0.25, tilt: 0.50,
-    cardMat: createRoleMaterial(THREE, 'paper.card.matte', 'C', { map: matlabTex }),
-    baseRole: 'metal.painted_steel'
-  });
-  matlabShell.position.set(0.32, deskY, -0.06);
-  phase2009.add(matlabShell);
-
-  // Pure diegetic Summer 2010 intern schedule card (NO "点击切换至 Dahl 视角" UI text on physical paper!)
   const yearTex = createWorldTextTexture(THREE, [
-    'SUMMER 2010 · BLDG 99',
-    'George Dahl 暑期 GPU 排程单'
-  ], { typeRole: 'type.body_print', era: 'D', width: 420, height: 135, bg: '#E3D7BC', fg: '#0E0B09', accent: '#1C3C61', fontSize: 28, padding: 16 });
+    '2010 · GPU 预算采购单',
+    '上司 Acero / Hinton 分歧待审'
+  ], { typeRole: 'type.body_print', era: 'D', width: 420, height: 150, bg: '#E3D7BC', fg: '#0E0B09', accent: '#1C3C61', fontSize: 26, padding: 18 });
   const yearCardShell = buildAngledCardStand(THREE, {
-    id: 's2.year_card_2010', era: 'D', width: 0.38, depth: 0.135, tilt: 0.42,
+    id: 's2.year_card_2010', era: 'D', width: 0.36, depth: 0.14, tilt: 0.36,
     cardMat: createRoleMaterial(THREE, 'paper.card.envelope', 'D', { map: yearTex }),
     baseRole: 'metal.painted_steel'
   });
-  yearCardShell.position.set(0.36, deskY, 0.22);
+  yearCardShell.position.set(0.36, deskY, 0.18);
   yearCardShell.visible = false;
   phase2009.add(yearCardShell);
 
-  // --- Subphase 2: 2010 Dahl GPU Rack with Era-D Brushed-Steel Lever & Switch ---
+  // =========================================================================
+  // SHOT 3B: 2010 GPU Budget & Thermal Simulation Bench (Mainline S11!)
+  // =========================================================================
+  const phaseBudget = new THREE.Group();
+  phaseBudget.visible = false;
+  root.add(phaseBudget);
+
+  const hwSwitch = buildToggleSwitch(THREE, {
+    id: 's2.budget_switch', era, labelTop: '廉价通用卡', labelBottom: '专用GPU卡+服务器', housingRole: 'metal.brushed.machined'
+  });
+  hwSwitch.position.set(-0.42, deskY, 0.12);
+  phaseBudget.add(hwSwitch);
+
+  const thermalBtn = buildBatchConsole(THREE, { id: 's2.thermal_run', era, label: '运行热载模拟' });
+  thermalBtn.position.set(-0.14, deskY, 0.12);
+  phaseBudget.add(thermalBtn);
+
+  const thermalScreen = buildLcdMonitor(THREE, era, createWorldTextTexture(THREE, ['THERMAL SIM', '待测硬件方案'], { typeRole: 'type.typewriter', era, width: 460, height: 310, bg: '#1D2225', fg: '#DCEAE0', fontSize: 26, padding: 28 }));
+  thermalScreen.position.set(-0.18, deskY, -0.26);
+  phaseBudget.add(thermalScreen);
+
+  const budgetBriefMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
+  const budgetBriefCard = buildAngledCardStand(THREE, {
+    id: 's2.lee_budget_card', era, width: 0.44, depth: 0.24, tilt: 0.38,
+    cardMat: budgetBriefMat, baseRole: 'metal.painted_steel'
+  });
+  budgetBriefCard.position.set(0.42, deskY, -0.15);
+  phaseBudget.add(budgetBriefCard);
+
+  const enterDahlTex = createWorldTextTexture(THREE, [
+    'SUMMER 2010 · BLDG 99',
+    '进入博士生 Dahl GPU 工位'
+  ], { typeRole: 'type.body_print', era, width: 420, height: 140, bg: '#E3D7BC', fg: '#0E0B09', accent: '#1C3C61', fontSize: 26, padding: 16 });
+  const enterDahlCard = buildAngledCardStand(THREE, {
+    id: 's2.enter_dahl_card', era, width: 0.36, depth: 0.13, tilt: 0.36,
+    cardMat: createRoleMaterial(THREE, 'paper.card.envelope', era, { map: enterDahlTex }),
+    baseRole: 'metal.painted_steel'
+  });
+  enterDahlCard.position.set(0.42, deskY, 0.22);
+  enterDahlCard.visible = false;
+  phaseBudget.add(enterDahlCard);
+
+  function refreshBudgetDisplays() {
+    const isDed = state.budgetOption === 'dedicated';
+    const currentTested = isDed ? state.budgetPassedDedicated : state.budgetTestedGeneric;
+    const monLines = !currentTested
+      ? [
+          '多日连续热载模拟（教学演示）',
+          `当前方案：${isDed ? '专用 GPU 卡 + 服务器' : 'Fry’s 廉价通用卡'}`,
+          '报价：GPU卡约 $10,000（服务器另计）',
+          '按下方红键运行连续多日负载模拟'
+        ]
+      : isDed
+        ? [
+            '● 连续多日模拟：稳定通过（教学演示）',
+            '模拟核心温：68°C（安全区间）',
+            '硬件：约 $10,000 GPU卡（服务器另计）',
+            '可支撑多日 Bing 语音训练'
+          ]
+        : [
+            '✕ 热载告警：过热风险（教学演示）',
+            '模拟核心温：98°C（可能烧毁）',
+            '通用游戏卡难扛连续数日高负载',
+            '请拨左杆换装专用 GPU 卡再试'
+          ];
+    const monTex = createWorldTextTexture(THREE, monLines, {
+      typeRole: 'type.typewriter', era, width: 460, height: 310, bg: '#1D2225', fg: '#DCEAE0', accent: currentTested ? (isDed ? '#6BE08A' : '#E87C68') : '#EED096', fontSize: 21, padding: 24
+    });
+    thermalScreen.userData.screenMat.map = monTex;
+    thermalScreen.userData.screenMat.emissiveMap = monTex;
+    thermalScreen.userData.screenMat.needsUpdate = true;
+
+    // Peter Lee counterfactual retrospection ONLY revealed AFTER BOTH generic & dedicated tests finish!
+    const bothBudgetTested = state.budgetTestedGeneric && state.budgetPassedDedicated;
+    const cardLines = bothBudgetTested
+      ? ['事后回溯档案 · 微软研究院', '项目：Hinton/Mohamed/Dahl+GPU', '新院长 Peter Lee 事后回忆：', '若早一年到任，恐不会发生']
+      : ['2010 · GPU 采购分歧备忘', '上司 Acero：买廉价通用游戏卡', 'Hinton：连跑数日可能烧毁', '需买约$10,000 GPU卡（服务器另计）'];
+    budgetBriefMat.map = createWorldTextTexture(THREE, cardLines, {
+      typeRole: 'type.typewriter', era, width: 480, height: 260, bg: '#EFEBE0', fg: '#0E0B09', accent: '#6E1E17', fontSize: 24, padding: 18
+    });
+    budgetBriefMat.needsUpdate = true;
+  }
+  refreshBudgetDisplays();
+
+  // =========================================================================
+  // SHOT 3C: Full-Scale 2010 Dahl GPU Workstation (UNOBSTRUCTED front + 2010 Console!)
+  // =========================================================================
   const phase2010 = new THREE.Group();
   phase2010.visible = false;
   root.add(phase2010);
 
   const rackShell = buildGpuRack(THREE, era);
-  rackShell.position.set(-0.08, deskY, -0.24);
+  rackShell.position.set(-0.22, deskY, -0.34);
   phase2010.add(rackShell);
 
-  const feedLeverShell = buildSlottedLever(THREE, { id: 's2.feed_lever', era, handleRole: 'metal.chrome', label: '送入批次' });
-  feedLeverShell.position.set(-0.62, deskY, 0.14);
-  phase2010.add(feedLeverShell);
+  const feedConsole = buildBatchConsole(THREE, { id: 's2.feed_lever', era, label: '送入训练批' });
+  feedConsole.position.set(-0.56, deskY, 0.16);
+  phase2010.add(feedConsole);
 
-  const switchShell = buildToggleSwitch(THREE, { id: 's2.channel_switch', era, labelTop: '1x 单路', labelBottom: '4x 并行', housingRole: 'metal.brushed.machined' });
-  switchShell.position.set(-0.37, deskY, 0.14);
+  const switchShell = buildToggleSwitch(THREE, {
+    id: 's2.channel_switch', era, labelTop: '1x 单路', labelBottom: '4x 并行', housingRole: 'metal.brushed.machined'
+  });
+  switchShell.position.set(-0.30, deskY, 0.16);
   phase2010.add(switchShell);
 
-  // Real grounded brushed-steel clipboards with bulldog clips (matches '左夹 / 右夹' diegetically!)
   const leftMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
-  const leftClip = buildReceiptClipboard(THREE, { id: 's2.receipt_left', era, paperMat: leftMat, scale: 0.88 });
-  leftClip.position.set(-0.14, deskY, 0.08);
-  leftClip.rotation.y = 0.05;
+  const leftClip = buildReceiptClipboard(THREE, { id: 's2.receipt_left', era, paperMat: leftMat });
+  leftClip.position.set(0.34, deskY, -0.14);
+  leftClip.rotation.y = -0.18;
   phase2010.add(leftClip);
 
   const rightMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
-  const rightClip = buildReceiptClipboard(THREE, { id: 's2.receipt_right', era, paperMat: rightMat, scale: 0.88 });
-  rightClip.position.set(0.12, deskY, 0.08);
-  rightClip.rotation.y = -0.05;
+  const rightClip = buildReceiptClipboard(THREE, { id: 's2.receipt_right', era, paperMat: rightMat });
+  rightClip.position.set(0.60, deskY, -0.06);
+  rightClip.rotation.y = -0.26;
   phase2010.add(rightClip);
 
-  // Etched brushed-aluminum ruler bar cleanly separated from right-hand card stack!
   const rulerShell = createSemanticShell(THREE, 's2.window_ruler', { era });
   const rulerTex = createTimelineRulerTexture(THREE, era);
-  const rulerMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(0.46, 0.005, 0.072),
-    createRoleMaterial(THREE, 'paper.card.matte', era, { map: rulerTex })
+  const rulerSideMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
+  const rulerTopMat = createRoleMaterial(THREE, 'paper.card.matte', era, { map: rulerTex });
+  const ruler = new THREE.Mesh(
+    new THREE.BoxGeometry(0.56, 0.008, 0.104),
+    [rulerSideMat, rulerSideMat, rulerTopMat, rulerSideMat, rulerSideMat, rulerSideMat]
   );
-  rulerMesh.position.set(-0.01, deskY + 0.015, 0.305);
-  rulerMesh.rotation.x = 0.28;
-  rulerShell.add(rulerMesh);
+  ruler.position.set(0.06, deskY + 0.005, 0.18);
+  ruler.receiveShadow = true;
+  rulerShell.add(ruler);
   phase2010.add(rulerShell);
 
-  // Steeper stepped right-hand reference cards shifted cleanly inward (x = 0.53) with wide right-viewport & inter-card margins!
-  const bpMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
-  const bpShell = buildAngledCardStand(THREE, {
-    id: 's2.backprop_bench', era, width: 0.31, depth: 0.145, tilt: 0.72,
-    cardMat: bpMat, baseRole: 'metal.painted_steel'
-  });
-  bpShell.position.set(0.52, deskY + 0.086, -0.32);
-  phase2010.add(bpShell);
-
-  // Pure diegetic 2010 budget memo & CA postal folder (book citations & action prompts live in HUD inspector!)
-  const procTex = createWorldTextTexture(THREE, [
-    '2010 · GPU 预算备忘录',
-    'Acero：质疑约一万美元预算',
-    'Hinton：普通卡扛不住多日训练',
-    'Lee 事后评：早来一年难获批'
-  ], { typeRole: 'type.body_print', era, width: 480, height: 220, bg: '#EFEBE0', fg: '#0E0B09', fontSize: 30, padding: 16 });
-  const procShell = buildAngledCardStand(THREE, {
-    id: 's2.procurement_card', era, width: 0.31, depth: 0.145, tilt: 0.60,
-    cardMat: createRoleMaterial(THREE, 'paper.card.matte', era, { map: procTex }),
-    baseRole: 'metal.painted_steel'
-  });
-  procShell.position.set(0.53, deskY + 0.022, 0.02);
-  phase2010.add(procShell);
-
-  const nfTex = createWorldTextTexture(THREE, [
-    '2010 秋 · 加州来信档案袋',
-    'Will Neveitt → G. Hinton'
-  ], { typeRole: 'type.body_print', era, width: 480, height: 150, bg: '#E3D7BC', fg: '#0E0B09', accent: '#6E1E17', fontSize: 30, padding: 16 });
+  const nextFolderTex = createWorldTextTexture(THREE, [
+    '2010 秋 · 跨机构扩散',
+    '论文公开 · 赴加州走廊'
+  ], { typeRole: 'type.body_print', era, width: 420, height: 140, bg: '#E3D7BC', fg: '#0E0B09', accent: '#6E1E17', fontSize: 27, padding: 16 });
   const nextFolderShell = buildAngledCardStand(THREE, {
-    id: 's2.next_folder_ca', era, width: 0.31, depth: 0.125, tilt: 0.44,
-    cardMat: createRoleMaterial(THREE, 'paper.card.envelope', era, { map: nfTex }),
+    id: 's2.next_folder_ca', era, width: 0.36, depth: 0.13, tilt: 0.36,
+    cardMat: createRoleMaterial(THREE, 'paper.card.envelope', era, { map: nextFolderTex }),
     baseRole: 'metal.painted_steel'
   });
-  nextFolderShell.position.set(0.53, deskY, 0.28);
+  nextFolderShell.position.set(0.52, deskY, 0.20);
   nextFolderShell.visible = false;
   phase2010.add(nextFolderShell);
 
-  function countInWindow(run, windowT = 9) {
-    return run.assignments.filter(a => a.end <= windowT).length;
+  // =========================================================================
+  // SHOT 3D: Enclosed Mountain View Corridor + Copier + Hidden Roaring GPU + Authentic Memo!
+  // =========================================================================
+  const phasePrinter = new THREE.Group();
+  phasePrinter.visible = false;
+  root.add(phasePrinter);
+
+  const corrFloorMat = createRoleMaterial(THREE, 'floor.linoleum', era);
+  const corrWallMat = createRoleMaterial(THREE, 'wall.plaster.study_cool', era);
+  const corrTrimMat = createRoleMaterial(THREE, 'metal.painted_steel', era);
+  const corrCeilMat = createRoleMaterial(THREE, 'wall.plaster', era, { noProcedural: true });
+
+  const corrFloor = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.08, 5.2), corrFloorMat);
+  corrFloor.position.set(0, -0.04, -0.2);
+  corrFloor.receiveShadow = true;
+  phasePrinter.add(corrFloor);
+
+  const corrBackWall = new THREE.Mesh(new THREE.BoxGeometry(6.4, 2.9, 0.08), corrWallMat);
+  corrBackWall.position.set(0, 1.45, -1.56);
+  corrBackWall.receiveShadow = true;
+  phasePrinter.add(corrBackWall);
+
+  const corrLeftWall = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.9, 5.2), corrWallMat);
+  corrLeftWall.position.set(-2.35, 1.45, -0.2);
+  corrLeftWall.receiveShadow = true;
+  phasePrinter.add(corrLeftWall);
+
+  const corrRightWall = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.9, 5.2), corrWallMat);
+  corrRightWall.position.set(2.45, 1.45, -0.2);
+  corrRightWall.receiveShadow = true;
+  phasePrinter.add(corrRightWall);
+
+  const corrBaseboard = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.11, 0.03), corrTrimMat);
+  corrBaseboard.position.set(0, 0.055, -1.51);
+  phasePrinter.add(corrBaseboard);
+
+  // Corridor door frame on far right to reinforce authentic office-hallway sense of place!
+  const doorFrameTop = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.06, 0.05), corrTrimMat);
+  doorFrameTop.position.set(1.62, 1.98, -1.50);
+  phasePrinter.add(doorFrameTop);
+  for (const dx of [1.18, 2.06]) {
+    const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.0, 0.05), corrTrimMat);
+    jamb.position.set(dx, 1.0, -1.50);
+    phasePrinter.add(jamb);
+  }
+  const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.82, 1.94, 0.03), createRoleMaterial(THREE, 'wood.varnished.ash_cool', era));
+  doorLeaf.position.set(1.62, 0.98, -1.51);
+  phasePrinter.add(doorLeaf);
+
+  const corrCeil = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.08, 5.2), corrCeilMat);
+  corrCeil.position.set(0, 2.75, -0.2);
+  phasePrinter.add(corrCeil);
+
+  const corrPanel = new THREE.Mesh(
+    new THREE.BoxGeometry(1.10, 0.02, 0.36),
+    createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 1, emissiveIntensity: 0.45 })
+  );
+  corrPanel.position.set(0.0, 2.68, -0.35);
+  phasePrinter.add(corrPanel);
+
+  // Subtle warm corridor pool + cool overhead fill for richer Archival modeling
+  const corrFill = new THREE.PointLight('#EFECE4', 1.45, 6.8, 1.4);
+  corrFill.position.set(0.55, 2.15, 0.95);
+  phasePrinter.add(corrFill);
+  const corrAccent = new THREE.PointLight('#E6D6B8', 0.55, 4.0, 1.6);
+  corrAccent.position.set(-0.65, 1.35, 0.65);
+  phasePrinter.add(corrAccent);
+
+  const printerRig = buildCaliforniaPrinterAndGpu(THREE, era);
+  printerRig.position.set(-0.08, 0, -0.35);
+  phasePrinter.add(printerRig);
+
+  // Authentic corridor dispatch memo pinned right beside the printer (replaces museum exhibition wall frame!)
+  const memoMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
+  function refreshCorridorMemo() {
+    const lines = state.printerConfigured
+      ? [
+          '● 装机回执 · 加州走廊',
+          'Jaitly 已短访调通本机',
+          '因无法取得赴美工作签证 → 赴蒙特利尔远程工作',
+          '再次点击主机建立跨城连线'
+        ]
+      : [
+          'Google 语音组走廊便条',
+          '数据中心无GPU另购主机；为掩护风扇声藏打印机后',
+          '论文后：Mohamed→IBM，RIM 婉拒语音识别',
+          '待 Jaitly 短访调通本机'
+        ];
+    memoMat.map = createWorldTextTexture(THREE, lines, {
+      typeRole: 'type.typewriter', era, width: 520, height: 220, bg: '#EFEBE0', fg: '#14110E', accent: '#1C3C61', fontSize: 22, padding: 16
+    });
+    memoMat.needsUpdate = true;
+  }
+  refreshCorridorMemo();
+
+  const memoBoard = buildAngledCardStand(THREE, {
+    id: 's2.corridor_memo', era, width: 0.46, depth: 0.22, tilt: 0.44,
+    cardMat: memoMat, baseRole: 'metal.painted_steel'
+  });
+  // Angled steeply toward camera on copier lid for crisp 3D legibility!
+  memoBoard.position.set(-0.42, 0.87, -0.16);
+  memoBoard.rotation.y = 0.24;
+  phasePrinter.add(memoBoard);
+
+  function countInWindow(run, cutoff = 9) {
+    return run.assignments.filter(a => a.end <= cutoff).length;
   }
 
   function refreshReceipts() {
     const drawSlip = (run, title) => {
       const lines = run ? [
         title,
-        `通道：${run.lanes === 1 ? '单路 (1x)' : '多路并行 (4x)'}`,
+        `模式：${run.lanes === 1 ? '单路 (1x) 模拟' : '4x 并行 模拟'}`,
         `总耗时：${run.total} 单位`,
-        `时间窗内：${countInWindow(run, 9)} / 8 条`,
+        `截止 t=9：${countInWindow(run, 9)} / 8 条`,
         '识别正确率：不变'
-      ] : [title, '批号：8 条语音训练任务', '状态：待排程记录'];
+      ] : [title, '同批 8 条排程模拟', '状态：待运行'];
       return createWorldTextTexture(THREE, lines, {
-        typeRole: 'type.typewriter', era, width: 400, height: 340, bg: '#EFEBE0', fg: '#14110E', accent: '#1C3C61', fontSize: 30, padding: 20
+        typeRole: 'type.typewriter', era, width: 400, height: 340, bg: '#EFEBE0', fg: '#14110E', accent: '#1C3C61', fontSize: 29, padding: 20
       });
     };
-    leftMat.map = drawSlip(state.leftRun, '左夹 · 首轮回条');
+    const leftDisplay = state.run1x && state.run4x ? state.run1x : state.leftRun;
+    const rightDisplay = state.run1x && state.run4x ? state.run4x : state.rightRun;
+    leftMat.map = drawSlip(leftDisplay, '左夹 · 首轮回条');
     leftMat.needsUpdate = true;
-    rightMat.map = drawSlip(state.rightRun, '右夹 · 次轮回条');
+    rightMat.map = drawSlip(rightDisplay, '右夹 · 对照回条');
     rightMat.needsUpdate = true;
-
-    const bpTex = createWorldTextTexture(THREE, [
-      '2-3-1 微型网络实验卡',
-      `已迭代轮数：${state.backpropEpochs} 轮`,
-      state.backpropLoss !== null ? `测试损失：${state.backpropLoss.toFixed(4)}` : '测试损失：待测',
-      '单模块反向传播记录'
-    ], { typeRole: 'type.typewriter', era, width: 460, height: 220, bg: '#EFEBE0', fg: '#0E0B09', accent: '#1C3C61', fontSize: 30, padding: 16 });
-    bpMat.map = bpTex;
-    bpMat.needsUpdate = true;
   }
 
-  engine.registerInteractable(matlabShell, {
-    id: 'redmond.check_matlab',
-    name: '2009 站立桌 MATLAB 原型记录卡',
-    label: '核对“约 10 页 MATLAB 原型”结论并解锁 2010 年夏交接单',
+  function setSubphase(next) {
+    state.subphase = next;
+    const isPrinter = next === '2011_printer';
+    room.visible = !isPrinter;
+    phase2009.visible = next === '2009_standing';
+    phaseBudget.visible = next === '2010_budget';
+    phase2010.visible = next === '2010_gpu';
+    phasePrinter.visible = isPrinter;
+
+    if (next === '2009_standing') {
+      engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -13, distance_m: 1.66, roll_deg: 0 }, {
+        pos: [0.02, 1.50, 1.44], lookAt: [0.02, deskY + 0.16, -0.08]
+      });
+    } else if (next === '2010_budget') {
+      engine.director.applyBeatShot('work', { fov_deg: 41, pitch_deg: -16, distance_m: 1.55, roll_deg: 0 }, {
+        pos: [0.04, 1.46, 1.34], lookAt: [0.04, deskY + 0.12, -0.08]
+      });
+    } else if (next === '2010_gpu') {
+      engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -15, distance_m: 1.72, roll_deg: 0 }, {
+        pos: [0.04, 1.52, 1.48], lookAt: [0.04, deskY + 0.18, -0.10]
+      });
+    } else if (next === '2011_printer') {
+      // Angled corridor shot peeking around Copier #4 to reveal the roaring hidden GPU behind its right flank!
+      engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -11, distance_m: 1.98, roll_deg: 0 }, {
+        pos: [0.58, 1.16, 1.54], lookAt: [-0.02, 0.56, -0.36]
+      });
+    }
+    refreshCue();
+  }
+
+  function refreshCue() {
+    if (state.subphase === '2009_standing') {
+      engine.setPrimaryCue(!state.matlabChecked ? kbShell : yearCardShell);
+    } else if (state.subphase === '2010_budget') {
+      if (!state.budgetTestedGeneric) engine.setPrimaryCue(thermalBtn);
+      else if (state.budgetOption === 'generic') engine.setPrimaryCue(hwSwitch);
+      else if (!state.budgetPassedDedicated) engine.setPrimaryCue(thermalBtn);
+      else engine.setPrimaryCue(enterDahlCard);
+    } else if (state.subphase === '2010_gpu') {
+      if (!state.leftRun) engine.setPrimaryCue(feedConsole);
+      else if (state.lanes === state.leftRun.lanes) engine.setPrimaryCue(switchShell);
+      else if (!state.rightRun || state.rightRun.lanes === state.leftRun.lanes) engine.setPrimaryCue(feedConsole);
+      else engine.setPrimaryCue(nextFolderShell);
+    } else if (state.subphase === '2011_printer') {
+      engine.setPrimaryCue(printerRig);
+    }
+  }
+
+  function runMatlabPrototype() {
+    state.matlabChecked = true;
+    state.keyBursts++;
+    state.coTypePulse = 1.0;
+    state.kbPulse = 1.0;
+    yearCardShell.visible = true;
+    matlabMon.userData.screenMat.map = matlabScreenTexDone;
+    matlabMon.userData.screenMat.emissiveMap = matlabScreenTexDone;
+    matlabMon.userData.screenMat.needsUpdate = true;
+    engine.audio.playCue('key_clack');
+    engine.emit('redmond.matlab_checked', {});
+    state.subtitle = '你忍不住插手同敲，Hinton主写的至多10页原型跑通，但未追平商软。点预算单。';
+    refreshCue();
+  }
+
+  // Shot 3A interactables
+  engine.registerInteractable(kbShell, {
+    id: 'redmond.keyboard',
+    name: '站立桌共用键盘',
+    label: '在 Hinton 敲代码时插手同敲并运行原型',
     onActivate: () => {
-      state.matlabChecked = true;
-      yearCardShell.visible = true;
+      if (state.subphase !== '2009_standing') return;
+      runMatlabPrototype();
+    }
+  });
+  engine.registerInteractable(matlabMon, {
+    id: 'redmond.check_matlab',
+    name: '2009 MATLAB 原型显示器',
+    label: '运行并查看至多 10 页原型结果',
+    onActivate: () => {
+      if (state.subphase !== '2009_standing') return;
+      runMatlabPrototype();
+    }
+  });
+  engine.registerInteractable(standFig, {
+    id: 'redmond.visiting_figure',
+    name: '站立桌旁的 Geoffrey Hinton',
+    label: '了解他坐火车赴约与 99 号楼登录经历',
+    onActivate: () => {
+      if (state.subphase !== '2009_standing') return;
+      state.interactions++;
       engine.audio.playCue('paper_flip');
-      engine.emit('redmond.matlab_checked', {});
-      state.subtitle = '不到 10 页的 MATLAB 原型大多出自 Hinton 之手，邓力赞叹其“逐行都清晰”（p.64）；虽尚未超越领先系统，但已证明神经网络可随数据增长持续变强，缺的只剩 GPU 算力。点击右侧“2010 暑期排程单”切至 Dahl 的 GPU 机柜。';
+      state.subtitle = 'Hinton因背伤无法开车或搭飞机，坐近三天火车赴约，又闯过99号楼登录密码。';
+    }
+  });
+  engine.registerInteractable(yearCardShell, {
+    id: 'redmond.enter_budget',
+    name: '2010 GPU 预算采购单',
+    label: '审理上司 Acero 与 Hinton 的硬件分歧',
+    onActivate: () => {
+      if (!state.matlabChecked) return;
+      engine.audio.playCue('slide_click');
+      setSubphase('2010_budget');
+      state.subtitle = '邓力邀学生Mohamed与Dahl访美，上司Acero反对买专用GPU。按红键测廉价卡。';
     }
   });
 
-  engine.registerInteractable(yearCardShell, {
-    id: 'redmond.enter_2010',
-    name: '2010 年夏 Dahl 暑期 GPU 排程单',
-    label: '切至 2010 年夏 Dahl 视角，开启 GPU 批量训练机柜实验',
+  // Shot 3B interactables (Budget & Thermal Stress Simulation!)
+  engine.registerInteractable(hwSwitch, {
+    id: 'redmond.toggle_budget_hw',
+    name: '硬件方案切换拨杆',
+    label: '切换廉价通用卡与约一万美元专用 GPU 卡',
     onActivate: () => {
-      if (!state.matlabChecked) return;
-      state.subphase = '2010_gpu';
-      phase2009.visible = false;
-      phase2010.visible = true;
+      if (state.subphase !== '2010_budget') return;
+      state.budgetOption = state.budgetOption === 'generic' ? 'dedicated' : 'generic';
+      hwSwitch.userData.setAlt(state.budgetOption === 'dedicated');
+      engine.audio.playCue('lever_clack');
+      refreshBudgetDisplays();
+      state.subtitle = state.budgetOption === 'dedicated'
+        ? '已换装约一万美元专用GPU卡（服务器另计）。按红键运行负载模拟。'
+        : '已切回上司Acero建议的廉价通用卡。按红键运行负载模拟。';
+      refreshCue();
+    }
+  });
+  engine.registerInteractable(thermalBtn, {
+    id: 'redmond.test_thermal',
+    name: '连续多日热载模拟按钮',
+    label: '对当前硬件运行连续高负载模拟',
+    onActivate: () => {
+      if (state.subphase !== '2010_budget') return;
+      state.btnPulse = 1.0;
+      engine.audio.playCue('rack_hum');
+      if (state.budgetOption === 'generic') {
+        state.budgetTestedGeneric = true;
+        engine.emit('redmond.budget_generic_failed', {});
+        if (state.budgetPassedDedicated) enterDahlCard.visible = true;
+        state.subtitle = state.budgetPassedDedicated
+          ? '教学模拟对照完成；原书载邓力听取风险判断后决定购入，Lee事后大惊。点右侧。'
+          : '模拟告警：通用卡连跑数日可能烧毁！拨左杆换专用GPU卡再测。';
+      } else {
+        state.budgetPassedDedicated = true;
+        engine.emit('redmond.budget_dedicated_passed', {});
+        if (state.budgetTestedGeneric) {
+          enterDahlCard.visible = true;
+          state.subtitle = '教学模拟稳跑；原书载邓力听取风险判断后决定购入，新院长Lee事后大惊。点右侧。';
+        } else {
+          state.subtitle = '专用GPU模拟稳跑！请再切回廉价通用卡试测对比其过热风险。';
+        }
+      }
+      refreshBudgetDisplays();
+      refreshCue();
+    }
+  });
+  engine.registerInteractable(enterDahlCard, {
+    id: 'redmond.enter_2010',
+    name: '进入博士生 Dahl GPU 工位',
+    label: '切至 2010 夏 GPU 并行训练工位',
+    onActivate: () => {
+      if (state.subphase !== '2010_budget' || !state.budgetTestedGeneric || !state.budgetPassedDedicated) return;
       engine.audio.playCue('slide_click');
       engine.emit('redmond.switched_to_dahl', {});
-      state.subtitle = '2010 年夏 · 雷德蒙德 GPU 机柜（George Dahl 视角，p.65–66）：邓力力排众议购入约一万美元的专用 Nvidia GPU 卡与同等价位配套服务器，Dahl 正准备在约 12 小时微软 Bing 真实语音上冲刺。先拉动左侧金属投料推杆运行单路通道。';
+      setSubphase('2010_gpu');
+      state.subtitle = '2010年夏，多伦多博士生Dahl接手专用GPU训练Bing语音。按红键送入首轮任务。';
       refreshReceipts();
     }
   });
 
-  engine.registerInteractable(feedLeverShell, {
+  // Shot 3C interactables (Full-Scale GPU Workstation + 2010 Console)
+  engine.registerInteractable(feedConsole, {
     id: 'redmond.pull_feed',
-    name: '实体投料推杆',
-    label: '拉动推杆，将 8 条同批号语音任务送入当前通道排程',
+    name: '2010 批量训练送入控制台',
+    label: '按当前通道运行 8 条排程模拟任务',
     onActivate: () => {
       if (state.subphase !== '2010_gpu') return;
-      state.leverTarget = state.leverTarget < 0 ? 0.36 : -0.34;
+      state.btnPulse = 1.0;
+      state.rackPulse = 1.0;
       const res = { lanes: state.lanes, ...schedule(state.lanes) };
-      engine.audio.playCue('lever_clack');
+      if (res.lanes === 1) state.run1x = res;
+      else state.run4x = res;
+      engine.audio.playCue('switch_click');
       if (!state.leftRun) {
         state.leftRun = res;
         engine.emit('redmond.single_run_done', { lanes: res.lanes, total: res.total, inWindow: countInWindow(res, 9) });
-        state.subtitle = `首轮完成（${res.lanes} 通道）：时间窗内完成 ${countInWindow(res, 9)}/8 条，总用时 ${res.total}。现在扳动并行拨杆切至多路并行，再拉推杆对比。`;
+        const modeTxt = res.lanes === 1 ? '单路' : '4x并行';
+        state.subtitle = `${modeTxt}窗内完成${countInWindow(res, 9)}/8条（耗时${res.total}）。切拨杆对比另一通道。`;
       } else {
         state.rightRun = res;
-        if (state.rightRun.lanes !== state.leftRun.lanes) {
+        const hasBoth = Boolean(state.run1x && state.run4x);
+        if (hasBoth) {
           nextFolderShell.visible = true;
-          engine.emit('redmond.parallel_compared', { left: state.leftRun.total, right: state.rightRun.total });
-          state.subtitle = `并行破局（p.66–67）：左夹单路仅完成 ${countInWindow(state.leftRun, 9)}/8，右夹 ${res.lanes} 路并行完成 ${countInWindow(res, 9)}/8！凭 GPU 算力，Dahl 在数月内超越了微软十余年打造的所有在研语音系统。点击右侧加州来信档案袋进入蒙特利尔。`;
+          const fastInWin = countInWindow(state.run4x, 9);
+          engine.emit('redmond.parallel_compared', { left: state.run1x.total, right: state.run4x.total });
+          state.subtitle = `并行在窗内完成${fastInWin}/8条（耗时${state.run4x.total} vs ${state.run1x.total}）！Dahl用约12小时Bing语音超越微软系统，点扩散封袋。`;
         } else {
           engine.emit('redmond.same_channel_rerun', { lanes: res.lanes });
-          state.subtitle = `通道未变（仍为 ${res.lanes} 路），左右两张回条在时间窗内产出完全相同。请扳动并行拨杆切换并行度后再试。`;
+          state.subtitle = '通道未变，产出仍与左夹相同。拨动1x/4x切换后再按红键。';
         }
       }
       refreshReceipts();
+      refreshCue();
     }
   });
-
   engine.registerInteractable(switchShell, {
     id: 'redmond.toggle_lanes',
-    name: '并行通道拨杆盒',
-    label: '扳动金属拨杆，在单路（1x）与多路并行（4x）间切换',
+    name: '1x / 4x 并行通道拨杆',
+    label: '切换单路（1x）与多路并行（4x）',
     onActivate: () => {
       if (state.subphase !== '2010_gpu') return;
       state.lanes = state.lanes === 1 ? 4 : 1;
       switchShell.userData.setAlt(state.lanes === 4);
       engine.audio.playCue('lever_clack');
-      state.subtitle = `通道拨杆已切至：${state.lanes === 4 ? '多路并行 (4x)' : '单路 (1x)'}。拉动左侧投料推杆重送同一批 8 条任务。`;
+      state.subtitle = `已切至${state.lanes === 4 ? '4x多路并行' : '1x单路'}，再按左侧红键重跑同批任务。`;
+      refreshCue();
+    }
+  });
+  engine.registerInteractable(rackShell, {
+    id: 'redmond.gpu_rack',
+    name: '2010 多卡 GPU 工作站机柜',
+    label: '巡检 8 颗指示灯状态',
+    onActivate: () => {
+      if (state.subphase !== '2010_gpu') return;
+      state.rackPulse = 1.0;
+      state.interactions++;
+      engine.audio.playCue('rack_hum');
+      state.subtitle = state.run1x && state.run4x
+        ? '多卡GPU缩短多日训练周期，让Dahl在约12小时嘈杂Bing语音上超越微软在研系统。'
+        : '四槽GPU机柜待命。请先按左侧红键与1x/4x拨杆完成单路与并行对照。';
+    }
+  });
+  engine.registerInteractable(nextFolderShell, {
+    id: 'redmond.enter_printer',
+    name: '2010 秋跨机构扩散封袋',
+    label: '切入加州走廊，查看 Google 藏匿的 GPU',
+    onActivate: () => {
+      if (!nextFolderShell.visible) return;
+      engine.audio.playCue('rack_hum');
+      engine.emit('redmond.entered_printer_cutscene', {});
+      setSubphase('2011_printer');
+      state.subtitle = '论文后Mohamed赴IBM、RIM婉拒；Google数据中心无GPU另购主机，为掩护风扇声藏打印机后。点主机装机。';
     }
   });
 
-  engine.registerInteractable(bpShell, {
-    id: 'redmond.train_backprop',
-    name: '2-3-1 微型网络实验卡（可选教学演示）',
-    label: '运行 12 轮真实反向传播训练并刷新独立测试损失（非完整声学+HMM系统）',
+  // Shot 3D 2-step interactable: Step 1 local setup by Jaitly -> Step 2 remote connect to Montreal!
+  engine.registerInteractable(printerRig, {
+    id: 'redmond.next_montreal',
+    name: '藏在打印机后的多卡 GPU 主机',
+    label: '先短访加州调通主机，再赴蒙特利尔远程接入',
     onActivate: () => {
-      if (state.subphase !== '2010_gpu') return;
+      engine.audio.playCue('rack_hum');
+      if (!state.printerConfigured) {
+        state.printerConfigured = true;
+        refreshCorridorMemo();
+        engine.emit('redmond.printer_gpu_configured', {});
+        state.subtitle = 'Jaitly短访加州调通本机，因无法取得赴美工作签证赴蒙特利尔远程工作。再点主机连线。';
+        return;
+      }
+      state.printerInspected = true;
+      engine.emit('redmond.printer_gpu_linked', {});
+      engine.switchScene('montreal');
+    }
+  });
+
+  engine.interactables.push({
+    id: 'redmond.train_backprop',
+    name: 'L1 2-3-1 微型反向传播演示',
+    label: '在后台运行 12 轮真实反向传播更新',
+    object: new THREE.Group(),
+    onActivate: () => {
       state.backpropEpochs = state.backpropEpochs === 0 ? 12 : state.backpropEpochs + 12;
       const tr = samples(state.backpropNoisy, false);
       const te = samples(state.backpropNoisy, true);
@@ -327,128 +675,7 @@ export function buildRedmondScene(engine) {
         return s - (label * Math.log(p) + (1 - label) * Math.log(1 - p));
       }, 0) / te.length;
       state.backpropLoss = loss;
-      engine.audio.playCue('tile_snap');
       engine.emit('redmond.backprop_trained', { epochs: state.backpropEpochs, loss });
-      state.subtitle = `2-3-1 合成网络已真实训练 ${state.backpropEpochs} 轮，独立测试损失降至 ${loss.toFixed(4)}（仅演示反向传播更新，不代表声学模型+HMM 完整系统）。`;
-      refreshReceipts();
-    }
-  });
-
-  engine.registerInteractable(procShell, {
-    id: 'redmond.read_procurement',
-    name: '2010 GPU 预算备忘录（原书 p.65–66）',
-    label: '查看 Acero、Hinton 与 Peter Lee 关于 GPU 投入分歧的完整回忆',
-    onActivate: () => {
-      if (state.subphase !== '2010_gpu') return;
-      engine.audio.playCue('paper_flip');
-      state.subtitle = '预算风波（p.65–66）：邓力上司 Alex Acero（日后执掌苹果 Siri）反对买 1 万美元 GPU，叫他去 Fry’s 买便宜显卡；Hinton 致信激将“我们是经费充裕的加拿大大学，不是穷酸的卖软件公司”；新任院长 Peter Lee（原 CMU 计算机系主任）见表大惊，坦言早来一年项目恐难获批。';
-    }
-  });
-
-  engine.registerInteractable(nextFolderShell, {
-    id: 'redmond.next_montreal',
-    name: '2010 秋加州来信档案袋（Will Neveitt → Hinton）',
-    label: '打开来信档案袋，前往下一幕：2011 蒙特利尔工位',
-    onActivate: () => {
-      if (!nextFolderShell.visible) return;
-      engine.switchScene('montreal');
-    }
-  });
-
-  // Rich tactile prop interactions for 2009 standing desk & 2010 GPU rack!
-  engine.registerInteractable(standFig, {
-    id: 'redmond.visiting_figure',
-    name: '站立桌旁的 Geoffrey Hinton',
-    label: '了解 Hinton 四十年背伤、大巴装睡与近三天火车赴雷德蒙德的经历（p.62–63）',
-    onActivate: () => {
-      if (state.subphase !== '2009_standing') return;
-      state.nodPulse = 1.0;
-      state.interactions++;
-      engine.audio.playCue('paper_flip');
-      state.subtitle = 'Hinton 赴约之路（p.62–63）：四十年前替母亲搬砖块蓄热取暖器伤了椎间盘，无法坐着开车或乘机；他躺在大巴后排装睡到布法罗办签、坐近三天火车抵西雅图，再平躺出租车跨过华盛顿湖浮桥来到 99 号楼。';
-    }
-  });
-
-  engine.registerInteractable(kbShell, {
-    id: 'redmond.keyboard',
-    name: '共用机械键盘与鼠标',
-    label: '试敲共用键盘，还原邓力凑到同一张键盘上与 Hinton 抢敲代码的名场面（p.64）',
-    onActivate: () => {
-      if (state.subphase !== '2009_standing') return;
-      state.kbPulse = 1.0;
-      state.interactions++;
-      engine.audio.playCue('key_clack');
-      engine.emit('redmond.keyboard_typed', {});
-      state.subtitle = '咔哒咔哒（p.64）：兴奋的邓力竟在 Hinton 敲代码时直接伸手在同一张键盘上跟着敲！Hinton 哭笑不得：“我习惯说话被打断，但不习惯敲代码时被别人在同一张键盘上插手。”';
-    }
-  });
-
-  engine.registerInteractable(leftPadGroup, {
-    id: 'redmond.left_notepad',
-    name: '站立桌草稿本与蓝钢笔',
-    label: '翻阅 99 号楼“密码连环套”官僚插曲与 2010 年学生接力访问计划（p.63–65）',
-    onActivate: () => {
-      if (state.subphase !== '2009_standing') return;
-      state.penPulse = 1.0;
-      state.interactions++;
-      engine.audio.playCue('pen_tap');
-      state.subtitle = '微软官僚插曲（p.63–65）：领内网密码要打公司座机、座机又要密码，四楼技术支持给了 1 天临时密码，一听 Hinton 要待不止一天当场收回；纸下还记着 2010 年 Mohamed 与 Dahl 错峰接力访美计划。';
-    }
-  });
-
-  engine.registerInteractable(rackShell, {
-    id: 'redmond.gpu_rack',
-    name: '2010 专用 Nvidia GPU 训练机柜',
-    label: '触发指示灯巡检，了解游戏显卡现成算力与 Dahl 用 12 小时 Bing 语音破局（p.64–66）',
-    onActivate: () => {
-      if (state.subphase !== '2010_gpu') return;
-      state.rackPulse = 1.0;
-      state.interactions++;
-      engine.audio.playCue('rack_hum');
-      engine.emit('redmond.rack_inspected', { lanes: state.lanes });
-      state.subtitle = '现成 GPU 算力（p.64–67）：不同于 Yann LeCun 90 年代自造芯片，Nvidia 为《光环》《GTA》造的 GPU 是现成现货；邓力评价 Dahl“不太懂语音，但懂 GPU”，他在约 12 小时 Bing 嘈杂语音上连跑数日，超越微软内部所有其他在研语音系统、数月追平科技巨头十余年积累。';
-    }
-  });
-
-  engine.registerInteractable(leftClip, {
-    id: 'redmond.receipt_left',
-    name: '左夹 · 首轮回条立夹',
-    label: '轻翻左夹，查看首轮通道排程完整读数',
-    onActivate: () => {
-      if (state.subphase !== '2010_gpu') return;
-      state.leftClipPulse = 1.0;
-      state.interactions++;
-      engine.audio.playCue('paper_flip');
-      state.subtitle = state.leftRun
-        ? `左夹首轮记录：${state.leftRun.lanes} 路通道，总耗时 ${state.leftRun.total} 单位，截止线 t=9 内完成 ${countInWindow(state.leftRun, 9)}/8 条（准确率不变）。`
-        : '左夹尚未夹入回条：请先拉动最左侧“送入批次”实体推杆。';
-    }
-  });
-
-  engine.registerInteractable(rightClip, {
-    id: 'redmond.receipt_right',
-    name: '右夹 · 次轮对照立夹',
-    label: '轻翻右夹，查看次轮通道排程对照读数',
-    onActivate: () => {
-      if (state.subphase !== '2010_gpu') return;
-      state.rightClipPulse = 1.0;
-      state.interactions++;
-      engine.audio.playCue('paper_flip');
-      state.subtitle = state.rightRun
-        ? `右夹对照记录：${state.rightRun.lanes} 路通道，总耗时 ${state.rightRun.total} 单位，截止线 t=9 内完成 ${countInWindow(state.rightRun, 9)}/8 条。`
-        : '右夹等待第二轮对比：扳动通道拨杆切换并行度后，再拉一次推杆即可并列比较。';
-    }
-  });
-
-  engine.registerInteractable(rulerShell, {
-    id: 'redmond.ruler',
-    name: '多日训练时间窗刻线尺（t = 9）',
-    label: '核对单路（3/8）与 4 路并行（8/8）的截止线吞吐对比',
-    onActivate: () => {
-      if (state.subphase !== '2010_gpu') return;
-      state.interactions++;
-      engine.audio.playCue('tile_snap');
-      state.subtitle = '多日训练时间窗刻线（t = 9）：同一批 8 条任务在单路下耗时 18（仅 3/8 达标），切至 4 路并行后耗时 6（8/8 全部按时完成）。';
     }
   });
 
@@ -457,43 +684,67 @@ export function buildRedmondScene(engine) {
   return {
     id: 'redmond',
     era,
-    title: '2009–2010 · 雷德蒙德 99 号楼 · 站立桌与 GPU 机柜',
-    role: '邓力 → Dahl',
+    title: '2009–2010 · 雷德蒙德 99 号楼',
+    role: '邓力 → Dahl → 加州走廊',
     root,
     enter({ immediate = false } = {}) {
-      engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -14, distance_m: 1.70, roll_deg: 0 }, {
-        pos: [0.02, 1.50, 1.44],
-        lookAt: [0.02, deskY + 0.15, -0.06],
-        immediate
-      });
+      setSubphase('2009_standing');
+      if (immediate) {
+        engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -13, distance_m: 1.66, roll_deg: 0 }, {
+          pos: [0.02, 1.50, 1.44], lookAt: [0.02, deskY + 0.16, -0.08], immediate: true
+        });
+      }
     },
     getHud() {
+      const titles = {
+        '2009_standing': ['2009 年 11 月 · 雷德蒙德 99 号楼 · 站立桌', '视角：邓力（Hinton 主写原型，你插手共敲键盘）', '分镜 3A · 站立桌共敲键盘'],
+        '2010_budget': ['2010 年 · 微软 99 号楼 · GPU 采购分歧', '视角：邓力（上司 Acero vs Hinton 硬件争论）', '分镜 3B · 预算与热载模拟'],
+        '2010_gpu': ['2010 年夏 · 微软 99 号楼 · Dahl GPU 工作站', '视角：博士生 George Dahl（多日并行训练）', '分镜 3C · 全尺寸 GPU 排程'],
+        '2011_printer': ['2010 秋–2011 · 加州 Google 走廊 · 打印机背后', '过渡分镜：数据中心无 GPU，借打印机掩护风扇声', '分镜 3D · 打印机后的 GPU']
+      };
+      const [sceneTitle, role, shotTag] = titles[state.subphase] || titles['2009_standing'];
       return {
-        sceneTitle: state.subphase === '2009_standing' ? '2009 年 11 月 · 雷德蒙德 99 号楼 · 站立桌交接' : '2010 年夏 · 雷德蒙德 99 号楼 · Dahl GPU 机柜',
-        role: state.subphase === '2009_standing' ? '视角：邓力（站立桌与共用键盘）' : '视角：Dahl（GPU 批量训练排程）',
+        sceneTitle,
+        role,
+        actTag: '第三幕 · 算力与拐点',
+        shotTag,
         subtitle: state.subtitle,
-        l1: '并行队列采用离散 8 任务真实排程（单路总耗时 18 vs 4 路总耗时 6；时间窗 ≤9 内 3/8 vs 8/8）；侧台为真实 2-3-1 反向传播演示。',
-        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 63–66、69 页。多通道队列是 GPU 并行吞吐的教学类比；2-3-1 合成网络不代表微软/Google“深层网络声学模型 + HMM”完整系统。'
+        l1: `模拟排程：8 任务单路耗时 18（窗内 3/8）vs 4 路耗时 6（8/8）；L1 合成 2-3-1 反传训练轮数=${state.backpropEpochs}，损失=${state.backpropLoss !== null ? state.backpropLoss.toFixed(4) : '未运行'}（训练种子 431 / 测试种子 137）。`,
+        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 62–68、69 页。涵盖 Hinton 背伤不能开车或搭飞机与近三天火车、99 号楼登录密码、Hinton 主写至多 10 页 MATLAB 而邓力插手同敲、Acero/Hinton 约 1 万美元 GPU 卡（服务器另计）之争、Peter Lee 事后回忆（若早来一年恐不会发生）、Dahl 约 12 小时 Bing 语音突破，以及 Mohamed 赴 IBM、RIM 婉拒与加州打印机背后的 GPU（Google 数据中心无 GPU）。热载温度、72 小时与排程数值为教学类比。'
       };
     },
     getState: () => ({ ...state }),
     update(dt) {
-      const p = feedLeverShell.userData.pivot;
-      if (p) p.rotation.x += (state.leverTarget - p.rotation.x) * Math.min(1, dt * 8);
-      if (state.nodPulse > 0) {
-        state.nodPulse = Math.max(0, state.nodPulse - dt * 2.4);
-        const nod = engine.reducedMotion ? 0 : Math.sin(state.nodPulse * Math.PI);
-        if (standFig.userData.headGroup) standFig.userData.headGroup.rotation.x = 0.04 + nod * 0.15;
+      if (state.subphase === '2009_standing' && !engine.reducedMotion) {
+        state.idleTypeTime += dt;
+        // Subtle active typing by Hinton right on 3A entry (shows Hinton typing first before Li Deng joins!)
+        const idleTap = Math.sin(state.idleTypeTime * 8.5) * 0.008;
+        if (standFig.userData.leftHandGroup) {
+          standFig.userData.leftHandGroup.position.y = lhBaseY + idleTap;
+        }
+        if (standFig.userData.rightHandGroup && state.coTypePulse <= 0) {
+          standFig.userData.rightHandGroup.position.y = rhBaseY - idleTap;
+          standFig.userData.rightHandGroup.position.z = rhBaseZ + 0.03;
+        }
+      }
+      if (state.coTypePulse > 0) {
+        state.coTypePulse = Math.max(0, state.coTypePulse - dt * 1.4);
+        const tap = engine.reducedMotion ? 0 : Math.sin(state.coTypePulse * Math.PI * 6) * 0.025;
+        if (standFig.userData.rightHandGroup) {
+          standFig.userData.rightHandGroup.position.y = rhBaseY + tap;
+          standFig.userData.rightHandGroup.position.z = rhBaseZ + (state.coTypePulse > 0.05 ? 0.06 : 0.03);
+        }
       }
       if (state.kbPulse > 0) {
-        state.kbPulse = Math.max(0, state.kbPulse - dt * 4.5);
-        const dip = engine.reducedMotion ? 0 : Math.sin(state.kbPulse * Math.PI * 2) * 0.002;
+        state.kbPulse = Math.max(0, state.kbPulse - dt * 4.0);
+        const dip = engine.reducedMotion ? 0 : Math.sin(state.kbPulse * Math.PI * 3) * 0.0025;
         if (kbShell.userData.keysInst) kbShell.userData.keysInst.position.y = dip;
       }
-      if (state.penPulse > 0) {
-        state.penPulse = Math.max(0, state.penPulse - dt * 3.0);
-        const shift = engine.reducedMotion ? 0 : Math.sin(state.penPulse * Math.PI);
-        notePen.rotation.y = -0.35 + shift * 0.18;
+      if (state.btnPulse > 0) {
+        state.btnPulse = Math.max(0, state.btnPulse - dt * 4.5);
+        const press = engine.reducedMotion ? 0 : Math.sin(state.btnPulse * Math.PI) * 0.007;
+        if (feedConsole.userData.buttonCap) feedConsole.userData.buttonCap.position.y = 0.052 - press;
+        if (thermalBtn.userData.buttonCap) thermalBtn.userData.buttonCap.position.y = 0.052 - press;
       }
       if (state.rackPulse > 0 && rackShell.userData.leds) {
         state.rackPulse = Math.max(0, state.rackPulse - dt * 1.4);
@@ -504,13 +755,8 @@ export function buildRedmondScene(engine) {
           led.material.emissiveIntensity = state.rackPulse > 0.02 ? (dist < 1.2 ? 1.85 : 0.45) : 0.62;
         });
       }
-      if (state.leftClipPulse > 0 && leftClip.userData.boardGroup) {
-        state.leftClipPulse = Math.max(0, state.leftClipPulse - dt * 3.2);
-        leftClip.userData.boardGroup.rotation.x = -0.18 + (engine.reducedMotion ? 0 : Math.sin(state.leftClipPulse * Math.PI) * 0.09);
-      }
-      if (state.rightClipPulse > 0 && rightClip.userData.boardGroup) {
-        state.rightClipPulse = Math.max(0, state.rightClipPulse - dt * 3.2);
-        rightClip.userData.boardGroup.rotation.x = -0.18 + (engine.reducedMotion ? 0 : Math.sin(state.rightClipPulse * Math.PI) * 0.09);
+      if (state.subphase === '2011_printer' && printerRig.userData.fans && !engine.reducedMotion) {
+        for (const fan of printerRig.userData.fans) fan.rotation.z -= dt * 11.5;
       }
     }
   };

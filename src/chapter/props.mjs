@@ -531,10 +531,12 @@ export function buildOfficeTelephone(THREE, era = 'D') {
     typeRole: 'type.typewriter', era, width: 240, height: 96, bg: '#95ABA0', fg: '#161C19', fontSize: 19, padding: 14, border: false
   });
   const lcdZ = -0.052;
-  const lcd = new THREE.Mesh(new THREE.PlaneGeometry(0.098, 0.045), createRoleMaterial(THREE, 'screen.lcd', era, { map: lcdTex, emissiveIntensity: 0.18 }));
+  const lcdMat = createRoleMaterial(THREE, 'screen.lcd', era, { map: lcdTex, emissiveIntensity: 0.18 });
+  const lcd = new THREE.Mesh(new THREE.PlaneGeometry(0.098, 0.045), lcdMat);
   lcd.position.set(0.038, slopeY(lcdZ) + 0.007, lcdZ);
   lcd.rotation.x = -Math.PI / 2 + 0.285;
   shell.add(lcd);
+  shell.userData.lcdMat = lcdMat;
 
   const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
   for (let r = 0; r < 4; r++) {
@@ -584,14 +586,14 @@ export function buildOfficeTelephone(THREE, era = 'D') {
   }
   shell.add(handsetGroup);
 
-  // Fuller sweeping coiled handset cord resting heavily across walnut desktop beside phone base (matches ref-android-work.png!)
+  // Fuller sweeping coiled handset cord entering phone's LEFT SIDEWALL cleanly (ZERO top-shell bleed!)
   const cordCenterline = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.065, 0.076, 0.088),
-    new THREE.Vector3(-0.095, 0.008, 0.122),
-    new THREE.Vector3(-0.168, 0.0044, 0.118),
-    new THREE.Vector3(-0.198, 0.0044, 0.054),
-    new THREE.Vector3(-0.166, 0.0044, -0.010),
-    new THREE.Vector3(-0.105, 0.012, -0.016)
+    new THREE.Vector3(-0.109, 0.024, 0.082),
+    new THREE.Vector3(-0.132, 0.008, 0.118),
+    new THREE.Vector3(-0.176, 0.0048, 0.112),
+    new THREE.Vector3(-0.200, 0.0048, 0.050),
+    new THREE.Vector3(-0.172, 0.0048, -0.014),
+    new THREE.Vector3(-0.112, 0.018, -0.022)
   ]);
   const coilPts = [];
   for (let i = 0; i <= 116; i++) {
@@ -608,7 +610,15 @@ export function buildOfficeTelephone(THREE, era = 'D') {
   cordShadow.position.set(-0.152, 0.0014, 0.055);
   shell.add(cordShadow);
 
+  const ringLed = new THREE.Mesh(
+    new THREE.SphereGeometry(0.006, 10, 10),
+    createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 0, emissiveIntensity: 0.08 })
+  );
+  ringLed.position.set(0.088, slopeY(lcdZ) + 0.008, lcdZ - 0.015);
+  shell.add(ringLed);
+
   shell.userData.handset = handsetGroup;
+  shell.userData.ringLed = ringLed;
   shell.add(createContactShadow(THREE, 0.30, 0.30, 0.48));
   return shell;
 }
@@ -763,7 +773,7 @@ export function buildAngledCardStand(THREE, { id, era = 'D', width = 0.34, depth
 export function createTimelineRulerTexture(THREE, era = 'D') {
   if (typeof document === 'undefined') return null;
   const w = 560;
-  const h = 96;
+  const h = 114;
   const scale = 2;
   const c = document.createElement('canvas');
   c.width = w * scale;
@@ -789,19 +799,19 @@ export function createTimelineRulerTexture(THREE, era = 'D') {
     ctx.lineWidth = isNine ? 3.5 : isMajor ? 2.2 : 1.3;
     ctx.beginPath();
     ctx.moveTo(x, 0);
-    ctx.lineTo(x, isMajor ? 22 : 12);
+    ctx.lineTo(x, isMajor ? 20 : 11);
     ctx.stroke();
     if (isMajor && (tVal % 3 === 0 || tVal === 9)) {
       ctx.fillStyle = isNine ? '#8B261C' : '#181614';
       ctx.font = `700 20px "Noto Sans SC", system-ui, sans-serif`;
       ctx.textAlign = 'center';
-      ctx.fillText(String(tVal), x, 41);
+      ctx.fillText(String(tVal), x, 42);
     }
   }
   ctx.fillStyle = '#141210';
   ctx.font = `700 24px "Noto Sans SC", system-ui, sans-serif`;
   ctx.textAlign = 'center';
-  ctx.fillText('多日训练时间窗刻线 · 截止线 t = 9', w * 0.5, 78, w - 36);
+  ctx.fillText('多日训练时间窗刻线 · 截止线 t = 9', w * 0.5, 92, w - 36);
 
   const tex = new THREE.CanvasTexture(c);
   tex.anisotropy = 16;
@@ -1048,13 +1058,14 @@ export function buildArchivalFolder(THREE, { id, era = 'D', role, tex, spineText
     shell.add(lidLip);
   }
   shell.add(createContactShadow(THREE, boxW + 0.05, 0.22, 0.60));
+  shell.userData.spineMat = spineMat;
 
   // Clean clamshell storage boxes (no protruding rear tab peeking behind stacked boxes!)
   return shell;
 }
 
 /**
- * Industrial 2010 GPU Rack with recessed steel bezel indicator LEDs (restrained archival glow, not candy dots!).
+ * Full-scale 2010 multi-GPU workstation/rack tower (0.86m x 0.56m x 0.38m) with 4 GPU bays, twin cooling fan rings & 8 LEDs!
  */
 export function buildGpuRack(THREE, era = 'D') {
   const shell = createSemanticShell(THREE, 's2.gpu_rack', { era });
@@ -1064,69 +1075,393 @@ export function buildGpuRack(THREE, era = 'D') {
   const darkMat = createRoleMaterial(THREE, 'plastic.matte_black', era);
   const cordMat = createRoleMaterial(THREE, 'rubber.black', era);
 
-  const main = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.42, 0.30), bodyMat);
-  main.position.y = 0.21;
+  const main = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.54, 0.36), bodyMat);
+  main.position.y = 0.27;
   main.castShadow = true;
   main.receiveShadow = true;
   shell.add(main);
 
-  for (const sx of [-0.365, 0.365]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.41, 0.018), bayMat);
-    rail.position.set(sx, 0.21, 0.152);
+  for (const sx of [-0.405, 0.405]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.52, 0.022), bayMat);
+    rail.position.set(sx, 0.27, 0.182);
     shell.add(rail);
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.14, 10), chromeMat);
-    handle.position.set(sx, 0.21, 0.178);
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.18, 10), chromeMat);
+    handle.position.set(sx, 0.27, 0.212);
     shell.add(handle);
-    for (const hy of [0.145, 0.275]) {
-      const stand = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.026), chromeMat);
-      stand.position.set(sx, hy, 0.165);
+    for (const hy of [0.185, 0.355]) {
+      const stand = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.032), chromeMat);
+      stand.position.set(sx, hy, 0.196);
       shell.add(stand);
     }
   }
 
   for (let b = 0; b < 4; b++) {
-    const by = 0.075 + b * 0.086;
-    const bay = new THREE.Mesh(new THREE.BoxGeometry(0.67, 0.068, 0.016), bayMat);
-    bay.position.set(0, by, 0.152);
+    const by = 0.088 + b * 0.106;
+    const bay = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.084, 0.018), bayMat);
+    bay.position.set(0, by, 0.182);
     shell.add(bay);
-    for (let v = 0; v < 5; v++) {
-      const slit = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.005, 0.004), darkMat);
-      slit.position.set(-0.22 + v * 0.095, by, 0.162);
+    for (let v = 0; v < 6; v++) {
+      const slit = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.006, 0.004), darkMat);
+      slit.position.set(-0.25 + v * 0.098, by, 0.193);
       shell.add(slit);
     }
-    for (const tx of [-0.31, 0.31]) {
-      const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.010, 10), chromeMat);
+    for (const tx of [-0.34, 0.34]) {
+      const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.012, 10), chromeMat);
       thumb.rotation.x = Math.PI / 2;
-      thumb.position.set(tx, by, 0.163);
+      thumb.position.set(tx, by, 0.194);
       shell.add(thumb);
     }
   }
 
-  // Recessed brushed-metal LED collars with restrained era-accurate indicator luminance (exposed for live workload pulse!)
   const leds = [];
   for (let k = 0; k < 8; k++) {
-    const lx = -0.26 + k * 0.074;
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0095, 0.008, 14), bayMat);
+    const lx = -0.29 + k * 0.082;
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.010, 0.009, 14), bayMat);
     collar.rotation.x = Math.PI / 2;
-    collar.position.set(lx, 0.388, 0.155);
+    collar.position.set(lx, 0.495, 0.185);
     shell.add(collar);
     const led = new THREE.Mesh(
-      new THREE.SphereGeometry(0.0052, 10, 10),
+      new THREE.SphereGeometry(0.0058, 10, 10),
       createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: k % 2 === 0 ? 2 : 0, emissiveIntensity: 0.62 })
     );
-    led.position.set(lx, 0.388, 0.159);
+    led.position.set(lx, 0.495, 0.190);
     shell.add(led);
     leds.push(led);
   }
   shell.userData.leds = leds;
 
-  for (const cx of [-0.20, 0.18]) {
+  for (const cx of [-0.22, 0.22]) {
     const cable = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(cx, 0.10, -0.15),
-      new THREE.Vector3(cx * 1.15, 0.02, -0.26),
-      new THREE.Vector3(cx * 1.25, 0.01, -0.38)
+      new THREE.Vector3(cx, 0.12, -0.18),
+      new THREE.Vector3(cx * 1.15, 0.02, -0.28),
+      new THREE.Vector3(cx * 1.25, 0.01, -0.40)
     ]);
-    shell.add(new THREE.Mesh(new THREE.TubeGeometry(cable, 12, 0.0065, 8, false), cordMat));
+    shell.add(new THREE.Mesh(new THREE.TubeGeometry(cable, 12, 0.007, 8, false), cordMat));
   }
+  shell.add(createContactShadow(THREE, 0.90, 0.42, 0.56));
+  return shell;
+}
+
+/**
+ * 2008 long-necked PC dictation microphone + transcript comparison unit (Whistler real stalemate mechanic, p.60–61).
+ */
+export function buildDictationUnit(THREE, era = 'C') {
+  const shell = createSemanticShell(THREE, 's0.dictation_unit', { era });
+  const bodyMat = createRoleMaterial(THREE, 'plastic.matte_black.phone_body', era);
+  const chromeMat = createRoleMaterial(THREE, 'metal.chrome', era);
+  const paperMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
+
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.032, 0.20), bodyMat);
+  base.position.y = 0.016;
+  base.castShadow = true;
+  shell.add(base);
+
+  // Gooseneck desktop microphone rising from left side of base (p.60: "long-necked desktop microphone")
+  const neckCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.09, 0.030, -0.04),
+    new THREE.Vector3(-0.10, 0.125, -0.02),
+    new THREE.Vector3(-0.07, 0.205, 0.03),
+    new THREE.Vector3(-0.02, 0.225, 0.07)
+  ]);
+  const neck = new THREE.Mesh(new THREE.TubeGeometry(neckCurve, 20, 0.0045, 8, false), chromeMat);
+  neck.castShadow = true;
+  shell.add(neck);
+  const micHead = new THREE.Mesh(new THREE.SphereGeometry(0.016, 14, 12), bodyMat);
+  micHead.scale.set(0.85, 0.85, 1.35);
+  micHead.position.set(-0.015, 0.227, 0.078);
+  shell.add(micHead);
+
+  // Sloped readout screen/tape showing 2005 vs 2008 dictation accuracy
+  const screenMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.004, 0.14), paperMat);
+  screenMesh.position.set(0.035, 0.042, 0.01);
+  screenMesh.rotation.x = 0.28;
+  shell.add(screenMesh);
+
+  const recLed = new THREE.Mesh(
+    new THREE.SphereGeometry(0.0055, 10, 10),
+    createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 0, emissiveIntensity: 0.45 })
+  );
+  recLed.position.set(-0.09, 0.035, 0.065);
+  shell.add(recLed);
+
+  shell.add(createContactShadow(THREE, 0.32, 0.24, 0.44));
+  shell.userData.screenMat = paperMat;
+  shell.userData.recLed = recLed;
+  return shell;
+}
+
+/**
+ * Era-D 2010 brushed-aluminum GPU batch dispatch push-button console (replaces anachronistic 1950s heavy iron lever!).
+ */
+export function buildBatchConsole(THREE, { id = 's2.feed_lever', era = 'D', label = '送入训练批' } = {}) {
+  const shell = createSemanticShell(THREE, id, { era });
+  const housingMat = createRoleMaterial(THREE, 'metal.brushed.machined', era);
+  const darkMat = createRoleMaterial(THREE, 'plastic.matte_black.phone_body', era);
+  const btnMat = createRoleMaterial(THREE, 'plastic.colored.deadline_gate', era);
+
+  const wedge = new THREE.Shape();
+  wedge.moveTo(-0.075, 0);
+  wedge.lineTo(0.075, 0);
+  wedge.lineTo(0.075, 0.026);
+  wedge.lineTo(-0.075, 0.058);
+  wedge.closePath();
+  const geo = new THREE.ExtrudeGeometry(wedge, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2 });
+  geo.rotateY(-Math.PI / 2);
+  geo.translate(0.08, 0, 0);
+  const housing = new THREE.Mesh(geo, housingMat);
+  housing.castShadow = true;
+  housing.receiveShadow = true;
+  shell.add(housing);
+
+  const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.012, 0.068), darkMat);
+  bezel.position.set(0, 0.044, -0.005);
+  bezel.rotation.x = 0.21;
+  shell.add(bezel);
+
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.016, 0.056), btnMat);
+  cap.position.set(0, 0.052, -0.004);
+  cap.rotation.x = 0.21;
+  cap.castShadow = true;
+  shell.add(cap);
+
+  const lblTex = createWorldTextTexture(THREE, [label], {
+    typeRole: 'type.modern_sans', era, width: 280, height: 76, bg: '#ECEEEB', fg: '#100E0C', fontSize: 34, padding: 8, align: 'center', border: false
+  });
+  const lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.136, 0.036), createRoleMaterial(THREE, 'paper.card.matte', era, { map: lblTex }));
+  // Lift cleanly flush ON TOP of the beveled sloped aluminum surface (y = 0.039 at z = 0.050)!
+  lbl.position.set(0, 0.0395, 0.050);
+  lbl.rotation.x = -Math.PI / 2 + 0.212;
+  shell.add(lbl);
+
+  shell.add(createContactShadow(THREE, 0.20, 0.19, 0.44));
+  shell.userData.buttonCap = cap;
+  return shell;
+}
+
+/**
+ * 2010 California office copier/printer + tucked-behind roaring multi-GPU box with spinning fans (chapter-bible.md L15 visual anchor!).
+ */
+export function buildCaliforniaPrinterAndGpu(THREE, era = 'D') {
+  const group = createSemanticShell(THREE, 's2.california_printer_gpu', { era });
+  const beigeMat = createRoleMaterial(THREE, 'plastic.silver', era);
+  const darkMat = createRoleMaterial(THREE, 'plastic.matte_black.phone_body', era);
+  const steelMat = createRoleMaterial(THREE, 'metal.brushed', era);
+  const cordMat = createRoleMaterial(THREE, 'rubber.black', era);
+  const paperMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
+
+  // Foreground commercial office multifunction copier/printer (left-center, partially shielding the roaring GPU behind it!)
+  const printer = new THREE.Group();
+  printer.position.set(-0.34, 0, 0.18);
+  const pLower = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.52, 0.58), beigeMat);
+  pLower.position.y = 0.26;
+  pLower.castShadow = true;
+  pLower.receiveShadow = true;
+  printer.add(pLower);
+  for (let d = 0; d < 2; d++) {
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.008, 0.014), darkMat);
+    seam.position.set(0, 0.07 + d * 0.175, 0.292);
+    printer.add(seam);
+    const drawer = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.145, 0.02), steelMat);
+    drawer.position.set(0, 0.15 + d * 0.175, 0.295);
+    printer.add(drawer);
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.016, 0.016), darkMat);
+    grip.position.set(0, 0.15 + d * 0.175, 0.310);
+    printer.add(grip);
+  }
+  // Right-side copier cooling louvers for richer archival hardware detail
+  for (let v = 0; v < 5; v++) {
+    const louver = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.012, 0.26), darkMat);
+    louver.position.set(0.332, 0.14 + v * 0.055, -0.02);
+    printer.add(louver);
+  }
+  // Open mid-section paper exit bay with visible crisp white printed sheets!
+  const pBackCol = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.14, 0.20), darkMat);
+  pBackCol.position.set(0, 0.59, -0.19);
+  printer.add(pBackCol);
+  const pSideCol = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.56), beigeMat);
+  pSideCol.position.set(-0.25, 0.59, 0);
+  printer.add(pSideCol);
+  const pOutTray = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.014, 0.34), darkMat);
+  pOutTray.position.set(0.08, 0.53, 0.06);
+  printer.add(pOutTray);
+  const pStack = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.014, 0.32), paperMat);
+  pStack.position.set(0.08, 0.545, 0.08);
+  printer.add(pStack);
+  const pTop = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.16, 0.58), beigeMat);
+  pTop.position.set(0, 0.74, 0);
+  pTop.castShadow = true;
+  printer.add(pTop);
+  const pLid = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.05, 0.50), steelMat);
+  pLid.position.set(0, 0.845, -0.02);
+  printer.add(pLid);
+  // Crisp recessed copier LCD control panel + start button cleanly mounted on front bezel!
+  const pPanelTex = createWorldTextTexture(THREE, ['COPIER #4 · READY', 'A4 · LETTER'], {
+    typeRole: 'type.typewriter', era, width: 260, height: 84, bg: '#2B3538', fg: '#CBE2D6', fontSize: 22, padding: 10, border: false
+  });
+  const pPanel = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.048, 0.024),
+    createRoleMaterial(THREE, 'plastic.matte_black.phone_body', era, { map: pPanelTex })
+  );
+  pPanel.position.set(0.14, 0.76, 0.296);
+  pPanel.rotation.x = -0.32;
+  printer.add(pPanel);
+  const pCopyBtn = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.014, 0.014, 0.014, 14),
+    createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 2, emissiveIntensity: 0.55 })
+  );
+  pCopyBtn.rotation.x = Math.PI / 2 - 0.32;
+  pCopyBtn.position.set(-0.04, 0.76, 0.298);
+  printer.add(pCopyBtn);
+  printer.add(createContactShadow(THREE, 0.80, 0.70, 0.56));
+  group.add(printer);
+
+  // Tucked cleanly BEHIND the printer's right flank (authentic hidden-behind-copier composition!)
+  const gpuBox = new THREE.Group();
+  gpuBox.position.set(0.24, 0, -0.44);
+  gpuBox.rotation.y = -0.22;
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.66, 0.48), darkMat);
+  chassis.position.y = 0.33;
+  chassis.castShadow = true;
+  gpuBox.add(chassis);
+  const frontBezel = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.58, 0.02), steelMat);
+  frontBezel.position.set(0, 0.33, 0.245);
+  gpuBox.add(frontBezel);
+  const tagTex = createWorldTextTexture(THREE, ['SPEECH GPU · DO NOT UNPLUG'], {
+    typeRole: 'type.typewriter', era, width: 380, height: 54, bg: '#E6D8B8', fg: '#6E1E17', fontSize: 22, padding: 6, align: 'center'
+  });
+  const tagPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.052), createRoleMaterial(THREE, 'paper.card.matte', era, { map: tagTex }));
+  tagPlate.position.set(0, 0.575, 0.258);
+  gpuBox.add(tagPlate);
+
+  const fans = [];
+  for (let f = 0; f < 3; f++) {
+    const fy = 0.145 + f * 0.155;
+    const shroud = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.008, 10, 22), darkMat);
+    shroud.position.set(-0.04, fy, 0.262);
+    gpuBox.add(shroud);
+    const fanHub = new THREE.Group();
+    fanHub.position.set(-0.04, fy, 0.258);
+    for (let b = 0; b < 5; b++) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.019, 0.098, 0.004), darkMat);
+      blade.rotation.z = (b / 5) * Math.PI;
+      fanHub.add(blade);
+    }
+    gpuBox.add(fanHub);
+    fans.push(fanHub);
+  }
+  const leds = [];
+  for (let k = 0; k < 4; k++) {
+    const led = new THREE.Mesh(
+      new THREE.SphereGeometry(0.007, 10, 10),
+      createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: k < 3 ? 2 : 0, emissiveIntensity: 1.15 })
+    );
+    led.position.set(0.16, 0.16 + k * 0.09, 0.260);
+    gpuBox.add(led);
+    leds.push(led);
+  }
+  gpuBox.add(createContactShadow(THREE, 0.66, 0.58, 0.60));
+  group.add(gpuBox);
+
+  // Wall power/ethernet outlet plate mounted cleanly on corridor back wall (z = -1.16 relative to printerRig at z = -0.35 -> world z = -1.51!)
+  const wallJack = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.14, 0.018), beigeMat);
+  wallJack.position.set(0.72, 0.24, -1.14);
+  group.add(wallJack);
+  const jackPort = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.036, 0.010), darkMat);
+  jackPort.position.set(0.72, 0.24, -1.128);
+  group.add(jackPort);
+  // Grounded cable routing cleanly ON TOP of linoleum floor directly into wallJack (ZERO floor dip!)
+  const netCable = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.49, 0.14, -0.58),
+    new THREE.Vector3(0.64, 0.022, -0.76),
+    new THREE.Vector3(0.72, 0.022, -1.04),
+    new THREE.Vector3(0.72, 0.24, -1.13)
+  ]);
+  group.add(new THREE.Mesh(new THREE.TubeGeometry(netCable, 20, 0.008, 8, false), cordMat));
+
+  group.userData.fans = fans;
+  group.userData.leds = leds;
+  return group;
+}
+
+/**
+ * Machined desktop Noise-Cancellation Chip ON/OFF hardware test module (dark anodized chassis, visible IC chip & copper pins, chrome bat-toggle!).
+ */
+export function buildNoiseChipUnit(THREE, era = 'D') {
+  const shell = createSemanticShell(THREE, 's4.noise_chip_unit', { era });
+  const housingMat = createRoleMaterial(THREE, 'metal.painted_steel', era);
+  const topPlateMat = createRoleMaterial(THREE, 'metal.brushed.machined', era);
+  const darkMat = createRoleMaterial(THREE, 'plastic.matte_black.phone_body', era);
+  const chromeMat = createRoleMaterial(THREE, 'metal.chrome', era);
+  const brassMat = createRoleMaterial(THREE, 'metal.brass', era);
+
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.042, 0.19), housingMat);
+  box.position.y = 0.021;
+  box.castShadow = true;
+  box.receiveShadow = true;
+  shell.add(box);
+
+  const topPlate = new THREE.Mesh(new THREE.BoxGeometry(0.252, 0.004, 0.172), topPlateMat);
+  topPlate.position.y = 0.043;
+  shell.add(topPlate);
+
+  // Corner machine screws
+  for (const sx of [-0.114, 0.114]) {
+    for (const sz of [-0.074, 0.074]) {
+      const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.0038, 0.0038, 0.003, 10), chromeMat);
+      screw.position.set(sx, 0.046, sz);
+      shell.add(screw);
+    }
+  }
+
+  // Visible dark silicon DSP Noise-Cancellation IC chip with brass pins mounted on front-left!
+  const icBody = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.008, 0.030), darkMat);
+  icBody.position.set(-0.072, 0.048, 0.056);
+  shell.add(icBody);
+  for (let p = 0; p < 5; p++) {
+    const px = -0.088 + p * 0.008;
+    for (const pz of [0.038, 0.074]) {
+      const pin = new THREE.Mesh(new THREE.BoxGeometry(0.0028, 0.003, 0.007), brassMat);
+      pin.position.set(px, 0.046, pz);
+      shell.add(pin);
+    }
+  }
+  // Twin audio test jacks on front wall
+  for (const jx of [-0.018, 0.012]) {
+    const jack = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.008, 12), chromeMat);
+    jack.rotation.x = Math.PI / 2;
+    jack.position.set(jx, 0.022, 0.097);
+    shell.add(jack);
+  }
+
+  const screenMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
+  const screenBezel = new THREE.Mesh(new THREE.BoxGeometry(0.228, 0.005, 0.114), darkMat);
+  screenBezel.position.set(0, 0.045, -0.020);
+  shell.add(screenBezel);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.216, 0.104), screenMat);
+  screen.position.set(0, 0.0485, -0.020);
+  screen.rotation.x = -Math.PI / 2;
+  shell.add(screen);
+
+  const chipLed = new THREE.Mesh(
+    new THREE.SphereGeometry(0.0052, 10, 10),
+    createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 2, emissiveIntensity: 0.9 })
+  );
+  chipLed.position.set(0.042, 0.048, 0.056);
+  shell.add(chipLed);
+
+  const switchPivot = new THREE.Group();
+  switchPivot.position.set(0.082, 0.045, 0.056);
+  const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.011, 0.009, 6), chromeMat);
+  switchPivot.add(nut);
+  const bat = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.003, 0.032, 10), chromeMat);
+  bat.position.y = 0.018;
+  switchPivot.add(bat);
+  switchPivot.rotation.z = -0.38;
+  shell.add(switchPivot);
+
+  shell.add(createContactShadow(THREE, 0.30, 0.22, 0.50));
+  shell.userData.screenMat = screenMat;
+  shell.userData.switchPivot = switchPivot;
+  shell.userData.chipLed = chipLed;
   return shell;
 }

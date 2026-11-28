@@ -166,31 +166,31 @@ export function createArchivalFigure(THREE, {
         ])
       : posture === 'stand_desk'
         ? (side === -1
-            // Left arm bends naturally forward so full cuff & rounded hand rest cleanly ABOVE standing desk (world Y ~ 1.078, bottom ~ 1.032 > deskY 1.02!)
+            // Left arm rests cleanly above standing desk (zero desk-edge clipping!)
             ? new THREE.CatmullRomCurve3([
                 new THREE.Vector3(-0.148 * s, shoulderY - 0.058 * s, -0.004 * s),
-                new THREE.Vector3(-0.178 * s, shoulderY - 0.220 * s, 0.046 * s),
-                new THREE.Vector3(-0.158 * s, shoulderY - 0.340 * s, 0.225 * s)
+                new THREE.Vector3(-0.172 * s, shoulderY - 0.190 * s, 0.052 * s),
+                new THREE.Vector3(-0.145 * s, shoulderY - 0.242 * s, 0.228 * s)
               ])
-            // Right forearm elevated slightly in a relaxed conversational gesture above standing desk
+            // Right forearm elevated slightly in a relaxed conversational / keyboard-typing poise
             : new THREE.CatmullRomCurve3([
                 new THREE.Vector3(0.148 * s, shoulderY - 0.058 * s, -0.004 * s),
-                new THREE.Vector3(0.176 * s, shoulderY - 0.205 * s, 0.058 * s),
-                new THREE.Vector3(0.118 * s, shoulderY - 0.252 * s, 0.268 * s)
+                new THREE.Vector3(0.170 * s, shoulderY - 0.188 * s, 0.064 * s),
+                new THREE.Vector3(0.114 * s, shoulderY - 0.228 * s, 0.258 * s)
               ]))
         : new THREE.CatmullRomCurve3([
             new THREE.Vector3(side * 0.148 * s, shoulderY - 0.058 * s, -0.004 * s),
             new THREE.Vector3(side * 0.178 * s, shoulderY - 0.225 * s, 0.015 * s),
             new THREE.Vector3(side * 0.170 * s, shoulderY - 0.365 * s, 0.090 * s)
           ]);
-    const sleeve = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 32, 0.040 * s, 20, false), suitMat);
+    const sleeve = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 32, 0.036 * s, 20, false), suitMat);
     sleeve.castShadow = true;
     root.add(sleeve);
 
     const endPt = armCurve.getPoint(1);
     const tangent = armCurve.getTangent(1);
     // Crisp white dress-shirt cuff protruding cleanly past sleeve hem on BOTH seated & standing figures!
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.034 * s, 0.036 * s, 0.024 * s, 16), shirtMat);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.030 * s, 0.033 * s, 0.024 * s, 16), shirtMat);
     cuff.position.copy(endPt).addScaledVector(tangent, 0.011 * s);
     cuff.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
     root.add(cuff);
@@ -201,24 +201,26 @@ export function createArchivalFigure(THREE, {
     const flatFwd = new THREE.Vector3(tangent.x, Math.max(-0.08, tangent.y * 0.25), Math.max(0.45, tangent.z)).normalize();
     handGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), flatFwd);
 
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.025 * s, 14, 12), skinMat);
-    palm.scale.set(0.96, 0.42, 1.28);
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.024 * s, 14, 12), skinMat);
+    palm.scale.set(0.96, 0.40, 1.30);
     palm.position.set(0, 0.004 * s, 0.012 * s);
     palm.castShadow = true;
     handGroup.add(palm);
 
-    const fingers = new THREE.Mesh(new THREE.CapsuleGeometry(0.010 * s, 0.025 * s, 6, 10), skinMat);
+    const fingers = new THREE.Mesh(new THREE.CapsuleGeometry(0.0095 * s, 0.028 * s, 6, 10), skinMat);
     fingers.rotation.x = Math.PI / 2;
-    fingers.scale.set(1.52, 1.0, 0.48);
-    fingers.position.set(0, 0.002 * s, 0.041 * s);
+    fingers.scale.set(1.55, 1.0, 0.44);
+    fingers.position.set(0, 0.002 * s, 0.042 * s);
     fingers.castShadow = true;
     handGroup.add(fingers);
 
-    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0066 * s, 0.019 * s, 5, 8), skinMat);
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0064 * s, 0.020 * s, 5, 8), skinMat);
     thumb.rotation.set(Math.PI / 2, 0, side * -0.44);
     thumb.position.set(side * -0.023 * s, 0.001 * s, 0.018 * s);
     handGroup.add(thumb);
     root.add(handGroup);
+    if (side === 1) root.userData.rightHandGroup = handGroup;
+    else root.userData.leftHandGroup = handGroup;
   }
 
   // --- 4. Slender Matte Tapered Neck & 7-Head Seamless Oval Head (ZERO vertical specular banding or chin crease!) ---

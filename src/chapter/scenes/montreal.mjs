@@ -1,4 +1,4 @@
-// app/src/chapter/scenes/montreal.mjs — Scene 3: Montreal Jaitly 3D Alignment Desk (Matching ref-montreal-work.png!)
+// app/src/chapter/scenes/montreal.mjs — Act IV: Late-Night Montreal Desk + p.69 Email Consultation + Progressive Non-Spoiler Reveals + Tile Insert Push-In!
 import {
   createLightRig,
   createRoleMaterial,
@@ -16,21 +16,22 @@ import {
 } from '../props.mjs';
 
 const SAMPLES = [
+  { id: 'del', label: '样本 A · 漏词对齐', ref: 'the voice model heard noise', hyp: 'the model heard noise', mode: 'deletion', optimalGap: 1 },
+  { id: 'ins', label: '样本 B · 插入词对齐', ref: 'call the lab now', hyp: 'call the big lab now', mode: 'insertion', optimalGap: 2 }
+];
+
+const REMOTE_STAGES = [
   {
-    id: 'del',
-    label: '样本 A · 漏词对齐',
-    ref: 'the voice model heard noise',
-    hyp: 'the model heard noise',
-    mode: 'deletion',
-    optimalGap: 1
+    lines: ['● REMOTE: CA-PRINTER-GPU', 'Jaitly拟建更大网络扩大自主学习', '会上问能否训2000小时；Hinton鼓励', '点终端/键盘启动首周训练'],
+    note: 'Jaitly想建更大网络扩大自主学习，面对2000小时追问写信获Hinton鼓励。点终端开工。'
   },
   {
-    id: 'ins',
-    label: '样本 B · 插入词对齐',
-    ref: 'call the lab now',
-    hyp: 'call the big lab now',
-    mode: 'insertion',
-    optimalGap: 2
+    lines: ['● TRAINING · WEEK 1', '既有 Android 线上基线：23%', '新网络首周测试：21%', '再点一次：继续两周迭代'],
+    note: '不到一周新网测得21%，打破既有Android 23%线上基线！再敲键盘继续迭代。'
+  },
+  {
+    lines: ['● ANDROID · WEEK 3', 'Android 语音：23%→21%→18%', '震撼山景城 Vanhoucke 团队', '木盘练习词错率，再归档双盒'],
+    note: '再过两周压至18%震撼山景城！点木盘词块练习词错率对齐，再归档双盒。'
   }
 ];
 
@@ -39,6 +40,7 @@ export function buildMontrealScene(engine) {
   const era = 'D';
   const root = createSemanticShell(THREE, 'scene.montreal', { era });
   const rig = createLightRig(THREE, root, 'office_study', era);
+  rig.deskPool.intensity *= 1.25;
   const { group: room, deskY, refs } = buildRoomShell(THREE, {
     era,
     architecture: 'montreal_lab',
@@ -49,49 +51,41 @@ export function buildMontrealScene(engine) {
     hasLamp: true,
     lampPos: [-0.82, -0.17],
     lampHeightOffset: 0.0,
-    lampScale: 1.12,
-    lampRotY: 0.16 // Tall articulated lamp arches cleanly ABOVE-LEFT of monitor bezel under 3/4 POV!
+    lampScale: 1.06,
+    lampRotY: 0.16
   });
   root.add(room);
 
-  // Full-proportion foreground keyboard & mouse with sleek desk-hugging left side USB cord!
   const fgKb = buildMechanicalKeyboard(THREE, era, { withMouse: true, sideCord: true });
   fgKb.position.set(-0.04, deskY, 0.37);
-  fgKb.scale.set(0.92, 0.92, 0.92);
+  fgKb.scale.setScalar(0.90);
   root.add(fgKb);
 
   const state = {
+    remoteStage: 0, // 0 -> 1 (21%) -> 2 (18%)
     sampleIndex: 0,
     gapIndex: null,
     alignedOnce: false,
-    selectedFolder: null,
+    selectedFolder: null, // 'voice' | 'video' | null
     pairedVoice: false,
     pairedVideo: false,
     lastMismatch: null,
-    showFormula: false,
-    showOrgCard: false,
+    shot: 'work',
     lampOn: true,
-    monitorPings: 0,
     monPulse: 0,
     kbPulse: 0,
     interactions: 0,
-    subtitle: '2011 年夏 · 蒙特利尔（Navdeep Jaitly）：受限于美国工签与新生儿，Jaitly 在蒙特利尔远程接入加州打印机后的 GPU——Dahl 临别叮嘱他“在 Google 做你想做的事”。操作木盘对齐词块、配对双档案盒，点按显示器/挂历/机构卡查看原书故事。'
+    subtitle: REMOTE_STAGES[0].note
   };
   const baseDeskPoolIntensity = rig.deskPool.intensity;
 
-  // 1. Left: Dark charcoal LCD screen positioned cleanly right of the tall desk lamp (clean gap from shade!)
-  const screenTex = createWorldTextTexture(THREE, [
-    '● REMOTE: CONNECTED',
-    '远端主机：加州 (打印机后 GPU)',
-    '本地工位：蒙特利尔',
-    '任务：词级转写校勘'
-  ], { typeRole: 'type.typewriter', era, width: 460, height: 310, bg: '#1D2225', fg: '#DCEAE0', accent: '#6BE08A', fontSize: 21, padding: 34 });
-  const monShell = buildLcdMonitor(THREE, era, screenTex);
-  monShell.position.set(-0.42, deskY, -0.20);
+  const monShell = buildLcdMonitor(THREE, era, createWorldTextTexture(THREE, REMOTE_STAGES[0].lines, {
+    typeRole: 'type.typewriter', era, width: 460, height: 310, bg: '#1D2225', fg: '#DCEAE0', accent: '#6BE08A', fontSize: 21, padding: 28
+  }));
+  monShell.position.set(-0.44, deskY, -0.20);
   monShell.rotation.y = 0.20;
   root.add(monShell);
 
-  // 2. Center: Sleek recessed oak alignment tray (cavity X: [-0.313, +0.393], Z: [-0.183, +0.183])
   const trayShell = buildRecessedTray(THREE, era, { width: 0.72, depth: 0.38 });
   trayShell.position.set(0.04, deskY, 0.00);
   root.add(trayShell);
@@ -99,7 +93,6 @@ export function buildMontrealScene(engine) {
   const tileGroup = new THREE.Group();
   root.add(tileGroup);
 
-  // Receipt slip 100% RECESSED INSIDE wooden tray right bay (X: [+0.135, +0.375], Z: [-0.130, +0.130] => ZERO rim overflow or box collision!)
   const tapeMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
   const tapeShell = createSemanticShell(THREE, 's3.printer_tape', { era });
   const tapeCard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.004, 0.26), tapeMat);
@@ -111,333 +104,364 @@ export function buildMontrealScene(engine) {
   tapeShell.position.set(0.255, deskY + 0.005, 0.00);
   root.add(tapeShell);
 
-  // Pure diegetic lab index & formula strips shifted slightly further back from tray rim (NO UI verbs on paper!)
-  const sampleBtnTex = createWorldTextTexture(THREE, ['对照样本索引卡', '样本 A (漏词) / 样本 B (插入)'], {
-    typeRole: 'type.typewriter', era, width: 380, height: 115, bg: '#EAE3D0', fg: '#100D0A', fontSize: 25, padding: 14
+  const sampleBtnTex = createWorldTextTexture(THREE, ['样本 A / B 切换'], {
+    typeRole: 'type.typewriter', era, width: 280, height: 68, bg: '#EAE3D0', fg: '#100D0A', fontSize: 24, padding: 8, align: 'center'
   });
   const sampleBtnShell = buildAngledCardStand(THREE, {
-    id: 's3.sample_switch', era, width: 0.26, depth: 0.095, tilt: 0.36,
+    id: 's3.sample_switch', era, width: 0.22, depth: 0.065, tilt: 0.42,
     cardMat: createRoleMaterial(THREE, 'paper.card.matte', era, { map: sampleBtnTex }),
     baseRole: 'wood.varnished'
   });
-  sampleBtnShell.position.set(-0.14, deskY, -0.32);
+  sampleBtnShell.position.set(-0.08, deskY, -0.26);
   root.add(sampleBtnShell);
 
-  const formulaTex = createWorldTextTexture(THREE, ['词错率定义式 (WER)', '(替换+删除+插入)/参考词数'], {
-    typeRole: 'type.typewriter', era, width: 400, height: 115, bg: '#EAE3D0', fg: '#100D0A', fontSize: 25, padding: 14
-  });
-  const formulaShell = buildAngledCardStand(THREE, {
-    id: 's3.formula_sheet', era, width: 0.29, depth: 0.095, tilt: 0.36,
-    cardMat: createRoleMaterial(THREE, 'paper.card.matte', era, { map: formulaTex }),
-    baseRole: 'wood.varnished'
-  });
-  formulaShell.position.set(0.18, deskY, -0.32);
-  root.add(formulaShell);
-
-  // 3. Right: Cleanly STACKED archival storage boxes (left edge +0.47 vs tray outer right edge +0.407 => 6.3cm clean wood gap!)
-  const folderVideoShell = buildArchivalFolder(THREE, {
-    id: 's3.folder_video', era, role: 'paper.card.folder_video', tex: null,
-    spineText: 'VIDEO: 53%→48%', notch: 'bevel'
-  });
-  folderVideoShell.position.set(0.62, deskY, -0.09);
-  root.add(folderVideoShell);
-
+  // Non-spoiler initial spines: reveal exact scores progressively ONLY after respective task runs!
   const folderVoiceShell = buildArchivalFolder(THREE, {
-    id: 's3.folder_voice', era, role: 'paper.card.folder_voice', tex: null,
-    spineText: 'VOICE: 23%→21%→18%', notch: 'rect'
+    id: 's3.folder_voice', era, role: 'paper.card.folder_voice', spineText: 'VOICE · 待回传', notch: 'rect'
   });
-  folderVoiceShell.position.set(0.61, deskY + 0.056, -0.10);
-  folderVoiceShell.rotation.y = -0.04;
+  folderVoiceShell.position.set(0.62, deskY + 0.056, -0.22);
+  folderVoiceShell.rotation.y = -0.10;
   root.add(folderVoiceShell);
 
-  // Pure diegetic lab note (book page citation lives in HUD inspector & L2 drawer, NOT printed on 2011 lab paper!)
-  const orgTex = createWorldTextTexture(THREE, [
-    '数据规模与机构动向',
-    '语料规模：3h → 12h → 2000h',
-    'IBM / RIM 婉拒 / Google 购机'
-  ], { typeRole: 'type.body_print', era, width: 460, height: 190, bg: '#EFEBE0', fg: '#100D0A', fontSize: 27, padding: 18 });
-  const orgShell = buildAngledCardStand(THREE, {
-    id: 's3.org_scale_card', era, width: 0.26, depth: 0.130, tilt: 0.38,
-    cardMat: createRoleMaterial(THREE, 'paper.card.matte', era, { map: orgTex }),
-    baseRole: 'wood.varnished'
+  const folderVideoShell = buildArchivalFolder(THREE, {
+    id: 's3.folder_video', era, role: 'paper.card.folder_video', spineText: 'VIDEO · 独立第二任务', notch: 'cut'
   });
-  orgShell.position.set(0.59, deskY, 0.23);
-  root.add(orgShell);
+  folderVideoShell.position.set(0.62, deskY + 0.002, -0.21);
+  folderVideoShell.rotation.y = -0.06;
+  root.add(folderVideoShell);
 
-  // Pure diegetic model transfer shipping manifest (NO "→" UI button arrow printed on paper!)
-  const bagTex = createWorldTextTexture(THREE, [
-    'MODEL TRANSFER · 18% WER',
-    '寄往：山景城 Android 团队'
-  ], { typeRole: 'type.body_print', era, width: 420, height: 135, bg: '#E6DAC0', fg: '#0E0B09', accent: '#5A1610', fontSize: 26, padding: 16 });
+  const dockVoiceTex = createWorldTextTexture(THREE, ['▭ 矩形卡槽', '语音档案专用'], {
+    typeRole: 'type.typewriter', era, width: 320, height: 192, bg: '#DFD2B6', fg: '#14110E', accent: '#1C3C61', fontSize: 34, padding: 18, align: 'center'
+  });
+  const dockVoiceSide = createRoleMaterial(THREE, 'paper.card.folder_voice', era, { noProcedural: true });
+  const dockVoiceTop = createRoleMaterial(THREE, 'paper.card.folder_voice', era, { map: dockVoiceTex });
+  const dockVoice = new THREE.Mesh(
+    new THREE.BoxGeometry(0.28, 0.012, 0.17),
+    [dockVoiceSide, dockVoiceSide, dockVoiceTop, dockVoiceSide, dockVoiceSide, dockVoiceSide]
+  );
+  dockVoice.position.set(0.62, deskY + 0.006, 0.08);
+  root.add(dockVoice);
+
+  const dockVideoTex = createWorldTextTexture(THREE, ['◿ 斜切卡槽', '视频检索专用'], {
+    typeRole: 'type.typewriter', era, width: 320, height: 192, bg: '#C6CED4', fg: '#14110E', accent: '#6E1E17', fontSize: 34, padding: 18, align: 'center'
+  });
+  const dockVideoSide = createRoleMaterial(THREE, 'paper.card.folder_video', era, { noProcedural: true });
+  const dockVideoTop = createRoleMaterial(THREE, 'paper.card.folder_video', era, { map: dockVideoTex });
+  const dockVideo = new THREE.Mesh(
+    new THREE.BoxGeometry(0.28, 0.012, 0.17),
+    [dockVideoSide, dockVideoSide, dockVideoTop, dockVideoSide, dockVideoSide, dockVideoSide]
+  );
+  dockVideo.position.set(0.62, deskY + 0.006, 0.29);
+  root.add(dockVideo);
+
+  const nextBagTex = createWorldTextTexture(THREE, [
+    'MODEL TRANSFER · 18%',
+    '寄往：山景城 Vanhoucke 团队'
+  ], { typeRole: 'type.body_print', era, width: 420, height: 150, bg: '#E3D7BC', fg: '#100D0A', accent: '#6E1E17', fontSize: 26, padding: 18 });
   const nextBagShell = buildAngledCardStand(THREE, {
-    id: 's3.next_bag_android', era, width: 0.265, depth: 0.115, tilt: 0.38,
-    cardMat: createRoleMaterial(THREE, 'paper.card.envelope', era, { map: bagTex }),
+    id: 's3.next_bag_android', era, width: 0.35, depth: 0.14, tilt: 0.34,
+    cardMat: createRoleMaterial(THREE, 'paper.card.envelope', era, { map: nextBagTex }),
     baseRole: 'wood.varnished'
   });
-  nextBagShell.position.set(-0.53, deskY, 0.25);
+  nextBagShell.position.set(-0.56, deskY, 0.19);
   nextBagShell.visible = false;
   root.add(nextBagShell);
+
+  function setFolderSpine(shell, text) {
+    if (!shell.userData.spineMat) return;
+    shell.userData.spineMat.map = createWorldTextTexture(THREE, [text], {
+      typeRole: 'type.modern_sans', era, width: 360, height: 84, bg: '#F2EEE4', fg: '#14110E', fontSize: 23, padding: 12, align: 'center', border: false
+    });
+    shell.userData.spineMat.needsUpdate = true;
+  }
+
+  function applyWorkCamera(immediate = false) {
+    state.shot = 'work';
+    engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -18, distance_m: 1.66, roll_deg: 0 }, {
+      pos: [-0.21, 1.35, 1.38], lookAt: [0.05, deskY + 0.11, -0.05], immediate
+    });
+  }
 
   function getMetrics() {
     const sample = SAMPLES[state.sampleIndex];
     const machine = compare(sample.ref, sample.hyp);
-    const manual = sample.mode === 'deletion'
-      ? manualAlignCount(sample.ref, sample.hyp, { hypGaps: state.gapIndex === null ? [] : [state.gapIndex] })
-      : manualAlignCount(sample.ref, sample.hyp, { refGaps: state.gapIndex === null ? [] : [state.gapIndex] });
+    const gapOpts = state.gapIndex === null
+      ? {}
+      : (sample.mode === 'insertion' ? { refGaps: [state.gapIndex] } : { hypGaps: [state.gapIndex] });
+    const manual = manualAlignCount(sample.ref, sample.hyp, gapOpts);
     return { sample, machine, manual };
   }
 
+  function renderMonitor() {
+    const st = REMOTE_STAGES[state.remoteStage];
+    const tex = createWorldTextTexture(THREE, st.lines, {
+      typeRole: 'type.typewriter', era, width: 460, height: 310, bg: '#1D2225', fg: '#DCEAE0', accent: '#6BE08A', fontSize: 21, padding: 28
+    });
+    monShell.userData.screenMat.map = tex;
+    monShell.userData.screenMat.emissiveMap = tex;
+    monShell.userData.screenMat.needsUpdate = true;
+  }
+
+  function refreshCue() {
+    if (state.remoteStage < 2) engine.setPrimaryCue(monShell);
+    else if (!state.alignedOnce) engine.setPrimaryCue(trayShell);
+    else if (!state.pairedVoice) engine.setPrimaryCue(folderVoiceShell);
+    else if (!state.pairedVideo) engine.setPrimaryCue(folderVideoShell);
+    else engine.setPrimaryCue(nextBagShell);
+  }
+
   function rebuildTilesAndTape() {
-    while (tileGroup.children.length > 0) tileGroup.remove(tileGroup.children[0]);
+    while (tileGroup.children.length) tileGroup.remove(tileGroup.children[0]);
     engine.interactables = engine.interactables.filter(x => !x.id.startsWith('tile.'));
 
     const { sample, machine, manual } = getMetrics();
-    const cols = manual.aligned.length;
-    const tileW = cols > 5 ? 0.058 : 0.068;
-    const pitch = cols > 5 ? 0.062 : 0.072;
-    const startX = -0.265;
+    const refWords = sample.ref.split(' ');
+    const hypWords = sample.hyp.split(' ');
+    const cols = Math.max(refWords.length, hypWords.length);
 
-    const edgeMat = createRoleMaterial(THREE, 'paper.card.envelope', era, { noProcedural: true });
+    let refRow = [...refWords];
+    let hypRow = [...hypWords];
+    if (state.gapIndex !== null) {
+      if (refWords.length > hypWords.length) hypRow.splice(state.gapIndex, 0, '［空位］');
+      else if (hypWords.length > refWords.length) refRow.splice(state.gapIndex, 0, '［空位］');
+    }
+
+    const tileW = 0.068;
+    const stepX = 0.075;
+    const startX = -0.258;
+    const rowY = deskY + 0.017;
+
     for (let i = 0; i < cols; i++) {
-      const col = manual.aligned[i];
-      const x = startX + i * pitch;
-      // 2-mesh tile (solid matte base + high-contrast top label plane => ZERO wrapped edge text & low draw calls!)
-      const rTex = createWorldTextTexture(THREE, [col.ref || '［空］'], {
-        typeRole: 'type.typewriter', era, width: 160, height: 96,
-        bg: col.ref ? '#F3EEE1' : '#D5CEBC', fg: '#0B0907', fontSize: 40, padding: 8, align: 'center', border: false
-      });
-      const rTile = new THREE.Group();
-      rTile.position.set(x, deskY + 0.015, -0.068);
-      rTile.rotation.x = 0.12;
-      rTile.add(new THREE.Mesh(new THREE.BoxGeometry(tileW, 0.005, 0.062), edgeMat));
-      const rFace = new THREE.Mesh(new THREE.PlaneGeometry(tileW - 0.002, 0.060), createRoleMaterial(THREE, 'paper.card.matte', era, { map: rTex }));
-      rFace.rotation.x = -Math.PI / 2;
-      rFace.position.y = 0.0028;
-      rTile.add(rFace);
-      tileGroup.add(rTile);
+      const rx = startX + i * stepX;
+      const rw = refRow[i] || '';
+      const hw = hypRow[i] || '';
+      const isGap = rw === '［空位］' || hw === '［空位］';
 
-      const hTex = createWorldTextTexture(THREE, [col.hyp || '［空位］'], {
-        typeRole: 'type.typewriter', era, width: 160, height: 96,
-        bg: col.match ? '#C6DEC4' : '#ECC8BC', fg: '#0B0907', fontSize: 38, padding: 8, align: 'center', border: false
+      const rTex = createWorldTextTexture(THREE, [rw || '—'], {
+        typeRole: 'type.typewriter', era, width: 170, height: 84,
+        bg: rw === '［空位］' ? '#E6D6B0' : '#EFEBE0',
+        fg: '#0A0806', accent: '#6E1E17', fontSize: 36, padding: 6, align: 'center'
       });
-      const hTile = new THREE.Group();
-      hTile.position.set(x, deskY + 0.016, 0.044);
-      hTile.rotation.x = 0.12;
-      const hBase = new THREE.Mesh(new THREE.BoxGeometry(tileW, 0.0055, 0.062), edgeMat);
-      hBase.castShadow = true;
-      hTile.add(hBase);
-      const hFace = new THREE.Mesh(new THREE.PlaneGeometry(tileW - 0.002, 0.060), createRoleMaterial(THREE, 'paper.card.matte', era, { map: hTex }));
-      hFace.rotation.x = -Math.PI / 2;
-      hFace.position.y = 0.0031;
-      hTile.add(hFace);
-      tileGroup.add(hTile);
+      const tileSideMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
+      const rTopMat = createRoleMaterial(THREE, 'paper.card.matte', era, { map: rTex });
+      rTopMat.roughness = 0.96;
+      const rMesh = new THREE.Mesh(new THREE.BoxGeometry(tileW, 0.011, 0.044), [tileSideMat, tileSideMat, rTopMat, tileSideMat, tileSideMat, tileSideMat]);
+      rMesh.position.set(rx, rowY, -0.056);
+      rMesh.castShadow = true;
+      tileGroup.add(rMesh);
 
-      const targetIdx = i;
-      engine.registerInteractable(hTile, {
-        id: `tile.${targetIdx}`,
-        name: `转写校勘词块 #${targetIdx + 1}（${col.hyp || '空位'}）`,
-        label: state.gapIndex === targetIdx ? `收回第 ${targetIdx + 1} 格空位` : `在第 ${targetIdx + 1} 格留出空位，对照人工与机器最小编辑数`,
+      const hTex = createWorldTextTexture(THREE, [hw || '—'], {
+        typeRole: 'type.typewriter', era, width: 170, height: 84,
+        bg: isGap ? '#E6D6B0' : (rw === hw ? '#F2ECE0' : '#E7DCD4'),
+        fg: isGap ? '#6E1E17' : '#0A0806', fontSize: 36, padding: 6, align: 'center'
+      });
+      const hTopMat = createRoleMaterial(THREE, 'paper.card.matte', era, { map: hTex });
+      hTopMat.roughness = 0.96;
+      const hMesh = new THREE.Mesh(new THREE.BoxGeometry(tileW, 0.014, 0.044), [tileSideMat, tileSideMat, hTopMat, tileSideMat, tileSideMat, tileSideMat]);
+      hMesh.position.set(rx, rowY + (isGap ? 0.003 : 0), 0.044);
+      hMesh.castShadow = true;
+      tileGroup.add(hMesh);
+
+      engine.registerInteractable(hMesh, {
+        id: `tile.${i}`,
+        name: `第 ${i + 1} 列词块（${hw || '空'}）`,
+        label: state.gapIndex === i ? '撤回此列空位' : '在此列插入空位对齐',
         onActivate: () => {
-          state.gapIndex = state.gapIndex === targetIdx ? null : targetIdx;
+          state.gapIndex = state.gapIndex === i ? null : i;
           const m = getMetrics();
           engine.audio.playCue('tile_snap');
+          // Smooth insert push-in on tile alignment so words & counters are huge and unmistakable!
+          state.shot = 'tray_insert';
+          engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -44, distance_m: 0.86, roll_deg: 0 }, {
+            pos: [0.05, 1.36, 0.66], lookAt: [0.05, deskY + 0.02, 0.01]
+          });
           if (m.manual.edits === m.machine.edits) {
             state.alignedOnce = true;
-            engine.emit('montreal.aligned_optimal', { sample: m.sample.id, manual: m.manual.edits, machine: m.machine.edits });
-            state.subtitle = `对齐成功！人工计数降至 ${m.manual.edits}/${m.manual.words}，与恒定的机器最少编辑数 ${m.machine.edits}/${m.machine.words} 一致。请配对右侧历史记录夹。`;
+            engine.emit('montreal.aligned_optimal', { sample: sample.id, edits: m.manual.edits });
+            state.subtitle = `对齐追平最优编辑数（${m.manual.edits}/${m.manual.words}）！现在归档右侧两盒独立档案。`;
           } else {
-            engine.emit('montreal.gap_moved', { gapIndex: state.gapIndex, manual: m.manual.edits, machine: m.machine.edits });
-            state.subtitle = `空位放在第 ${targetIdx + 1} 格：人工计数变为 ${m.manual.edits}/${m.manual.words}，机器计数仍为 ${m.machine.edits}/${m.machine.words}（未改写原词串）。`;
+            engine.emit('montreal.misaligned', { manual: m.manual.edits, machine: m.machine.edits });
+            state.subtitle = `人工计数升至${m.manual.edits}/${m.manual.words}，机器最优仍恒定${m.machine.edits}/${m.machine.words}。`;
           }
           rebuildTilesAndTape();
           updateUnlock();
+          refreshCue();
         }
       });
     }
 
-    // Pure diegetic lab alignment tally slip (tutorial disclaimer stays in HUD inspector & L1/L2 drawer!)
     const tapeTex = createWorldTextTexture(THREE, [
-      '词级转写校勘回执',
+      '词错率对齐练习（自拟词串）',
       sample.label,
       `人工对齐：${manual.edits}/${manual.words} (${Math.round(manual.rate * 100)}%)`,
       `机器最优：${machine.edits}/${machine.words} (${Math.round(machine.rate * 100)}%)`,
-      manual.edits === machine.edits ? '✓ 已追平最优对齐' : '○ 存在错位待留空',
-      state.pairedVoice ? '✓ 语音档案已归档' : '○ 语音档案待核对',
-      state.pairedVideo ? '✓ 视频档案已归档' : '○ 视频档案待核对'
-    ], { typeRole: 'type.typewriter', era, width: 420, height: 390, bg: '#EFEBE0', fg: '#090705', accent: '#122E4D', fontSize: 33, padding: 20 });
+      manual.edits === machine.edits ? '✓ 已追平最优对齐' : '○ 错位待留空',
+      state.pairedVoice ? '✓ 语音档案归档' : '○ 语音档案待核',
+      state.pairedVideo ? '✓ 视频档案归档' : '○ 视频档案待核'
+    ], { typeRole: 'type.typewriter', era, width: 420, height: 390, bg: '#EFEBE0', fg: '#090705', accent: '#122E4D', fontSize: 30, padding: 20 });
     tapeMat.map = tapeTex;
     tapeMat.needsUpdate = true;
   }
 
   function updateUnlock() {
-    nextBagShell.visible = state.alignedOnce && (state.pairedVoice || state.pairedVideo);
+    // Strictly require remote training completion + alignment + both independent boxes archived!
+    nextBagShell.visible = state.remoteStage >= 2 && state.alignedOnce && state.pairedVoice && state.pairedVideo;
   }
+
+  function stepRemoteTraining() {
+    state.monPulse = 1.0;
+    state.kbPulse = 1.0;
+    state.interactions++;
+    engine.audio.playCue('key_clack');
+    if (state.remoteStage < 2) state.remoteStage++;
+    renderMonitor();
+    if (state.remoteStage === 1) setFolderSpine(folderVoiceShell, 'VOICE: 23%→21%');
+    if (state.remoteStage === 2) setFolderSpine(folderVoiceShell, 'VOICE: 23%→21%→18%');
+    state.subtitle = REMOTE_STAGES[state.remoteStage].note;
+    engine.emit('montreal.remote_step', { stage: state.remoteStage });
+    updateUnlock();
+    refreshCue();
+  }
+
+  engine.registerInteractable(monShell, {
+    id: 'montreal.monitor',
+    name: '远端加州 GPU 终端',
+    label: '发送远程训练批次，推进 Android 词错率',
+    onActivate: stepRemoteTraining
+  });
+  engine.registerInteractable(fgKb, {
+    id: 'montreal.keyboard',
+    name: '深夜蒙特利尔工位键盘',
+    label: '提交远程训练指令',
+    onActivate: stepRemoteTraining
+  });
 
   engine.registerInteractable(sampleBtnShell, {
     id: 'montreal.switch_sample',
-    name: '对照样本索引卡（自拟教学词串）',
-    label: '在漏词（样本 A）与插入词（样本 B）间切换，观察机器最少编辑数重算',
+    name: '词串样本 A / B 切换卡',
+    label: '切换漏词（A）与插入词（B）对齐练习',
     onActivate: () => {
       state.sampleIndex = (state.sampleIndex + 1) % SAMPLES.length;
       state.gapIndex = null;
       engine.audio.playCue('paper_flip');
       const m = getMetrics();
-      state.subtitle = `已切换至 ${m.sample.label}（自拟教学词串，不冒充历史录音）：机器最少编辑数重算为 ${m.machine.edits}/${m.machine.words}（历史记录夹数值保持不变）。`;
+      state.subtitle = `切至${m.sample.label}，机器最少编辑重算为${m.machine.edits}/${m.machine.words}。`;
       rebuildTilesAndTape();
-    }
-  });
-
-  engine.registerInteractable(formulaShell, {
-    id: 'montreal.formula',
-    name: '词错率定义式卡（WER · L1）',
-    label: '查看编辑距离算式与“移动人工空位不改原词串”原理',
-    onActivate: () => {
-      state.showFormula = !state.showFormula;
-      engine.audio.playCue('paper_flip');
-      state.subtitle = '算式（L1）：WER = 最少(替换 + 删除 + 插入) / 参考词数。移动人工空位不改原词串，因此机器栏恒定。';
     }
   });
 
   engine.registerInteractable(folderVoiceShell, {
     id: 'montreal.pair_voice',
-    name: 'VOICE 语音档案盒（23%→21%→18%）',
-    label: '核对并归档 Android 语音服务词错率历史记录（原书 p.69）',
+    name: 'VOICE 语音档案盒',
+    label: '将 Android 语音档案归入矩形槽',
+    onActivate: () => {
+      if (state.remoteStage < 2) {
+        state.subtitle = '请先点击左侧终端完成首周训练与后续迭代，再归档语音档案盒。';
+        return;
+      }
+      state.selectedFolder = 'voice';
+      state.pairedVoice = true;
+      setFolderSpine(folderVoiceShell, 'VOICE: 23%→21%→18%');
+      folderVoiceShell.position.set(0.62, deskY + 0.016, 0.08);
+      applyWorkCamera();
+      engine.audio.playCue('tile_snap');
+      engine.emit('montreal.folder_paired', { task: 'voice' });
+      state.subtitle = '语音盒归入矩形槽：23%→21%→18%。现可启动独立第二任务：点右侧视频盒。';
+      rebuildTilesAndTape();
+      updateUnlock();
+      refreshCue();
+    }
+  });
+  engine.registerInteractable(folderVideoShell, {
+    id: 'montreal.pair_video',
+    name: 'VIDEO 视频检索档案盒（独立任务）',
+    label: '运行 YouTube 独立视频检索实验并归入斜切槽',
+    onActivate: () => {
+      if (state.remoteStage < 2 || !state.pairedVoice) {
+        state.subtitle = '请先完成 Android 语音训练并归档语音盒，再启动独立的 YouTube 视频任务。';
+        return;
+      }
+      state.selectedFolder = 'video';
+      state.pairedVideo = true;
+      setFolderSpine(folderVideoShell, 'VIDEO: 53%→48%');
+      folderVideoShell.position.set(0.62, deskY + 0.016, 0.29);
+      applyWorkCamera();
+      engine.audio.playCue('tile_snap');
+      engine.emit('montreal.folder_paired', { task: 'video' });
+      state.subtitle = state.alignedOnce
+        ? '暑期另训YouTube视频词检索：错率由53%降至48%（独立分母）。点左前18%封袋。'
+        : '暑期另训YouTube视频词检索：错率由53%降至48%（独立分母）。请先完成木盘对齐。';
+      rebuildTilesAndTape();
+      updateUnlock();
+      refreshCue();
+    }
+  });
+  engine.registerInteractable(dockVoice, {
+    id: 'montreal.dock_voice',
+    name: '矩形卡槽（语音档案专用）',
+    label: '核对卡槽形状：仅匹配语音档案盒',
     onActivate: () => {
       if (state.selectedFolder === 'video') {
         state.lastMismatch = 'cross_task';
-        state.selectedFolder = null;
         engine.audio.playCue('mismatch_bump');
         engine.emit('montreal.folder_mismatch', { reason: 'different_denominator' });
-        state.subtitle = '槽口不匹配！语音服务（23%→18%）与视频检索（53%→48%）是不同任务与分母，不可直接相减比较。';
-        return;
+        state.subtitle = '槽口弹回！语音与视频检索分母各自独立，不可直接混比。';
+      } else {
+        engine.triggerAction('montreal.pair_voice');
       }
-      state.pairedVoice = true;
-      folderVoiceShell.position.y = deskY + 0.062;
-      engine.audio.playCue('tile_snap');
-      engine.emit('montreal.folder_paired', { task: 'voice' });
-      state.subtitle = '矩形槽卡合确认（p.69）：Jaitly 远程训练不到一周就把词错率压至 21%（击败 Android 线上 23%），两周后再降至 18%；Vanhoucke 坦言“我们原以为双方根本不在一个量级，结果并不是”。';
-      rebuildTilesAndTape();
-      updateUnlock();
     }
   });
-
-  engine.registerInteractable(folderVideoShell, {
-    id: 'montreal.pair_video',
-    name: 'VIDEO 视频检索档案盒（53%→48%）',
-    label: '核对并归档 YouTube 视频检索独立任务历史记录（原书 p.69）',
+  engine.registerInteractable(dockVideo, {
+    id: 'montreal.dock_video',
+    name: '斜切卡槽（视频检索专用）',
+    label: '核对卡槽形状：仅匹配视频检索档案盒',
     onActivate: () => {
-      state.pairedVideo = true;
-      folderVideoShell.position.y = deskY + 0.008;
-      engine.audio.playCue('tile_snap');
-      engine.emit('montreal.folder_paired', { task: 'video' });
-      state.subtitle = '斜切槽卡合确认（p.69）：Jaitly 趁势训出第二套网络检索 YouTube 视频里的特定口语词（如精确定位说出 “surprise” 的时刻），暑期结束前将错率从 53% 降至 48%（独立分母）。';
-      rebuildTilesAndTape();
-      updateUnlock();
-    }
-  });
-
-  engine.registerInteractable(orgShell, {
-    id: 'montreal.org_card',
-    name: '数据规模与机构动向记录（原书 p.67–69）',
-    label: '查看 3h→12h→2000h 讨论与 IBM / RIM / Google 三方流向',
-    onActivate: () => {
-      state.showOrgCard = !state.showOrgCard;
-      engine.audio.playCue('paper_flip');
-      engine.emit('montreal.org_checked', {});
-      state.subtitle = '机构分化与 2000 小时豪赌（p.67–69）：Mohamed 赴 IBM 沃森；黑莓 RIM 错失触屏后又婉拒语音识别；Google 会上被问能否训 2000 小时（多伦多 3h、微软 12h），Jaitly 写信问 Hinton，对方回“没人试过，但我看不出为什么行不通”。';
+      if (state.selectedFolder === 'voice') {
+        state.lastMismatch = 'cross_task';
+        engine.audio.playCue('mismatch_bump');
+        engine.emit('montreal.folder_mismatch', { reason: 'different_denominator' });
+        state.subtitle = '槽口弹回！语音与视频检索分母各自独立，不可直接混比。';
+      } else {
+        engine.triggerAction('montreal.pair_video');
+      }
     }
   });
 
   engine.registerInteractable(nextBagShell, {
     id: 'montreal.next_android',
-    name: '18% 低错模型转交封袋（寄往山景城）',
-    label: '携带 18% 低错模型前往下一幕：Android 上线核验台',
+    name: '18% 新模型转交封袋',
+    label: '寄往山景城交给负责人 Vanhoucke 团队',
     onActivate: () => {
       if (!nextBagShell.visible) return;
       engine.switchScene('android');
     }
   });
 
-  // Rich tactile prop interactions on Montreal workbench!
   if (refs.lamp) {
     engine.registerInteractable(refs.lamp, {
       id: 'montreal.toggle_lamp',
-      name: '左侧建筑师台灯',
-      label: '按动台灯黄铜开关，切换桌面暖光照明',
+      name: '深夜建筑师台灯',
+      label: '切换深夜桌面暖光',
       onActivate: () => {
         const on = refs.lamp.userData.toggle();
         state.lampOn = on;
         state.interactions++;
         rig.deskPool.intensity = on ? baseDeskPoolIntensity : 0.0;
         engine.audio.playCue('switch_click');
-        engine.emit('montreal.lamp_toggled', { on });
-        state.subtitle = on
-          ? '咔哒——建筑师台灯重新亮起，暖光洒在橡木校勘盘上。'
-          : '咔哒——关闭台灯，仅留蒙特利尔窗外的阴天冷光与显示器微光。';
+        state.subtitle = on ? '咔哒——深夜台灯重新照亮木盘。' : '咔哒——关灯，窗外是蒙特利尔夏夜。';
       }
     });
   }
-
-  engine.registerInteractable(monShell, {
-    id: 'montreal.monitor',
-    name: '远端加州 GPU 终端显示器',
-    label: '发送心跳检测（PING），查看蒙特利尔远程连接加州机器背景',
-    onActivate: () => {
-      state.monitorPings++;
-      state.monPulse = 1.0;
-      state.interactions++;
-      engine.audio.playCue('key_clack');
-      engine.emit('montreal.monitor_pinged', { pings: state.monitorPings });
-      state.subtitle = `远端 SSH 心跳 #${state.monitorPings}（p.68）：Will Neveitt 购机后离职，法裔继任者 Vanhoucke 怕 GPU 风扇狂响惹同事拔电源，特意把机器藏在打印机后让大家怪打印机吵——Google 全球数十万台数据中心服务器里偏偏没有一块 GPU。`;
-    }
-  });
-
-  engine.registerInteractable(fgKb, {
-    id: 'montreal.keyboard',
-    name: '工位机械键盘与鼠标',
-    label: '试敲键盘，向远端加州显卡发送语音训练脚本指令',
-    onActivate: () => {
-      state.kbPulse = 1.0;
-      state.interactions++;
-      engine.audio.playCue('key_clack');
-      state.subtitle = '咔哒咔哒（p.68–70）：从计算生物学转行的 Jaitly 在蒙特利尔独自敲代码到每晚十一二点，回家再彻夜照顾肠绞痛的新生儿，却说“这让人上瘾，因为结果一直在变好”。';
-    }
-  });
-
-  engine.registerInteractable(tapeShell, {
-    id: 'montreal.receipt_tape',
-    name: '木盘右格校勘回执单（自拟教学词串）',
-    label: '读取当前人工对齐与机器最少编辑数摘要（非历史录音）',
-    onActivate: () => {
-      state.interactions++;
-      engine.audio.playCue('paper_flip');
-      const m = getMetrics();
-      state.subtitle = `校勘回执单（自拟教学词串，不冒充历史录音）：当前 ${m.sample.label}，人工对齐 ${m.manual.edits}/${m.manual.words}，恒定机器最少编辑 ${m.machine.edits}/${m.machine.words}。`;
-    }
-  });
 
   if (refs.calendar) {
     engine.registerInteractable(refs.calendar, {
       id: 'montreal.calendar',
-      name: '2011 年 7 月暑期墙面挂历',
-      label: '查看 2011 年夏蒙特利尔不到一周降至 21%、再过两周降至 18%（合计不到三周）的时间锚点（p.68–69）',
+      name: '2011 年 7 月暑期挂历',
+      label: '查看 2011 暑期深夜独战时间锚点',
       onActivate: () => {
         state.interactions++;
         engine.audio.playCue('paper_flip');
-        state.subtitle = '2011 年暑期蒙特利尔日程（p.67–69）：因正在办美国绿卡拿不到美国工签、妻子又刚分娩，Jaitly 短访加州装好机器后回到蒙特利尔远程奋战——不到一周词错率降至 21%（击败 Android 线上 23%），再过两周压至 18%（合计不到三周），暑期结束前还完成了 YouTube 视频检索。';
-      }
-    });
-  }
-
-  if (refs.bookshelf) {
-    engine.registerInteractable(refs.bookshelf, {
-      id: 'montreal.bookshelf',
-      name: '右侧蒙特利尔实验室文献架',
-      label: '查看深度学习语音识别走向多机构竞争的行业背景',
-      onActivate: () => {
-        state.interactions++;
-        engine.audio.playCue('book_thump');
-        state.subtitle = '多伦多杂物间实验室的连锁反应（p.67）：与 Dahl 挤在杂物间改造办公室里的 Jaitly、赴 IBM 的 Mohamed 与在微软破局的 Dahl，在两年内接连撼动三大巨头，唯独黑莓 RIM 错失浪潮。';
+        state.subtitle = '2011年夏，Jaitly每晚独自奋战至午夜，再回家照料新生儿。';
       }
     });
   }
@@ -447,25 +471,27 @@ export function buildMontrealScene(engine) {
   return {
     id: 'montreal',
     era,
-    title: '2011 · 蒙特利尔 · Jaitly 远端校勘工位',
-    role: 'Jaitly',
+    title: '2011 夏 · 蒙特利尔深夜工位',
+    role: 'Navdeep Jaitly',
     root,
     enter({ immediate = false } = {}) {
-      // Intimate three-quarter archival workbench POV (~10 deg yaw, matching ref-montreal-work.png!)
-      engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -18, distance_m: 1.66, roll_deg: 0 }, {
-        pos: [-0.21, 1.35, 1.38],
-        lookAt: [0.05, deskY + 0.11, -0.05],
-        immediate
-      });
+      applyWorkCamera(immediate);
+      refreshCue();
     },
     getHud() {
       const m = getMetrics();
+      const shotLabels = {
+        work: (state.alignedOnce || state.pairedVoice || state.pairedVideo) ? '分镜 4B · 双任务归档全景' : '分镜 4A · 远端训练连线',
+        tray_insert: '分镜 4B · 词级对齐特写'
+      };
       return {
-        sceneTitle: '2011 · 蒙特利尔 · Jaitly 远端校勘工位',
-        role: '视角：Jaitly（远程连接加州打印机后的 GPU）',
+        sceneTitle: '2011 年夏 · Google 蒙特利尔小办公室',
+        role: '视角：实习生 Jaitly（深夜远程连线加州打印机后的 GPU）',
+        actTag: '第四幕 · 蒙特利尔深夜突破',
+        shotTag: shotLabels[state.shot] || shotLabels.work,
         subtitle: state.subtitle,
-        l1: `当前教学样本：${m.sample.label} | 左栏人工：${m.manual.edits}/${m.manual.words} | 右栏机器最少：${m.machine.edits}/${m.machine.words}（WER = 最少(替+删+插)/参考词数）`,
-        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 67–69 页。教学词串为自拟，不冒充历史录音；语音服务（23%→21%→18%）与视频检索（53%→48%）各自对照基线；2000 小时为讨论中的规模提问。'
+        l1: `词错率练习（自拟词串）：${m.sample.label} | 人工对齐 ${m.manual.edits}/${m.manual.words} | 机器最优 ${m.machine.edits}/${m.machine.words}（WER = 最少(替+删+插)/参考词数）。`,
+        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 67–70 页。教学词串为自拟，不冒充历史录音；2000 小时为加州会上讨论提问（多伦多 3h、微软 12h），会后电邮请教 Hinton 获鼓励；Android 语音（23%→21%→18%）与独立开展的 YouTube 视频词检索（53%→48%）分母独立。'
       };
     },
     getState: () => ({ ...state, metrics: getMetrics() }),

@@ -22,6 +22,8 @@ export function registerChapter4DerivedRoles() {
   registerDerivedRole('metal.painted_steel.lamp_study', { parent: 'metal.painted_steel', color: '#384D42', roughOffset: 0 });
   registerDerivedRole('metal.brushed.track_bed', { parent: 'metal.brushed', color: '#9BA2AA', roughOffset: 0.05, metalOffset: 0.14 });
   registerDerivedRole('metal.brushed.machined', { parent: 'metal.brushed', color: '#C6CDD4', roughOffset: 0.03, metalOffset: 0.16 });
+  registerDerivedRole('wall.plaster.study_cool', { parent: 'wall.plaster', color: '#BAC4BC', roughOffset: 0.06 });
+  registerDerivedRole('wood.varnished.ash_cool', { parent: 'wood.varnished', color: '#B7B3A6', roughOffset: 0.08 });
 }
 
 export class ExperienceEngine {
@@ -36,6 +38,8 @@ export class ExperienceEngine {
     this.interactables = [];
     this.focusIndex = 0;
     this.hovered = null;
+    this.primaryCueObj = null;
+    this.cueTime = 0;
     this.activeScene = null;
     this.sceneRegistry = new Map();
     this.onHudUpdate = null;
@@ -78,6 +82,7 @@ export class ExperienceEngine {
       this.interactables = [];
       this.focusIndex = 0;
       this.hovered = null;
+      this.setPrimaryCue(null);
       this.activeScene = builder(this);
       this.scene.add(this.activeScene.root);
       this.activeScene.enter({ immediate: true });
@@ -194,6 +199,33 @@ export class ExperienceEngine {
     });
   }
 
+  setPrimaryCue(obj) {
+    if (this.primaryCueObj && this.primaryCueObj !== obj && this.hovered?.object !== this.primaryCueObj) {
+      this.applyHoverHighlight(this.primaryCueObj, false);
+    }
+    this.primaryCueObj = obj || null;
+  }
+
+  applyCuePulse(dt) {
+    if (!this.primaryCueObj || this.hovered?.object === this.primaryCueObj) return;
+    if (this.primaryCueObj.visible === false) return;
+    this.cueTime += dt;
+    const pulse = this.reducedMotion ? 0.14 : (0.08 + 0.10 * (0.5 + 0.5 * Math.sin(this.cueTime * 3.0)));
+    this.primaryCueObj.traverse(child => {
+      if (!child.isMesh || !child.material || Array.isArray(child.material)) return;
+      const mat = child.material;
+      if (!('emissive' in mat)) return;
+      if (child.userData.__origEmissive === undefined) {
+        child.userData.__origEmissive = mat.emissive.getHex();
+        child.userData.__origEmissiveIntensity = mat.emissiveIntensity;
+      }
+      if (child.userData.__origEmissiveIntensity <= 0.1) {
+        mat.emissive.set('#6E5B3B');
+        mat.emissiveIntensity = pulse;
+      }
+    });
+  }
+
   applyHoverHighlight(obj, active) {
     if (!obj) return;
     // Restrained archival hover highlight (warm micro-sheen, zero neon; cleanly restores original emissive!)
@@ -295,6 +327,7 @@ export class ExperienceEngine {
     const tick = () => {
       const dt = Math.min(this.clock.getDelta(), 0.05);
       this.director.update(dt);
+      this.applyCuePulse(dt);
       if (this.activeScene?.update) this.activeScene.update(dt);
       this.renderer.render(this.scene, this.camera);
       requestAnimationFrame(tick);

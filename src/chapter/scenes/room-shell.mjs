@@ -7,71 +7,72 @@ import {
 } from '../../../vendor/book-style-kit/index.mjs';
 import { buildArticulatedDeskLamp } from '../props.mjs';
 
-function createSkyGradientTexture(THREE, { top = '#7E9FB8', bottom = '#E5DAC6', courtyard = false, pines = false } = {}) {
+function createSkyGradientTexture(THREE, { top = '#7E9FB8', bottom = '#E5DAC6', courtyard = false, pines = false, night = false } = {}) {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, 0, 512);
-  g.addColorStop(0, top);
-  g.addColorStop(0.68, bottom);
-  g.addColorStop(1, '#CBD4DC');
+  g.addColorStop(0, night ? '#182436' : top);
+  g.addColorStop(0.68, night ? '#26374F' : bottom);
+  g.addColorStop(1, night ? '#1E2A3C' : '#CBD4DC');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 512, 512);
 
   if (courtyard) {
-    // Atmospheric multi-depth university brick courtyard with sunlit/shaded facades, stone cornices, lintels & diagonal glass sheen!
+    // Atmospheric multi-depth university brick courtyard (supports BOTH crisp day & quiet Montreal late-night summer!)
     const mist = ctx.createLinearGradient(0, 140, 0, 512);
-    mist.addColorStop(0, 'rgba(205, 218, 228, 0.0)');
-    mist.addColorStop(0.55, 'rgba(182, 194, 204, 0.36)');
-    mist.addColorStop(1, 'rgba(148, 152, 154, 0.52)');
+    mist.addColorStop(0, night ? 'rgba(20, 30, 46, 0.0)' : 'rgba(205, 218, 228, 0.0)');
+    mist.addColorStop(0.55, night ? 'rgba(18, 26, 40, 0.34)' : 'rgba(182, 194, 204, 0.36)');
+    mist.addColorStop(1, night ? 'rgba(14, 20, 32, 0.56)' : 'rgba(148, 152, 154, 0.52)');
     ctx.fillStyle = mist;
     ctx.fillRect(0, 140, 512, 372);
-    // Distant muted brick wing (atmospheric recession)
-    ctx.fillStyle = 'rgba(138, 102, 88, 0.36)';
+    ctx.fillStyle = night ? 'rgba(42, 46, 56, 0.72)' : 'rgba(138, 102, 88, 0.36)';
     ctx.fillRect(195, 250, 130, 262);
-    // Closer left & right university brick buildings with roof cornice & side-wall shadow plane
-    ctx.fillStyle = 'rgba(134, 82, 64, 0.62)';
+    ctx.fillStyle = night ? 'rgba(54, 42, 40, 0.88)' : 'rgba(134, 82, 64, 0.62)';
     ctx.fillRect(20, 196, 188, 316);
-    ctx.fillStyle = 'rgba(92, 54, 42, 0.58)';
+    ctx.fillStyle = night ? 'rgba(34, 28, 30, 0.90)' : 'rgba(92, 54, 42, 0.58)';
     ctx.fillRect(208, 206, 26, 306);
-    ctx.fillStyle = 'rgba(128, 78, 62, 0.60)';
+    ctx.fillStyle = night ? 'rgba(50, 40, 38, 0.86)' : 'rgba(128, 78, 62, 0.60)';
     ctx.fillRect(298, 224, 192, 288);
-    ctx.fillStyle = 'rgba(86, 52, 42, 0.56)';
+    ctx.fillStyle = night ? 'rgba(32, 26, 28, 0.88)' : 'rgba(86, 52, 42, 0.56)';
     ctx.fillRect(276, 232, 22, 280);
-    // Stone roof cornices
-    ctx.fillStyle = 'rgba(218, 212, 200, 0.72)';
+    ctx.fillStyle = night ? 'rgba(92, 98, 108, 0.65)' : 'rgba(218, 212, 200, 0.72)';
     ctx.fillRect(16, 190, 222, 10);
     ctx.fillRect(272, 218, 222, 10);
-    // Recessed windows with dark interior depth, lintel & stone sill
     for (let r = 0; r < 3; r++) {
       for (let col = 0; col < 3; col++) {
         const lx = 40 + col * 56;
         const ly = 230 + r * 78;
-        ctx.fillStyle = 'rgba(216, 210, 198, 0.72)';
+        const litL = night && ((r === 1 && col === 1) || (r === 0 && col === 2));
+        ctx.fillStyle = night ? 'rgba(84, 90, 98, 0.60)' : 'rgba(216, 210, 198, 0.72)';
         ctx.fillRect(lx - 3, ly - 5, 38, 5);
-        ctx.fillStyle = 'rgba(72, 82, 92, 0.62)';
+        ctx.fillStyle = litL ? 'rgba(226, 184, 114, 0.76)' : (night ? 'rgba(24, 34, 48, 0.86)' : 'rgba(72, 82, 92, 0.62)');
         ctx.fillRect(lx, ly, 32, 46);
-        ctx.fillStyle = 'rgba(220, 226, 230, 0.45)';
-        ctx.fillRect(lx + 2, ly + 2, 28, 20);
-        ctx.fillStyle = 'rgba(222, 216, 204, 0.78)';
+        if (!night) {
+          ctx.fillStyle = 'rgba(220, 226, 230, 0.45)';
+          ctx.fillRect(lx + 2, ly + 2, 28, 20);
+        }
+        ctx.fillStyle = night ? 'rgba(84, 90, 98, 0.60)' : 'rgba(222, 216, 204, 0.78)';
         ctx.fillRect(lx - 3, ly + 46, 38, 5);
 
         const rx = 316 + col * 56;
         const ry = 252 + r * 72;
-        ctx.fillStyle = 'rgba(216, 210, 198, 0.70)';
+        const litR = night && ((r === 1 && col === 0) || (r === 2 && col === 2));
+        ctx.fillStyle = night ? 'rgba(84, 90, 98, 0.58)' : 'rgba(216, 210, 198, 0.70)';
         ctx.fillRect(rx - 3, ry - 5, 36, 5);
-        ctx.fillStyle = 'rgba(72, 82, 92, 0.60)';
+        ctx.fillStyle = litR ? 'rgba(222, 178, 108, 0.72)' : (night ? 'rgba(24, 34, 48, 0.86)' : 'rgba(72, 82, 92, 0.60)');
         ctx.fillRect(rx, ry, 30, 42);
-        ctx.fillStyle = 'rgba(220, 226, 230, 0.42)';
-        ctx.fillRect(rx + 2, ry + 2, 26, 18);
-        ctx.fillStyle = 'rgba(222, 216, 204, 0.75)';
+        if (!night) {
+          ctx.fillStyle = 'rgba(220, 226, 230, 0.42)';
+          ctx.fillRect(rx + 2, ry + 2, 26, 18);
+        }
+        ctx.fillStyle = night ? 'rgba(84, 90, 98, 0.58)' : 'rgba(222, 216, 204, 0.75)';
         ctx.fillRect(rx - 3, ry + 42, 36, 5);
       }
     }
-    // Diagonal exterior windowpane glass reflection streak
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fillStyle = night ? 'rgba(180, 205, 235, 0.08)' : 'rgba(255, 255, 255, 0.14)';
     ctx.beginPath();
     ctx.moveTo(95, 0);
     ctx.lineTo(175, 0);
@@ -202,51 +203,71 @@ export function buildRoomShell(THREE, {
 
   // Architecture-specific distinct room background (strictly honors STYLE_CONTROL §1.5, §2.4, §6.4!)
   if (architecture === 'hotel_conference') {
-    const upperWall = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 3.6), createRoleMaterial(THREE, 'wall.plaster', 'A'));
-    upperWall.position.set(0, 1.8, -1.65);
+    // Deeper hotel conference hall ("an all but empty room", p.61) with empty background banquet tables & chairs (no upper-left sconce clipping HUD!)
+    const upperWall = new THREE.Mesh(new THREE.PlaneGeometry(9.5, 3.8), createRoleMaterial(THREE, 'wall.plaster', 'A'));
+    upperWall.position.set(0, 1.9, -2.85);
     upperWall.receiveShadow = true;
     group.add(upperWall);
 
-    const wainscot = new THREE.Mesh(new THREE.BoxGeometry(8.5, 1.18, 0.04), createRoleMaterial(THREE, 'wall.panel_wood', 'C'));
-    wainscot.position.set(0, 0.59, -1.63);
+    const wainscot = new THREE.Mesh(new THREE.BoxGeometry(9.5, 1.18, 0.04), createRoleMaterial(THREE, 'wall.panel_wood', 'C'));
+    wainscot.position.set(0, 0.59, -2.83);
     wainscot.receiveShadow = true;
     group.add(wainscot);
 
-    const chairRail = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.055, 0.065), createRoleMaterial(THREE, 'wood.varnished', 'C', { variant: 'dark' }));
-    chairRail.position.set(0, 1.20, -1.61);
+    const chairRail = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.055, 0.065), createRoleMaterial(THREE, 'wood.varnished', 'C', { variant: 'dark' }));
+    chairRail.position.set(0, 1.20, -2.81);
     group.add(chairRail);
 
-    for (const px of [-1.45, 1.45]) {
-      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.4, 0.05), createRoleMaterial(THREE, 'wall.panel_wood', 'C'));
-      pilaster.position.set(px, 1.7, -1.62);
+    for (const px of [-2.2, 2.2]) {
+      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.6, 0.06), createRoleMaterial(THREE, 'wall.panel_wood', 'C'));
+      pilaster.position.set(px, 1.8, -2.82);
       group.add(pilaster);
     }
-    // Restrained archival framed alpine print positioned cleanly clear of the top-left HUD badge for warm hotel lodge depth!
     const frameWood = createRoleMaterial(THREE, 'wood.varnished', 'C', { variant: 'dark' });
     const printGroup = new THREE.Group();
-    const printFrame = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.38, 0.022), frameWood);
-    printFrame.position.set(-0.46, 1.48, -1.63);
+    const printFrame = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.44, 0.024), frameWood);
+    printFrame.position.set(-0.88, 1.62, -2.83);
     printFrame.castShadow = true;
     printGroup.add(printFrame);
     const printTex = createSkyGradientTexture(THREE, { top: '#8DA4B4', bottom: '#DCD5C6', pines: true });
     const printMat = createRoleMaterial(THREE, 'paper.card.matte', 'C', { map: printTex });
-    const printInner = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.28), printMat);
-    printInner.position.set(-0.46, 1.48, -1.616);
+    const printInner = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.34), printMat);
+    printInner.position.set(-0.88, 1.62, -2.815);
     printGroup.add(printInner);
     refs.framedPrint = printGroup;
     group.add(printGroup);
-    // Full-height wainscot panel battens joining FLUSH into the underside of the horizontal chair rail (y = 1.18)!
-    for (const mx of [-0.95, 0.0, 0.95]) {
+
+    // Two distant empty hotel seminar tables + empty chairs showing "an all but empty room" spatially!
+    const bgTableCloth = createRoleMaterial(THREE, 'fabric.upholstery.blotter', 'C', { noProcedural: true });
+    const bgChairPad = createRoleMaterial(THREE, 'fabric.upholstery', 'C', { noProcedural: true });
+    for (const [tx, tz, rot] of [[-1.35, -1.95, 0.14], [1.42, -2.05, -0.16]]) {
+      const bt = new THREE.Group();
+      bt.position.set(tx, 0, tz);
+      bt.rotation.y = rot;
+      const topB = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.036, 0.62), frameWood);
+      topB.position.y = 0.74;
+      bt.add(topB);
+      const padB = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.005, 0.46), bgTableCloth);
+      padB.position.y = 0.761;
+      bt.add(padB);
+      for (const lx of [-0.50, 0.50]) {
+        const legB = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.016, 0.72, 8), frameWood);
+        legB.position.set(lx, 0.36, 0);
+        bt.add(legB);
+      }
+      for (const cx of [-0.28, 0.28]) {
+        const cb = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.32, 0.04), bgChairPad);
+        cb.position.set(cx, 0.80, -0.44);
+        bt.add(cb);
+      }
+      group.add(bt);
+    }
+
+    for (const mx of [-1.25, 0.0, 1.25]) {
       const trim = new THREE.Mesh(new THREE.BoxGeometry(0.026, 1.18, 0.018), frameWood);
-      trim.position.set(mx, 0.59, -1.602);
+      trim.position.set(mx, 0.59, -2.802);
       group.add(trim);
     }
-    const sconceBack = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.22, 0.03), createRoleMaterial(THREE, 'metal.brass', 'C'));
-    sconceBack.position.set(-1.15, 1.82, -1.62);
-    group.add(sconceBack);
-    const sconceShade = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.14, 16), createRoleMaterial(THREE, 'light.bulb_tungsten', 'C', { emissiveIntensity: 0.75 }));
-    sconceShade.position.set(-1.15, 1.88, -1.56);
-    group.add(sconceShade);
   } else if (architecture === 'microsoft_office') {
     // 2009–2010 Microsoft Bldg 99: corporate cool-grey drywall + bright Pacific-NW sky visible through slightly opened blinds!
     const backWall = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 3.6), createRoleMaterial(THREE, 'wall.plaster', 'C'));
@@ -291,14 +312,14 @@ export function buildRoomShell(THREE, {
       group.add(b);
     }
   } else if (architecture === 'montreal_lab') {
-    // 2011 Montreal university office (matching ref-montreal-work.png!): recessed uncropped white 3x2 window w/ courtyard & glass sheen + calendar + detailed bookcase
+    // 2011 Montreal small Google office LATE AT NIGHT (p.69–70: Jaitly working until 11pm–midnight under warm lamp vs cool blue summer night!)
     const backWall = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 3.6), createRoleMaterial(THREE, 'wall.plaster', 'B'));
     backWall.position.set(0, 1.8, -1.65);
     backWall.receiveShadow = true;
     group.add(backWall);
 
-    const skyTex = createSkyGradientTexture(THREE, { top: '#B4CCE0', bottom: '#EBE7DC', courtyard: true });
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 1.08), createRoleMaterial(THREE, 'sky', 'D', { map: skyTex, emissiveIntensity: 0.30 }));
+    const skyTex = createSkyGradientTexture(THREE, { courtyard: true, night: true });
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 1.08), createRoleMaterial(THREE, 'sky', 'D', { map: skyTex, emissiveIntensity: 0.42 }));
     pane.position.set(-0.08, 1.62, -1.635);
     group.add(pane);
     const glassPane = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 1.08), createRoleMaterial(THREE, 'glass.clear', 'D'));
@@ -367,12 +388,15 @@ export function buildRoomShell(THREE, {
 
     // Bright sunlit exterior curtain wall & interior daylight fill behind open office (matches ref-android-work.png luminous daylight!)
     const skyTex = createSkyGradientTexture(THREE, { top: '#9AC5E4', bottom: '#F8FBFE', pines: true });
-    const farWin = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 1.95), createRoleMaterial(THREE, 'sky', 'D', { map: skyTex, emissiveIntensity: 1.25 }));
+    const farWin = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 1.95), createRoleMaterial(THREE, 'sky', 'D', { map: skyTex, emissiveIntensity: 1.48 }));
     farWin.position.set(0.1, 1.38, -3.60);
     group.add(farWin);
-    const officeSun = new THREE.PointLight('#F2F8FE', 5.8, 8.5, 1.15);
-    officeSun.position.set(0.0, 1.82, -2.55);
+    const officeSun = new THREE.PointLight('#F4FAFF', 6.8, 9.0, 1.12);
+    officeSun.position.set(1.2, 1.86, -2.35);
     group.add(officeSun);
+    const sideDaylight = new THREE.DirectionalLight('#EDF6FF', 1.45);
+    sideDaylight.position.set(2.8, 2.2, 0.8);
+    group.add(sideDaylight);
     const farMullMat = createRoleMaterial(THREE, 'metal.brushed', 'D');
     for (let fx = -2.8; fx <= 3.2; fx += 1.2) {
       const fm = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.90, 0.05), farMullMat);
