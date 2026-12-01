@@ -41,6 +41,7 @@ export function buildAndroidScene(engine) {
     leverTarget: -0.34,
     leftRun: null,
     rightRun: null,
+    passedRun: null,
     quadrants: { slowAcc: false, fastAcc: false, slowErr: false, fastErr: false },
     epilogueStage: 'shock', // 'shock' (5A) | 'optimize' (5B) | 'ringing' (5C) | 'answered' | 'realized'
     shotStage: 'shock', // stays 'shock' (5A) right after first pull, switches to 'optimize' (5B) on toggle!
@@ -50,8 +51,8 @@ export function buildAndroidScene(engine) {
     slipTarget: 0,
     ringTime: 0,
     interactions: 0,
-    // ZERO D3/K-H SPOILER! Player arrives confident with 18% model + p.70 competitive race context!
-    subtitle: '微软与IBM也在推进同类技术，山景城负责人Vanhoucke力争抢先。拉发件杆测18%原型。'
+    // ZERO D3/K-H SPOILER! Player arrives confident with 18% model + p.70 competitive race context (1st-person Vanhoucke!)
+    subtitle: '2011年秋，我（Vanhoucke）面对微软与IBM竞速，必须抢先。拉发件杆测18%原型。'
   };
 
   // Unified machined instrument sub-plate with 4 labeled quadrant progress LEDs!
@@ -69,24 +70,37 @@ export function buildAndroidScene(engine) {
   const qKeys = ['slowAcc', 'fastAcc', 'slowErr', 'fastErr'];
   const qOnHex = { slowAcc: '#F5A431', fastAcc: '#4E8C57', slowErr: '#D0473A', fastErr: '#F5A431' };
   const qOffHex = '#3D4044';
+  const ledRidge = new THREE.Mesh(
+    new THREE.BoxGeometry(0.246, 0.015, 0.026),
+    createRoleMaterial(THREE, 'metal.painted_steel', era)
+  );
+  ledRidge.position.set(-0.31, deskY + 0.012, 0.310);
+  rigPlinth.add(ledRidge);
   qKeys.forEach((key, idx) => {
     const ledMat = createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: key === 'fastAcc' ? 2 : 0, emissiveIntensity: 0.02 }).clone();
     ledMat.color.set(qOffHex);
-    const led = new THREE.Mesh(new THREE.SphereGeometry(0.0058, 10, 10), ledMat);
-    // All 4 LEDs sit cleanly LEFT of dispatchShell (x <= -0.22 vs lever start at -0.19 -> ZERO clipping!)
-    led.position.set(-0.40 + idx * 0.060, deskY + 0.009, 0.312);
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.0072, 12, 12), ledMat);
+    // Raised clearly above tilted label plaque & cleanly left of dispatchShell (ZERO clipping or occlusion!)
+    led.position.set(-0.40 + idx * 0.060, deskY + 0.023, 0.310);
     rigPlinth.add(led);
     qLeds[key] = led;
   });
   const qLegendTex = createWorldTextTexture(THREE, ['慢准  快准  慢错  快错'], {
-    typeRole: 'type.modern_sans', era, width: 320, height: 48, bg: '#2B2D30', fg: '#EAE3D2', fontSize: 22, padding: 4, align: 'center', border: false
+    typeRole: 'type.modern_sans', era, width: 380, height: 68, bg: '#26282B', fg: '#F0E9D8', fontSize: 30, padding: 6, align: 'center', border: false
   });
+  const qLegendBezel = new THREE.Mesh(
+    new THREE.BoxGeometry(0.254, 0.008, 0.042),
+    createRoleMaterial(THREE, 'metal.painted_steel', era)
+  );
+  qLegendBezel.position.set(-0.31, deskY + 0.006, 0.346);
+  qLegendBezel.rotation.x = 0.22;
+  rigPlinth.add(qLegendBezel);
   const qLegend = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.24, 0.036),
+    new THREE.PlaneGeometry(0.244, 0.038),
     createRoleMaterial(THREE, 'paper.card.matte', era, { map: qLegendTex })
   );
-  qLegend.rotation.x = -Math.PI / 2;
-  qLegend.position.set(-0.31, deskY + 0.006, 0.340);
+  qLegend.rotation.x = -Math.PI / 2 + 0.22;
+  qLegend.position.set(-0.31, deskY + 0.0115, 0.347);
   rigPlinth.add(qLegend);
   root.add(rigPlinth);
 
@@ -127,14 +141,14 @@ export function buildAndroidScene(engine) {
 
   const leftMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
   const leftClip = buildReceiptClipboard(THREE, { id: 's4.receipt_left', era, paperMat: leftMat });
-  leftClip.position.set(-0.62, deskY, -0.14);
+  leftClip.position.set(-0.66, deskY, -0.14);
   leftClip.rotation.y = 0.26;
   root.add(leftClip);
 
   const rightMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
   const rightClip = buildReceiptClipboard(THREE, { id: 's4.receipt_right', era, paperMat: rightMat });
-  rightClip.position.set(-0.35, deskY, -0.22);
-  rightClip.rotation.y = 0.18;
+  rightClip.position.set(-0.38, deskY, -0.22);
+  rightClip.rotation.y = 0.16;
   root.add(rightClip);
 
   // Hidden during 5A shock! Appears ONLY after player validates slow prototype + fast optimized launch!
@@ -181,9 +195,9 @@ export function buildAndroidScene(engine) {
     const oldErr = Math.round(compare(refUtter, oldHyp).rate * 100);
     const newErr = Math.round(compare(refUtter, newHyp).rate * 100);
     const lines = [
-      `降噪芯片：${on ? 'ON 开启（演示）' : 'OFF 关闭（演示）'}`,
-      `旧模型：“${oldHyp}” (错${oldErr}%)`,
-      `新网络：“${newHyp}” (错${newErr}%)`
+      `降噪芯片：${on ? 'ON 开启' : 'OFF 关闭'}（自拟演示）`,
+      `旧系统：“${oldHyp}” (错${oldErr}%)`,
+      `新网络：“${newHyp}” (${on ? '基准' : '无芯片差值≈0'})`
     ];
     noiseChipUnit.userData.screenMat.map = createWorldTextTexture(THREE, lines, {
       typeRole: 'type.typewriter', era, width: 360, height: 174, bg: '#EFEBE0', fg: '#14110E', accent: on ? '#1C3C61' : '#24583B', fontSize: 22, padding: 12
@@ -215,7 +229,9 @@ export function buildAndroidScene(engine) {
         typeRole: 'type.typewriter', era, width: 360, height: 380, bg: '#F5F2EA', fg: '#1A1714', accent: run && !run.timePass ? '#A83226' : '#24583B', fontSize: 26, stamp: 'ONLINE LOG'
       });
     };
-    leftMat.map = drawReceipt(state.leftRun, '左夹 · 首张回条');
+    // Once fastAcc passes AND player explores other contrast quadrants, pin the passing fastAcc receipt on the left clipboard so pass evidence stays clearly visible!
+    const pinPassedLeft = Boolean(state.passedRun && state.rightRun && !(state.rightRun.timePass && state.rightRun.accuracyPass));
+    leftMat.map = drawReceipt(pinPassedLeft ? state.passedRun : state.leftRun, pinPassedLeft ? '左夹 · 达标对照 ✓' : '左夹 · 首张回条');
     leftMat.needsUpdate = true;
     rightMat.map = drawReceipt(state.rightRun, '右夹 · 并列回条');
     rightMat.needsUpdate = true;
@@ -250,6 +266,8 @@ export function buildAndroidScene(engine) {
     id: 'android.dispatch',
     name: '在线语音发件杆',
     label: '拉动发送单次在线实时语音请求',
+    gesture: 'pull',
+    handSide: 'right',
     onActivate: () => {
       if (state.epilogueStage !== 'shock' && state.epilogueStage !== 'optimize') return;
       state.leverTarget = state.leverTarget < 0 ? 0.36 : -0.34;
@@ -259,6 +277,7 @@ export function buildAndroidScene(engine) {
       const run = { ...ev, optimized: state.optimized, lowErrorModel: state.lowErrorModel, elapsed };
       const qKey = `${ev.timePass ? 'fast' : 'slow'}${ev.accuracyPass ? 'Acc' : 'Err'}`;
       state.quadrants[qKey] = true;
+      if (ev.timePass && ev.accuracyPass) state.passedRun = run;
       engine.audio.playCue('lever_clack');
       state.slipProgress = 0;
       state.slipTarget = ev.timePass ? 0.40 : 0.90;
@@ -347,10 +366,11 @@ export function buildAndroidScene(engine) {
       setPhoneLcd('INCOMING CALL', 'LINE 1 · RINGING');
       engine.audio.playCue('phone_ring');
       engine.emit('android.epilogue_started', {});
-      engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -42, distance_m: 0.88, roll_deg: 0 }, {
-        pos: [0.58, 1.36, 0.62],
-        lookAt: [0.58, deskY + 0.06, -0.05]
+      engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -45, distance_m: 0.88, roll_deg: 0 }, {
+        pos: [0.58, 1.40, 0.62],
+        lookAt: [0.58, deskY + 0.02, -0.01]
       });
+      engine.hands?.resetForScene();
       state.subtitle = '两队联手不到六个月静默上线Android语音，桌右电话骤然响起。拿起听筒。';
       refreshCue();
     }
@@ -362,10 +382,12 @@ export function buildAndroidScene(engine) {
     label: '拿起听筒接听来电',
     onActivate: () => {
       if (state.epilogueStage === 'shock') {
+        engine.hands?.resetForScene();
         state.subtitle = '电话尚未响起。请先拉动发件杆，发送首次在线实时语音请求。';
         return;
       }
       if (state.epilogueStage === 'optimize') {
+        engine.hands?.resetForScene();
         state.subtitle = '请先完成实时与准确率核验并封存上线归档夹。';
         return;
       }
@@ -375,9 +397,12 @@ export function buildAndroidScene(engine) {
       setPhoneLcd('LINE 1 · IN CALL', '00:18 · SPEAKER');
       const hs = phoneShell.userData.handset;
       if (hs) {
-        // Rest lifted handset cleanly on desktop beside phone left wall (physical contact, zero floating!)
-        hs.position.set(-0.155, 0.036, 0.015);
-        hs.rotation.set(0.0, 0.28, 1.48);
+        // Rest lifted handset dead-flush sideways on walnut desktop beside phone left wall (y = capRadius = 0.0205, ZERO floating!)
+        hs.position.set(-0.165, 0.0205, 0.020);
+        hs.rotation.set(0.0, 0.24, Math.PI / 2);
+      }
+      if (phoneShell.userData.handsetRestShadow) {
+        phoneShell.userData.handsetRestShadow.visible = true;
       }
       engine.audio.playCue('paper_flip');
       engine.emit('android.epilogue_completed', {});
@@ -390,6 +415,7 @@ export function buildAndroidScene(engine) {
     id: 'android.toggle_noise_chip',
     name: '降噪芯片对照开关台（教学演示）',
     label: '切换教学对照词串，对比开关降噪芯片差异',
+    gesture: 'press',
     onActivate: () => {
       if (state.epilogueStage !== 'answered' && state.epilogueStage !== 'realized') return;
       state.noiseChipOn = !state.noiseChipOn;
@@ -401,7 +427,7 @@ export function buildAndroidScene(engine) {
       refreshNoiseChipScreen();
       engine.emit('android.noise_chip_tested', { on: state.noiseChipOn });
       state.subtitle = !state.noiseChipOn
-        ? '教学对照示关闭芯片后新网仍听清！从2008惠斯勒初闻怀疑到自己学会抗噪，时代翻页。'
+        ? '教学对照示关闭芯片后新网仍听清！从惠斯勒怀疑到学会抗噪，可阅右上史料。'
         : '芯片重新开启。再拨一次关闭芯片，对比旧系统与新网络在杂音中的反差。';
       refreshCue();
     }
@@ -416,6 +442,7 @@ export function buildAndroidScene(engine) {
     role: 'Vincent Vanhoucke',
     root,
     enter({ immediate = false } = {}) {
+      engine.setProtagonist('vanhoucke');
       engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -15, distance_m: 1.64, roll_deg: 0 }, {
         pos: [0.31, 1.32, 1.36], lookAt: [-0.02, deskY + 0.11, -0.05], immediate
       });

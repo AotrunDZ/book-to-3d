@@ -279,6 +279,7 @@ export function buildSlottedLever(THREE, { id, era = 'D', handleRole = 'metal.ch
   shell.add(pivot);
   shell.add(createContactShadow(THREE, 0.16, 0.24, 0.48));
   shell.userData.pivot = pivot;
+  shell.userData.handAnchorObj = grip;
   return shell;
 }
 
@@ -363,6 +364,7 @@ export function buildToggleSwitch(THREE, { id, era = 'D', labelTop = 'A', labelB
   shell.add(createContactShadow(THREE, 0.24, 0.18, 0.48));
 
   shell.userData.pivot = pivot;
+  shell.userData.handAnchorObj = bat;
   shell.userData.setAlt = isAlt => {
     pivot.rotation.x = isAlt ? 0.38 : -0.38;
     ledA.material.emissiveIntensity = isAlt ? 0.10 : 0.72;
@@ -416,8 +418,8 @@ export function buildDispatchTrack(THREE, era = 'D') {
   headerBody.castShadow = true;
   gateGroup.add(headerBody);
 
-  const gateTex = createWorldTextTexture(THREE, ['DEADLINE GATE', '红线截止闸 · 0.5s'], {
-    typeRole: 'type.modern_sans', era, width: 340, height: 108, bg: '#8B4439', fg: '#F4F0E6', accent: '#F4F0E6', fontSize: 23, padding: 12, align: 'center', border: false
+  const gateTex = createWorldTextTexture(THREE, ['DEADLINE GATE', '红线截止闸 · 0.5s (演示)'], {
+    typeRole: 'type.modern_sans', era, width: 360, height: 108, bg: '#8B4439', fg: '#F4F0E6', accent: '#F4F0E6', fontSize: 22, padding: 12, align: 'center', border: false
   });
   const headerFront = new THREE.Mesh(
     new THREE.PlaneGeometry(0.234, 0.052),
@@ -617,8 +619,16 @@ export function buildOfficeTelephone(THREE, era = 'D') {
   ringLed.position.set(0.088, slopeY(lcdZ) + 0.008, lcdZ - 0.015);
   shell.add(ringLed);
 
+  const handsetRestShadow = createContactShadow(THREE, 0.082, 0.218, 0.56);
+  handsetRestShadow.position.set(-0.165, 0.0014, 0.020);
+  handsetRestShadow.rotation.y = 0.24;
+  handsetRestShadow.visible = false;
+  shell.add(handsetRestShadow);
+
   shell.userData.handset = handsetGroup;
+  shell.userData.handsetRestShadow = handsetRestShadow;
   shell.userData.ringLed = ringLed;
+  shell.userData.handAnchorObj = handsetGroup;
   shell.add(createContactShadow(THREE, 0.30, 0.30, 0.48));
   return shell;
 }
@@ -732,6 +742,7 @@ export function buildMechanicalKeyboard(THREE, era = 'C', { withMouse = false, n
   }
   shell.add(createContactShadow(THREE, 0.51, 0.23, 0.54));
   shell.userData.keysInst = keysInst;
+  shell.userData.handAnchorLocal = new THREE.Vector3(0.0, 0.036, 0.012);
   return shell;
 }
 
@@ -770,7 +781,7 @@ export function buildAngledCardStand(THREE, { id, era = 'D', width = 0.34, depth
 /**
  * Brushed-aluminum timeline ruler texture with crisp etched scale graduation ticks (0..10) & highlighted t=9 cutoff!
  */
-export function createTimelineRulerTexture(THREE, era = 'D') {
+export function createTimelineRulerTexture(THREE, era = 'D', { run1xTotal = null, run4xTotal = null } = {}) {
   if (typeof document === 'undefined') return null;
   const w = 560;
   const h = 114;
@@ -799,19 +810,36 @@ export function createTimelineRulerTexture(THREE, era = 'D') {
     ctx.lineWidth = isNine ? 3.5 : isMajor ? 2.2 : 1.3;
     ctx.beginPath();
     ctx.moveTo(x, 0);
-    ctx.lineTo(x, isMajor ? 20 : 11);
+    ctx.lineTo(x, isMajor ? 18 : 10);
     ctx.stroke();
     if (isMajor && (tVal % 3 === 0 || tVal === 9)) {
       ctx.fillStyle = isNine ? '#8B261C' : '#181614';
-      ctx.font = `700 20px "Noto Sans SC", system-ui, sans-serif`;
+      ctx.font = `700 18px "Noto Sans SC", system-ui, sans-serif`;
       ctx.textAlign = 'center';
-      ctx.fillText(String(tVal), x, 42);
+      ctx.fillText(String(tVal), x, 37);
+    }
+  }
+  // Persistent 1x vs 4x visual progress strips with bold high-contrast end numerals (zero tiny unreadable micro-text!)
+  if (run1xTotal != null || run4xTotal != null) {
+    if (run1xTotal != null) {
+      const w1 = span * Math.min(1, run1xTotal / 10);
+      ctx.fillStyle = '#A64636';
+      ctx.fillRect(startX, 46, w1, 11);
+    }
+    if (run4xTotal != null) {
+      const w4 = span * Math.min(1, run4xTotal / 10);
+      ctx.fillStyle = '#24583B';
+      ctx.fillRect(startX, 61, w4, 11);
+      ctx.fillStyle = '#1E4A31';
+      ctx.font = `700 18px "Noto Sans SC", system-ui, sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.fillText(`4x:${run4xTotal}`, startX + w4 + 8, 72);
     }
   }
   ctx.fillStyle = '#141210';
-  ctx.font = `700 24px "Noto Sans SC", system-ui, sans-serif`;
+  ctx.font = `700 22px "Noto Sans SC", system-ui, sans-serif`;
   ctx.textAlign = 'center';
-  ctx.fillText('多日训练时间窗刻线 · 截止线 t = 9', w * 0.5, 92, w - 36);
+  ctx.fillText('多日训练时间窗刻线 · 截止线 t = 9（模拟）', w * 0.5, 98, w - 36);
 
   const tex = new THREE.CanvasTexture(c);
   tex.anisotropy = 16;
@@ -1187,6 +1215,7 @@ export function buildDictationUnit(THREE, era = 'C') {
   shell.add(createContactShadow(THREE, 0.32, 0.24, 0.44));
   shell.userData.screenMat = paperMat;
   shell.userData.recLed = recLed;
+  shell.userData.handAnchorObj = recLed;
   return shell;
 }
 
@@ -1235,6 +1264,7 @@ export function buildBatchConsole(THREE, { id = 's2.feed_lever', era = 'D', labe
 
   shell.add(createContactShadow(THREE, 0.20, 0.19, 0.44));
   shell.userData.buttonCap = cap;
+  shell.userData.handAnchorLocal = new THREE.Vector3(0.0, 0.062, -0.004);
   return shell;
 }
 
@@ -1291,12 +1321,19 @@ export function buildCaliforniaPrinterAndGpu(THREE, era = 'D') {
   pTop.position.set(0, 0.74, 0);
   pTop.castShadow = true;
   printer.add(pTop);
-  const pLid = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.05, 0.50), steelMat);
-  pLid.position.set(0, 0.845, -0.02);
+  // Chamfered architectural trim strips & recessed dark upper bezel on Copier #4 (breaks sharp box edges!)
+  const pUpperTrim = new THREE.Mesh(new THREE.BoxGeometry(0.692, 0.016, 0.592), steelMat);
+  pUpperTrim.position.set(0, 0.664, 0);
+  printer.add(pUpperTrim);
+  const pLid = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.044, 0.50), steelMat);
+  pLid.position.set(0, 0.842, -0.02);
   printer.add(pLid);
-  // Crisp recessed copier LCD control panel + start button cleanly mounted on front bezel!
-  const pPanelTex = createWorldTextTexture(THREE, ['COPIER #4 · READY', 'A4 · LETTER'], {
-    typeRole: 'type.typewriter', era, width: 260, height: 84, bg: '#2B3538', fg: '#CBE2D6', fontSize: 22, padding: 10, border: false
+  const pLidHinge = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.022, 0.032), darkMat);
+  pLidHinge.position.set(0, 0.835, -0.265);
+  printer.add(pLidHinge);
+  // Crisp recessed printer LCD control panel + start button cleanly mounted on front bezel (unified with p.68 'printer' terminology!)
+  const pPanelTex = createWorldTextTexture(THREE, ['PRINTER #4 · READY', 'A4 · LETTER'], {
+    typeRole: 'type.typewriter', era, width: 320, height: 92, bg: '#2B3538', fg: '#CBE2D6', fontSize: 21, padding: 18, align: 'center', border: false
   });
   const pPanel = new THREE.Mesh(
     new THREE.BoxGeometry(0.24, 0.048, 0.024),
@@ -1380,6 +1417,7 @@ export function buildCaliforniaPrinterAndGpu(THREE, era = 'D') {
 
   group.userData.fans = fans;
   group.userData.leds = leds;
+  group.userData.handAnchorObj = frontBezel;
   return group;
 }
 
@@ -1463,5 +1501,6 @@ export function buildNoiseChipUnit(THREE, era = 'D') {
   shell.userData.screenMat = screenMat;
   shell.userData.switchPivot = switchPivot;
   shell.userData.chipLed = chipLed;
+  shell.userData.handAnchorLocal = new THREE.Vector3(0.082, 0.082, 0.052);
   return shell;
 }

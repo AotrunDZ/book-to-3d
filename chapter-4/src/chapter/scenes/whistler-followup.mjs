@@ -111,24 +111,24 @@ export function buildWhistlerScene(engine) {
   const baseDeskPoolIntensity = rig.deskPool.intensity;
 
   function renderDictationScreen() {
-    // 20-word dictation sample: 2005 has 10 edits (50% accuracy), 2008 fixes 1 word ("deck"->"dictation") -> 9 edits (55% accuracy) = EXACTLY +5%!
+    // 20-word dictation sample: 2005 has 11 edits (45% accuracy = strictly <50% "more words wrong than right" per p.60!), 2008 fixes 1 word ("deck"->"dictation") -> 10 edits (50% accuracy) = EXACTLY +5%!
     const refStr = 'we tried to build office dictation that understands spoken words clearly across noisy rooms every morning for three long years';
-    const hyp2005 = 'we try to bill office deck that under spoke words clear across noise room every morning for tree long year';
-    const hyp2008 = 'we try to bill office dictation that under spoke words clear across noise room every morning for tree long year';
+    const hyp2005 = 'we try to bill office deck that under spoke words clear across noise room ever morning for tree long year';
+    const hyp2008 = 'we try to bill office dictation that under spoke words clear across noise room ever morning for tree long year';
     let lines;
     if (state.dictMode === 0) {
       lines = ['2008 PC 听写机（演示）', '麦克风：待机', '对比：2005 vs 2008'];
     } else if (state.dictMode === 1) {
       const m = compare(refStr, hyp2005);
       const acc = Math.max(0, Math.round((1 - m.rate) * 100));
-      lines = ['2005 旧版（教学演示）', `词准率：${acc}%（对错各半）`, '误：“dictation”→“deck”'];
+      lines = ['2005 旧版（教学演示）', `词准率：${acc}%（错词多过对词）`, '误：“dictation”→“deck”'];
     } else {
       const m = compare(refStr, hyp2008);
       const acc = Math.max(0, Math.round((1 - m.rate) * 100));
-      lines = ['2008 新版（教学演示）', `50%→${acc}%（+5个百分点）`, '仅修对“dictation”，余仍错'];
+      lines = ['2008 新版（教学演示）', `45%→${acc}%（+5个百分点）`, '仅修对“dictation”，余仍错'];
     }
     dictUnit.userData.screenMat.map = createWorldTextTexture(THREE, lines, {
-      typeRole: 'type.typewriter', era, width: 340, height: 220, bg: '#E6E2D6', fg: '#14110E', accent: '#6E1E17', fontSize: 24, padding: 14
+      typeRole: 'type.typewriter', era, width: 340, height: 220, bg: '#EFEBE0', fg: '#100D0A', accent: '#7A1610', fontSize: 26, padding: 12
     });
     dictUnit.userData.screenMat.needsUpdate = true;
   }
@@ -151,21 +151,30 @@ export function buildWhistlerScene(engine) {
       engine.audio.playCue('switch_click');
       renderDictationScreen();
       engine.emit('whistler.dictation_tested', { mode: state.dictMode });
-      engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -39, distance_m: 0.85, roll_deg: 0 }, {
-        pos: [-0.26, 1.32, 0.74],
-        lookAt: [-0.24, deskY + 0.06, 0.06]
-      });
+      if (state.dictMode === 1) {
+        engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -39, distance_m: 0.85, roll_deg: 0 }, {
+          pos: [-0.26, 1.32, 0.74],
+          lookAt: [-0.24, deskY + 0.06, 0.06]
+        });
+      } else {
+        // After 2008 comparison completes & subtitle points to Hinton across the table, pull cleanly back to a work-distance framing showing BOTH 2008 screen + hand AND Hinton's full head/upper body!
+        engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -14, distance_m: 1.56, roll_deg: 0 }, {
+          pos: [-0.20, 1.44, 1.32],
+          lookAt: [-0.08, deskY + 0.27, -0.18]
+        });
+      }
       state.subtitle = state.dictMode === 1
-        ? '2005旧版对错各半（50%）。再按听写机对比2008新版。'
-        : '演示仅升5个百分点（原书载三年约5%进展）。点对面滑铁卢旧识Hinton。';
+        ? '2005旧版错词多过对词（45%）。再按听写机对比2008新版。'
+        : '演示仅升5个百分点（原书载三年约5%进展）。点对面90年代旧识Hinton。';
       refreshCue();
     }
   });
 
   engine.registerInteractable(colleague, {
     id: 'whistler.colleague',
-    name: '旧识 Geoff Hinton（多伦多大学）',
-    label: '上前交谈，听这位滑铁卢旧识提出的新主张',
+    name: '90 年代旧识 Geoff Hinton（多伦多大学）',
+    label: '上前交谈，听这位多伦多旧识提出的新主张',
+    gesture: 'none',
     onActivate: () => {
       state.talkedHinton = true;
       state.nodPulse = 1.0;
@@ -178,7 +187,7 @@ export function buildWhistlerScene(engine) {
         pos: [0.06, 1.38, 0.72],
         lookAt: [0.06, deskY + 0.04, 0.12]
       });
-      state.subtitle = '滑铁卢旧识Hinton执意劝你用深度学习试语音并推来便笺，点击记下疑问。';
+      state.subtitle = '90年代旧识Hinton执意劝我用深度学习试语音并推来便笺，点击记下疑问。';
       refreshCue();
     }
   });
@@ -222,6 +231,7 @@ export function buildWhistlerScene(engine) {
     role: '邓力',
     root,
     enter({ immediate = false } = {}) {
+      engine.setProtagonist('deng');
       engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -10, distance_m: 1.78, roll_deg: 0 }, {
         pos: [0, 1.44, 1.50],
         lookAt: [0.02, deskY + 0.34, -0.14],
@@ -232,7 +242,7 @@ export function buildWhistlerScene(engine) {
     getHud() {
       const shotLabels = {
         work: '分镜 1A · 空荡会场全景',
-        dictation_insert: '分镜 1B · 听写僵局特写',
+        dictation_insert: '分镜 1B · 听写试测与对谈',
         slip_insert: '分镜 1C · 递笺定约特写'
       };
       return {
@@ -264,6 +274,8 @@ export function buildFollowupScene(engine) {
   const era = 'C';
   const root = createSemanticShell(THREE, 'scene.followup', { era });
   const rig = createLightRig(THREE, root, 'office_study', era);
+  rig.deskPool.intensity *= 1.32;
+  rig.deskPool.position.set(0.66, 1.32, -0.18);
   // Distinct cool slate-sage study wall + pale cool ash desk + RIGHT-side banker lamp (100% breaks 01->02 repetition!)
   const { group: room, deskY, refs } = buildRoomShell(THREE, {
     era,
@@ -302,7 +314,7 @@ export function buildFollowupScene(engine) {
     lampOn: true,
     shot: 'work',
     interactions: 0,
-    subtitle: '数月后读过多伦多论文初稿难以置信，你索来实验资料。拆开封套核对。'
+    subtitle: '数月后读过多伦多论文初稿难以置信，我索来实验资料。拆开封套核对。'
   };
   const baseDeskPoolIntensity = rig.deskPool.intensity;
 
@@ -318,6 +330,7 @@ export function buildFollowupScene(engine) {
     baseRole: 'wood.varnished'
   });
   envShell.position.set(-0.26, deskY, 0.08);
+  envShell.userData.handAnchorLocal = new THREE.Vector3(0.145, 0.024, 0.088);
   const clasp = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.006, 14), createRoleMaterial(THREE, 'metal.brass', era));
   clasp.position.set(0, 0.078, -0.088);
   clasp.rotation.x = 0.34;
@@ -328,7 +341,7 @@ export function buildFollowupScene(engine) {
   const frontTex = createWorldTextTexture(THREE, [
     '多伦多实验定性对照',
     '评测口径：音素（PER）',
-    '微软基线与多伦多网表现相近',
+    '既有顶尖基线与多伦多网表现相近',
     '结论：受控实验室确已追平'
   ], { typeRole: 'type.typewriter', era, width: 460, height: 270, bg: '#EFEBE0', fg: '#100D0A', accent: '#1C3C61', fontSize: 27, padding: 20 });
   const backTex = createWorldTextTexture(THREE, [
@@ -370,6 +383,7 @@ export function buildFollowupScene(engine) {
     cardMat: slotMat, baseRole: 'metal.painted_steel'
   });
   slotShell.position.set(0.49, deskY, -0.06);
+  slotShell.userData.handAnchorLocal = new THREE.Vector3(0.088, 0.036, 0.022);
   slotShell.visible = false;
   root.add(slotShell);
 
@@ -497,6 +511,7 @@ export function buildFollowupScene(engine) {
     role: '邓力',
     root,
     enter({ immediate = false } = {}) {
+      engine.setProtagonist('deng');
       engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -18, distance_m: 1.58, roll_deg: 0 }, {
         pos: [0.02, 1.32, 1.32],
         lookAt: [0.02, deskY + 0.12, -0.02],

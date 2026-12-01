@@ -1,0 +1,862 @@
+// app/src/runtime/first-person-hands.mjs — True-scale 3D surface-anchored archival first-person hands & tailored protagonist cuffs
+// Unified armGroup -> handGroup hierarchy (zero broken-wrist kinks!) + world-up horizontal desk alignment + exact fingertip contact.
+// Strictly uses book-style-kit material roles & derived roles (C14); zero hardcoded scene colors or glossy skin textures.
+import { createRoleMaterial } from '../../vendor/book-style-kit/index.mjs';
+
+export const PROTAGONIST_PROFILES = {
+  deng: {
+    id: 'deng',
+    name: 'Li Deng',
+    era: 'C',
+    skinIndex: 1,
+    sleeveRole: 'fabric.suit',
+    cuffRole: 'fabric.shirt',
+    watchRole: 'metal.brass'
+  },
+  dahl: {
+    id: 'dahl',
+    name: 'George Dahl',
+    era: 'D',
+    skinIndex: 0,
+    sleeveRole: 'fabric.casual.dahl_navy',
+    cuffRole: 'fabric.casual.dahl_cuff',
+    watchRole: null
+  },
+  jaitly: {
+    id: 'jaitly',
+    name: 'Navdeep Jaitly',
+    era: 'D',
+    skinIndex: 2,
+    sleeveRole: 'fabric.casual.jaitly_olive',
+    cuffRole: 'fabric.shirt',
+    watchRole: 'rubber.black'
+  },
+  vanhoucke: {
+    id: 'vanhoucke',
+    name: 'Vincent Vanhoucke',
+    era: 'D',
+    skinIndex: 1, // Warm sunlit skin tone clearly distinct from crisp white shirt cuff!
+    sleeveRole: 'fabric.casual.vanhoucke_slate',
+    cuffRole: 'fabric.shirt',
+    watchRole: 'metal.chrome'
+  }
+};
+
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function easeOutCubic(t) {
+  const u = 1 - clamp(t, 0, 1);
+  return 1 - u * u * u;
+}
+
+function easeInOutQuad(t) {
+  const x = clamp(t, 0, 1);
+  return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+}
+
+export class FirstPersonHandsRig {
+  constructor(THREE, camera, { reducedMotion = false } = {}) {
+    this.THREE = THREE;
+    this.camera = camera;
+    this.reducedMotion = reducedMotion;
+
+    this.root = new THREE.Group();
+    this.root.name = 'fp.hands_root';
+    this.root.userData = { semanticId: 'fp.hands_rig' };
+    this.camera.add(this.root);
+
+    this.profile = null;
+    this.shotKind = 'work';
+    this.surfaceMode = 'desk'; // 'desk' | 'standing'
+    this.time = 0;
+    this.cameraKickY = 0;
+    this.cameraKickPitch = 0;
+
+    this._tmpTargetPos = new THREE.Vector3();
+    this._tmpTargetShoulder = new THREE.Vector3();
+    this._tmpWorldAnchor = new THREE.Vector3();
+    this._tmpWorldUp = new THREE.Vector3();
+    this._tmpQuat = new THREE.Quaternion();
+    this._tmpZ = new THREE.Vector3();
+    this._tmpX = new THREE.Vector3();
+    this._tmpY = new THREE.Vector3();
+    this._tmpRefUp = new THREE.Vector3();
+    this._tmpMat4 = new THREE.Matrix4();
+
+    this.hands = {
+      left: this._buildHand(-1),
+      right: this._buildHand(1)
+    };
+    // Unified rig: handGroup is parented directly inside armGroup (zero disconnected wrist kinks!)
+    this.root.add(this.hands.left.armGroup, this.hands.right.armGroup);
+
+    this.hoverSide = null;
+    this.hoverOffset = { left: new THREE.Vector3(), right: new THREE.Vector3() };
+
+    this.action = {
+      active: false,
+      side: 'right',
+      gesture: 'press',
+      elapsed: 0,
+      startedAt: 0,
+      duration: 0.84,
+      targetObj: null,
+      worldAnchor: new THREE.Vector3(),
+      peakTargetLeft: new THREE.Vector3(),
+      peakTargetRight: new THREE.Vector3(),
+      peakShoulderLeft: new THREE.Vector3(),
+      peakShoulderRight: new THREE.Vector3(),
+      arcLift: 0.044,
+      lastGesture: null,
+      actionCount: 0
+    };
+
+    this.setProtagonist('deng');
+    this._snapToRest();
+  }
+
+  _buildHand(side) {
+    // side: -1 = left, +1 = right.
+    // Unified hierarchy anchored at wrist joint (0,0,0):
+    //  - armGroup:  local +Z runs wrist -> shoulder (organic tapered jacket sleeve, +3.4cm tailored cuff, seated watch)
+    //  - handGroup: child of armGroup at (0,0,0); local -Z runs wrist -> fingertips with bounded natural wrist flexion!
+    const { THREE } = this;
+    const innerSign = -side; // +1 for left hand (toward center), -1 for right hand (toward center)
+
+    const dummyMat = new THREE.MeshStandardMaterial({ roughness: 0.82 });
+    const parts = { skin: [], sleeve: [], cuff: [], watch: [], dial: [], shadowHem: [] };
+
+    const armGroup = new THREE.Group();
+    armGroup.name = side < 0 ? 'fp.arm_left' : 'fp.arm_right';
+
+    // Slim oval wrist bridging seamlessly from cuff into palm base (zero bulbous ball!)
+    // CylinderGeometry(rTop, rBottom, len).rotateX(+PI/2) maps rTop -> +Z (back/cuff) and rBottom -> -Z (front/palm)
+    const wristGeo = new THREE.CylinderGeometry(0.0238, 0.0212, 0.032, 20);
+    wristGeo.rotateX(Math.PI / 2);
+    const wrist = new THREE.Mesh(wristGeo, dummyMat);
+    wrist.scale.set(1.06, 0.56, 1.0);
+    wrist.position.set(0, -0.001, 0.004);
+    wrist.receiveShadow = true;
+    armGroup.add(wrist);
+    parts.skin.push(wrist);
+
+    // Crisp tailored shirt cuff protruding cleanly ahead of jacket sleeve hem
+    const cuffGeo = new THREE.CylinderGeometry(0.0272, 0.0246, 0.042, 24);
+    cuffGeo.rotateX(Math.PI / 2);
+    const cuff = new THREE.Mesh(cuffGeo, dummyMat);
+    cuff.scale.set(1.09, 0.64, 1.0);
+    cuff.position.set(0, -0.001, 0.031);
+    cuff.receiveShadow = true;
+    armGroup.add(cuff);
+    parts.cuff.push(cuff);
+
+    // Subtle dark recessed sleeve-hem shadow collar for crisp tailored separation
+    const hemGeo = new THREE.CylinderGeometry(0.0294, 0.0286, 0.007, 24);
+    hemGeo.rotateX(Math.PI / 2);
+    const hem = new THREE.Mesh(hemGeo, dummyMat);
+    hem.scale.set(1.10, 0.69, 1.0);
+    hem.position.set(0, -0.001, 0.048);
+    armGroup.add(hem);
+    parts.shadowHem.push(hem);
+
+    // Organic tailored forearm jacket sleeve: noticeable anatomical swell from slim wrist cuff to fuller forearm/elbow!
+    const sleevePts = [
+      new THREE.Vector2(0.0290, 0.046),
+      new THREE.Vector2(0.0358, 0.115),
+      new THREE.Vector2(0.0465, 0.235),
+      new THREE.Vector2(0.0560, 0.420),
+      new THREE.Vector2(0.0635, 0.680),
+      new THREE.Vector2(0.0675, 1.080)
+    ];
+    const sleeveGeo = new THREE.LatheGeometry(sleevePts, 28);
+    sleeveGeo.rotateX(Math.PI / 2);
+    const sleeve = new THREE.Mesh(sleeveGeo, dummyMat);
+    sleeve.scale.set(1.10, 0.72, 1.0);
+    sleeve.position.set(0, -0.001, 0);
+    sleeve.castShadow = true;
+    sleeve.receiveShadow = true;
+    armGroup.add(sleeve);
+    parts.sleeve.push(sleeve);
+
+    // Vintage archival wristwatch seated cleanly on left wrist right at cuff edge
+    let watchGroup = null;
+    if (side < 0) {
+      watchGroup = new THREE.Group();
+      watchGroup.position.set(0, 0.000, 0.008);
+      const strapGeo = new THREE.CylinderGeometry(0.0252, 0.0246, 0.012, 20);
+      strapGeo.rotateX(Math.PI / 2);
+      const strap = new THREE.Mesh(strapGeo, dummyMat);
+      strap.scale.set(1.10, 0.62, 1.0);
+      watchGroup.add(strap);
+      const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.0132, 0.0138, 0.0048, 18), dummyMat);
+      bezel.position.set(-0.001, 0.0165, 0);
+      watchGroup.add(bezel);
+      const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.0108, 0.0108, 0.0054, 16), dummyMat);
+      dial.position.set(-0.001, 0.0168, 0);
+      watchGroup.add(dial);
+      armGroup.add(watchGroup);
+      parts.watch.push(strap, bezel);
+      parts.dial.push(dial);
+    }
+
+    // === 2. HAND GROUP (Child of armGroup at wrist origin (0,0,0); local -Z -> fingertips!) ===
+    const handGroup = new THREE.Group();
+    handGroup.name = side < 0 ? 'fp.hand_left' : 'fp.hand_right';
+    armGroup.add(handGroup);
+
+    // Sleek sculpted metacarpal palm (~7.8cm wide, ~2.3cm thick, ~9.0cm long, tapers smoothly into oval wrist!)
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.041, 24, 18), dummyMat);
+    palm.scale.set(0.94, 0.28, 1.08);
+    palm.position.set(0, -0.001, -0.043);
+    palm.castShadow = true;
+    palm.receiveShadow = true;
+    handGroup.add(palm);
+    parts.skin.push(palm);
+
+    // Soft thenar thumb pad bridging palm cleanly to thumb base
+    const thenar = new THREE.Mesh(new THREE.SphereGeometry(0.020, 16, 12), dummyMat);
+    thenar.scale.set(0.84, 0.50, 1.22);
+    thenar.position.set(innerSign * 0.025, -0.004, -0.029);
+    handGroup.add(thenar);
+    parts.skin.push(thenar);
+
+    // Continuous knuckle ridge bridging palm smoothly into all 4 finger bases
+    const knuckle = new THREE.Mesh(new THREE.CapsuleGeometry(0.0105, 0.054, 8, 12), dummyMat);
+    knuckle.rotation.z = Math.PI / 2;
+    knuckle.scale.set(1.0, 0.94, 0.90);
+    knuckle.position.set(innerSign * -0.001, -0.001, -0.077);
+    handGroup.add(knuckle);
+    parts.skin.push(knuckle);
+
+    // Articulated 2-segment Index Finger (tip at approx local (innerSign * 0.024, -0.006, -0.124))
+    const indexProxPivot = new THREE.Group();
+    indexProxPivot.position.set(innerSign * 0.024, -0.001, -0.072);
+    const indexProx = new THREE.Mesh(new THREE.CapsuleGeometry(0.0078, 0.027, 6, 12), dummyMat);
+    indexProx.rotation.x = Math.PI / 2;
+    indexProx.scale.set(0.95, 1.0, 0.86);
+    indexProx.position.set(0, 0, -0.014);
+    indexProx.castShadow = true;
+    indexProxPivot.add(indexProx);
+
+    const indexDistPivot = new THREE.Group();
+    indexDistPivot.position.set(0, 0, -0.026);
+    const indexDist = new THREE.Mesh(new THREE.CapsuleGeometry(0.0072, 0.025, 6, 12), dummyMat);
+    indexDist.rotation.x = Math.PI / 2;
+    indexDist.scale.set(0.94, 1.0, 0.86);
+    indexDist.position.set(0, 0, -0.012);
+    indexDist.castShadow = true;
+    indexDistPivot.add(indexDist);
+    indexProxPivot.add(indexDistPivot);
+    handGroup.add(indexProxPivot);
+    parts.skin.push(indexProx, indexDist);
+
+    // Articulated 2-segment Middle, Ring & Pinky Fingers (2 InstancedMeshes, tight non-beaded overlap)
+    const fingersProxPivot = new THREE.Group();
+    fingersProxPivot.position.set(0, -0.001, -0.073);
+    const proxGeo = new THREE.CapsuleGeometry(0.0078, 0.027, 6, 12);
+    proxGeo.rotateX(Math.PI / 2);
+    const fingersProxInst = new THREE.InstancedMesh(proxGeo, dummyMat, 3);
+    const fingerSpecs = [
+      { x: innerSign * 0.008, zOff: -0.001, len: 1.05, rad: 0.96, splay: innerSign * -0.02 },
+      { x: innerSign * -0.009, zOff: 0.002, len: 0.96, rad: 0.91, splay: innerSign * -0.04 },
+      { x: innerSign * -0.025, zOff: 0.006, len: 0.82, rad: 0.84, splay: innerSign * -0.06 }
+    ];
+    const mDummy = new THREE.Object3D();
+    fingerSpecs.forEach((f, idx) => {
+      mDummy.position.set(f.x, -0.001 * idx, -0.014 * f.len + f.zOff);
+      mDummy.rotation.set(0, f.splay, 0);
+      mDummy.scale.set(f.rad, f.rad * 0.86, f.len);
+      mDummy.updateMatrix();
+      fingersProxInst.setMatrixAt(idx, mDummy.matrix);
+    });
+    fingersProxInst.instanceMatrix.needsUpdate = true;
+    fingersProxInst.castShadow = true;
+    fingersProxPivot.add(fingersProxInst);
+
+    const fingersDistPivot = new THREE.Group();
+    fingersDistPivot.position.set(0, 0, -0.026);
+    const distGeo = new THREE.CapsuleGeometry(0.0072, 0.025, 6, 12);
+    distGeo.rotateX(Math.PI / 2);
+    const fingersDistInst = new THREE.InstancedMesh(distGeo, dummyMat, 3);
+    fingerSpecs.forEach((f, idx) => {
+      mDummy.position.set(f.x + Math.sin(f.splay) * -0.002, -0.001 * idx, -0.012 * f.len + f.zOff);
+      mDummy.rotation.set(0, f.splay, 0);
+      mDummy.scale.set(f.rad, f.rad * 0.86, f.len);
+      mDummy.updateMatrix();
+      fingersDistInst.setMatrixAt(idx, mDummy.matrix);
+    });
+    fingersDistInst.instanceMatrix.needsUpdate = true;
+    fingersDistInst.castShadow = true;
+    fingersDistPivot.add(fingersDistInst);
+    fingersProxPivot.add(fingersDistPivot);
+    handGroup.add(fingersProxPivot);
+    parts.skin.push(fingersProxInst, fingersDistInst);
+
+    // Articulated 2-segment Opposable Thumb (natural tucked inward sweep)
+    const thumbProxPivot = new THREE.Group();
+    thumbProxPivot.position.set(innerSign * 0.033, -0.005, -0.029);
+    const thumbProxGeo = new THREE.CapsuleGeometry(0.0088, 0.024, 6, 12);
+    thumbProxGeo.rotateX(Math.PI / 2);
+    const thumbProx = new THREE.Mesh(thumbProxGeo, dummyMat);
+    thumbProx.rotation.set(-0.08, innerSign * -0.32, 0);
+    thumbProx.scale.set(0.94, 0.82, 1.0);
+    thumbProx.position.set(innerSign * 0.007, -0.002, -0.014);
+    thumbProx.castShadow = true;
+    thumbProxPivot.add(thumbProx);
+
+    const thumbDistPivot = new THREE.Group();
+    thumbDistPivot.position.set(innerSign * 0.015, -0.004, -0.030);
+    const thumbDistGeo = new THREE.CapsuleGeometry(0.0078, 0.020, 6, 12);
+    thumbDistGeo.rotateX(Math.PI / 2);
+    const thumbDist = new THREE.Mesh(thumbDistGeo, dummyMat);
+    thumbDist.rotation.set(-0.10, innerSign * -0.14, 0);
+    thumbDist.scale.set(0.90, 0.82, 1.0);
+    thumbDist.position.set(innerSign * 0.003, -0.001, -0.012);
+    thumbDist.castShadow = true;
+    thumbDistPivot.add(thumbDist);
+    thumbProxPivot.add(thumbDistPivot);
+    handGroup.add(thumbProxPivot);
+    parts.skin.push(thumbProx, thumbDist);
+
+    return {
+      side,
+      handGroup,
+      armGroup,
+      watchGroup,
+      parts,
+      indexProxPivot,
+      indexDistPivot,
+      fingersProxPivot,
+      fingersDistPivot,
+      thumbProxPivot,
+      thumbDistPivot,
+      curPos: new THREE.Vector3(),
+      curShoulder: new THREE.Vector3(),
+      curWristFlex: new THREE.Euler(),
+      curScale: 0.84,
+      curIndexCurl: 0.24,
+      curFingerCurl: 0.34,
+      curThumbPinch: 0.18
+    };
+  }
+
+  setProtagonist(profileId) {
+    const prof = PROTAGONIST_PROFILES[profileId] || PROTAGONIST_PROFILES.deng;
+    if (this.profile?.id === prof.id) return;
+    this.profile = prof;
+
+    const { THREE } = this;
+    const skinMat = createRoleMaterial(THREE, 'figure.skin', prof.era, { paletteIndex: prof.skinIndex, noProcedural: true });
+    const sleeveMat = createRoleMaterial(THREE, prof.sleeveRole, prof.era);
+    const cuffMat = createRoleMaterial(THREE, prof.cuffRole, prof.era, { noProcedural: true });
+    const shadowHemMat = createRoleMaterial(THREE, 'rubber.black', prof.era, { noProcedural: true });
+    const dialMat = createRoleMaterial(THREE, 'paper.card', prof.era, { noProcedural: true });
+    const watchMat = prof.watchRole
+      ? createRoleMaterial(THREE, prof.watchRole, prof.era, { noProcedural: true })
+      : null;
+
+    for (const h of [this.hands.left, this.hands.right]) {
+      for (const m of h.parts.skin) m.material = skinMat;
+      for (const m of h.parts.sleeve) m.material = sleeveMat;
+      for (const m of h.parts.cuff) m.material = cuffMat;
+      for (const m of h.parts.shadowHem) m.material = shadowHemMat;
+      for (const m of h.parts.dial) m.material = dialMat;
+      if (h.watchGroup) {
+        h.watchGroup.visible = Boolean(watchMat);
+        if (watchMat) {
+          for (const m of h.parts.watch) m.material = watchMat;
+        }
+      }
+    }
+  }
+
+  setShotKind(kind = 'work') {
+    this.shotKind = kind;
+  }
+
+  setSurfaceMode(mode = 'desk') {
+    this.surfaceMode = mode === 'standing' ? 'standing' : 'desk';
+  }
+
+  setReducedMotion(flag) {
+    this.reducedMotion = Boolean(flag);
+    if (this.reducedMotion) {
+      this.cameraKickY = 0;
+      this.cameraKickPitch = 0;
+    }
+  }
+
+  cancelAction() {
+    this.action.active = false;
+    this.action.elapsed = 0;
+    this.action.targetObj = null;
+    this.cameraKickY = 0;
+    this.cameraKickPitch = 0;
+  }
+
+  resetForScene() {
+    this.cancelAction();
+    this.hoverSide = null;
+    this.hoverOffset.left.set(0, 0, 0);
+    this.hoverOffset.right.set(0, 0, 0);
+    this.cameraKickY = 0;
+    this.cameraKickPitch = 0;
+    this._snapToRest();
+  }
+
+  _isRetractedAtRest() {
+    // Retract resting hands cleanly below viewport in standing corridor (no desk) and in close-up inserts (no sliced off-hand stubs!)
+    return this.surfaceMode === 'standing' || this.shotKind === 'insert';
+  }
+
+  _getWorldUpInCam(out) {
+    this.camera.updateMatrixWorld();
+    this.camera.getWorldQuaternion(this._tmpQuat);
+    this._tmpQuat.invert();
+    return out.set(0, 1, 0).applyQuaternion(this._tmpQuat).normalize();
+  }
+
+  _restPose(side) {
+    if (this._isRetractedAtRest()) {
+      return {
+        pos: new this.THREE.Vector3(side * 0.34, -0.49, -0.52),
+        shoulder: new this.THREE.Vector3(side * 0.48, -0.66, -0.06),
+        wristFlex: new this.THREE.Euler(-0.08, side * 0.04, side * -0.06),
+        scale: 0.88
+      };
+    }
+    // Wide desk shot: wrists grounded cleanly on desktop OUTSIDE bottom subtitle HUD borders with clear cuff/sleeve reveal!
+    return {
+      pos: new this.THREE.Vector3(side * 0.354, -0.212, -0.605),
+      shoulder: new this.THREE.Vector3(side * 0.56, -0.44, -0.08),
+      wristFlex: new this.THREE.Euler(-0.08, side * 0.05, side * -0.06),
+      scale: 0.84
+    };
+  }
+
+  _computeArmBasis(wristPos, shoulderPos, sideNum, outX, outY, outZ) {
+    // +Z points wrist -> shoulder (so -Z points shoulder -> wrist -> fingertips!)
+    outZ.copy(shoulderPos).sub(wristPos);
+    if (outZ.lengthSq() < 1e-6) outZ.set(0, 0, 1);
+    else outZ.normalize();
+
+    const worldUp = this._getWorldUpInCam(this._tmpWorldUp);
+    this._tmpRefUp.copy(worldUp);
+    // Subtle natural forearm pronation tilt toward desk center
+    this._tmpRefUp.x += sideNum * -0.10;
+    this._tmpRefUp.normalize();
+
+    if (Math.abs(this._tmpRefUp.dot(outZ)) > 0.94) {
+      this._tmpRefUp.set(sideNum * -0.12, 1, 0).normalize();
+    }
+    outX.crossVectors(this._tmpRefUp, outZ).normalize();
+    outY.crossVectors(outZ, outX).normalize();
+  }
+
+  _applyJointPoses(h) {
+    h.armGroup.position.copy(h.curPos);
+    h.armGroup.scale.setScalar(h.curScale);
+
+    this._computeArmBasis(h.curPos, h.curShoulder, h.side, this._tmpX, this._tmpY, this._tmpZ);
+    this._tmpMat4.makeBasis(this._tmpX, this._tmpY, this._tmpZ);
+    h.armGroup.quaternion.setFromRotationMatrix(this._tmpMat4);
+
+    // Strictly bounded organic local wrist flexion inside armGroup (70-degree broken wrists are mathematically impossible!)
+    h.handGroup.rotation.set(
+      clamp(h.curWristFlex.x, -0.22, 0.12),
+      clamp(h.curWristFlex.y, -0.14, 0.14),
+      clamp(h.curWristFlex.z, -0.34, 0.34)
+    );
+
+    // Graceful organic 2-segment finger arch (capped so fingers never droop awkwardly into surfaces)
+    h.indexProxPivot.rotation.x = -h.curIndexCurl * 0.38;
+    h.indexDistPivot.rotation.x = -h.curIndexCurl * 0.42;
+    h.fingersProxPivot.rotation.x = -h.curFingerCurl * 0.44;
+    h.fingersDistPivot.rotation.x = -h.curFingerCurl * 0.46;
+
+    // Corrected right-handed inward thumb opposition (-h.side tucks thumb cleanly toward index finger instead of splaying outward!)
+    h.thumbProxPivot.rotation.y = -h.side * h.curThumbPinch * 0.30;
+    h.thumbProxPivot.rotation.x = -h.curThumbPinch * 0.16;
+    h.thumbDistPivot.rotation.y = -h.side * h.curThumbPinch * 0.18;
+    h.thumbDistPivot.rotation.x = -h.curThumbPinch * 0.18;
+  }
+
+  _snapToRest() {
+    for (const [key, side] of [['left', -1], ['right', 1]]) {
+      const h = this.hands[key];
+      const r = this._restPose(side);
+      h.curPos.copy(r.pos);
+      h.curShoulder.copy(r.shoulder);
+      h.curWristFlex.copy(r.wristFlex);
+      h.curScale = r.scale;
+      h.curIndexCurl = 0.24;
+      h.curFingerCurl = 0.34;
+      h.curThumbPinch = 0.18;
+      this._applyJointPoses(h);
+    }
+  }
+
+  _resolveWorldContactPoint(objOrPos) {
+    const { THREE } = this;
+    if (objOrPos?.isVector3) return objOrPos.clone();
+    if (!objOrPos?.isObject3D) return new THREE.Vector3(0, 0.85, 0);
+
+    objOrPos.updateWorldMatrix(true, true);
+    const anchorObj = objOrPos.userData?.handAnchorObj;
+    if (anchorObj?.isObject3D) {
+      anchorObj.updateWorldMatrix(true, true);
+      const box = new THREE.Box3().setFromObject(anchorObj);
+      if (!box.isEmpty()) {
+        const c = box.getCenter(new THREE.Vector3());
+        return new THREE.Vector3(c.x, box.max.y, c.z);
+      }
+      return anchorObj.getWorldPosition(new THREE.Vector3());
+    }
+    const anchorLocal = objOrPos.userData?.handAnchorLocal;
+    if (anchorLocal?.isVector3) {
+      return anchorLocal.clone().applyMatrix4(objOrPos.matrixWorld);
+    }
+    const box = new THREE.Box3().setFromObject(objOrPos);
+    if (box.isEmpty()) return objOrPos.getWorldPosition(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    return new THREE.Vector3(center.x, box.max.y, center.z + Math.min(0.032, size.z * 0.14));
+  }
+
+  setHoverTarget(obj, gesture = 'press', { side = 'auto' } = {}) {
+    if (!obj || gesture === 'none' || this._isRetractedAtRest()) {
+      this.hoverSide = null;
+      this.hoverOffset.left.set(0, 0, 0);
+      this.hoverOffset.right.set(0, 0, 0);
+      return;
+    }
+    const worldPt = this._resolveWorldContactPoint(obj);
+    this.camera.updateMatrixWorld();
+    const local = this.camera.worldToLocal(worldPt);
+    const both = gesture === 'cotype' || gesture === 'type';
+    const chosenSide = both ? 'both' : (side !== 'auto' ? side : (local.x < -0.02 ? 'left' : 'right'));
+    this.hoverSide = chosenSide;
+    const targetShift = new this.THREE.Vector3(
+      clamp(local.x * 0.055, -0.022, 0.022),
+      0.015,
+      -0.024
+    );
+    if (chosenSide === 'both') {
+      this.hoverOffset.left.set(0.016, 0.016, -0.026);
+      this.hoverOffset.right.set(-0.016, 0.016, -0.026);
+    } else if (chosenSide === 'left') {
+      this.hoverOffset.left.copy(targetShift);
+      this.hoverOffset.right.set(0, 0, 0);
+    } else {
+      this.hoverOffset.right.copy(targetShift);
+      this.hoverOffset.left.set(0, 0, 0);
+    }
+  }
+
+  _computeContactRigPose(contactWorld, sideNum, gesture) {
+    const { THREE } = this;
+    const isInsert = this.shotKind === 'insert';
+
+    // 1. Add TRUE WORLD +Y surface clearance BEFORE camera projection so fingertips rest ON TOP OF props at ANY camera pitch!
+    const worldLift = {
+      press: 0.014,
+      place: 0.015,
+      flip: 0.016,
+      open: 0.016,
+      type: 0.016,
+      cotype: 0.016,
+      pull: 0.018,
+      pickup: 0.018
+    }[gesture] ?? 0.014;
+
+    const liftedWorld = this._tmpWorldAnchor.copy(contactWorld);
+    liftedWorld.y += worldLift;
+    this.camera.updateMatrixWorld();
+    const contactLocal = this.camera.worldToLocal(liftedWorld.clone());
+    if (contactLocal.z >= -0.14) return null;
+    if (contactLocal.z < -1.65) {
+      contactLocal.multiplyScalar(-1.55 / contactLocal.z);
+    }
+
+    const worldUp = this._getWorldUpInCam(this._tmpWorldUp);
+
+    // 2. Ergonomic shoulder entry off bottom-side viewport edge, gently elevated along worldUp so forearm clears raised desk/tray rims!
+    const shoulder = new THREE.Vector3(
+      clamp(contactLocal.x + sideNum * (isInsert ? 0.19 : 0.22), -0.52, 0.52),
+      clamp(contactLocal.y - (isInsert ? 0.22 : 0.30), -0.52, -0.22),
+      clamp(contactLocal.z + (isInsert ? 0.44 : 0.54), -0.24, -0.04)
+    );
+    // Lift shoulder slightly along worldUp in inserts so wrist/cuff arches cleanly ABOVE raised wooden rims (05b) and card edges (02)!
+    shoulder.addScaledVector(worldUp, isInsert ? 0.055 : 0.025);
+
+    // 3. Exact orthonormal arm frame pointing straight from shoulder -> contactLocal
+    const xAxis = new THREE.Vector3();
+    const yAxis = new THREE.Vector3();
+    const zAxis = new THREE.Vector3();
+    this._computeArmBasis(contactLocal, shoulder, sideNum, xAxis, yAxis, zAxis);
+
+    // 4. Offset wrist backward by the EXACT local position of the active fingertip so fingertip lands dead-on contactLocal (0.000mm error)!
+    const innerSign = -sideNum;
+    const tipSpec = {
+      press:  { x: innerSign * 0.024, y: -0.008, dist: 0.123 },
+      place:  { x: innerSign * 0.022, y: -0.008, dist: 0.122 },
+      flip:   { x: innerSign * 0.022, y: -0.008, dist: 0.122 },
+      open:   { x: innerSign * 0.022, y: -0.008, dist: 0.122 },
+      type:   { x: innerSign * 0.004, y: -0.010, dist: 0.116 },
+      cotype: { x: innerSign * 0.004, y: -0.010, dist: 0.116 },
+      pull:   { x: innerSign * 0.014, y: -0.008, dist: 0.104 },
+      pickup: { x: innerSign * 0.012, y: -0.008, dist: 0.106 }
+    }[gesture] || { x: innerSign * 0.024, y: -0.008, dist: 0.122 };
+
+    const wrist = contactLocal.clone()
+      .addScaledVector(zAxis, tipSpec.dist)
+      .addScaledVector(xAxis, -tipSpec.x)
+      .addScaledVector(yAxis, -tipSpec.y);
+    wrist.z = Math.min(-0.24, wrist.z);
+
+    return { wrist, shoulder };
+  }
+
+  _isInActiveScene(obj) {
+    let cur = obj;
+    while (cur) {
+      if (cur.visible === false) return false;
+      if (cur.isScene) return true;
+      cur = cur.parent;
+    }
+    return false;
+  }
+
+  _updateLivePeaks() {
+    if (this.action.targetObj && this._isInActiveScene(this.action.targetObj)) {
+      this.action.worldAnchor.copy(this._resolveWorldContactPoint(this.action.targetObj));
+    }
+    const gesture = this.action.gesture;
+    const chosenSide = this.action.side;
+    const restL = this._restPose(-1);
+    const restR = this._restPose(1);
+
+    if (chosenSide === 'both') {
+      // Spread two hands cleanly across shared keyboard along camera-right axis in world space
+      const camRightWorld = new this.THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.getWorldQuaternion(this._tmpQuat)).normalize();
+      camRightWorld.y = 0;
+      if (camRightWorld.lengthSq() > 1e-4) camRightWorld.normalize();
+      const leftWorld = this.action.worldAnchor.clone().addScaledVector(camRightWorld, -0.056);
+      const rightWorld = this.action.worldAnchor.clone().addScaledVector(camRightWorld, 0.056);
+      const leftPose = this._computeContactRigPose(leftWorld, -1, gesture);
+      const rightPose = this._computeContactRigPose(rightWorld, 1, gesture);
+      if (leftPose) {
+        this.action.peakTargetLeft.copy(leftPose.wrist);
+        this.action.peakShoulderLeft.copy(leftPose.shoulder);
+      }
+      if (rightPose) {
+        this.action.peakTargetRight.copy(rightPose.wrist);
+        this.action.peakShoulderRight.copy(rightPose.shoulder);
+      }
+    } else if (chosenSide === 'left') {
+      const leftPose = this._computeContactRigPose(this.action.worldAnchor, -1, gesture);
+      if (leftPose) {
+        this.action.peakTargetLeft.copy(leftPose.wrist);
+        this.action.peakShoulderLeft.copy(leftPose.shoulder);
+      }
+      this.action.peakTargetRight.copy(restR.pos);
+      this.action.peakShoulderRight.copy(restR.shoulder);
+    } else {
+      const rightPose = this._computeContactRigPose(this.action.worldAnchor, 1, gesture);
+      if (rightPose) {
+        this.action.peakTargetRight.copy(rightPose.wrist);
+        this.action.peakShoulderRight.copy(rightPose.shoulder);
+      }
+      this.action.peakTargetLeft.copy(restL.pos);
+      this.action.peakShoulderLeft.copy(restL.shoulder);
+    }
+  }
+
+  triggerAction(objOrPos, gesture = 'press', { side = 'auto' } = {}) {
+    if (gesture === 'none') return;
+    const worldPt = this._resolveWorldContactPoint(objOrPos);
+    this.camera.updateMatrixWorld();
+    const contactLocal = this.camera.worldToLocal(worldPt.clone());
+
+    const chosenSide = gesture === 'cotype' || gesture === 'type'
+      ? 'both'
+      : (side === 'auto' ? (contactLocal.x < -0.02 ? 'left' : 'right') : side);
+
+    this.action.active = true;
+    this.action.side = chosenSide;
+    this.action.gesture = gesture;
+    this.action.elapsed = 0;
+    this.action.startedAt = typeof performance !== 'undefined' ? performance.now() : 0;
+    this.action.duration = gesture === 'cotype' ? 1.05 : (gesture === 'pull' ? 0.30 : 0.84);
+    this.action.arcLift = this.shotKind === 'insert' ? 0.036 : 0.044;
+    this.action.targetObj = objOrPos?.isObject3D ? objOrPos : null;
+    this.action.worldAnchor.copy(worldPt);
+    this.action.lastGesture = gesture;
+    this.action.actionCount++;
+
+    this._updateLivePeaks();
+
+    if (!this.reducedMotion) {
+      this.cameraKickY = gesture === 'pull' ? -0.0030 : -0.0016;
+      this.cameraKickPitch = gesture === 'pull' ? -0.0034 : -0.0016;
+    }
+  }
+
+  update(dt) {
+    this.time += dt;
+
+    let reachAmt = 0;
+    let strikePhase = 0;
+    let arcWeight = 0;
+    if (this.action.active) {
+      this._updateLivePeaks();
+      this.action.elapsed = this.action.startedAt > 0 && typeof performance !== 'undefined'
+        ? (performance.now() - this.action.startedAt) / 1000
+        : (this.action.elapsed + dt);
+      const u = this.action.elapsed / this.action.duration;
+      const holdEnd = this.action.gesture === 'pull' ? 0.56 : 0.68;
+      if (u >= 1) {
+        this.action.active = false;
+        reachAmt = 0;
+      } else if (u < 0.18) {
+        reachAmt = easeOutCubic(u / 0.18);
+        arcWeight = Math.sin((u / 0.18) * Math.PI);
+      } else if (u < holdEnd) {
+        reachAmt = 1.0;
+        strikePhase = (u - 0.18) / (holdEnd - 0.18);
+        arcWeight = 0;
+      } else {
+        const retU = (u - holdEnd) / (1 - holdEnd);
+        reachAmt = 1.0 - easeInOutQuad(retU);
+        arcWeight = Math.sin(retU * Math.PI) * 0.42;
+      }
+    }
+
+    const breathY = this.reducedMotion ? 0 : Math.sin(this.time * 1.75) * 0.0014;
+    const breathX = this.reducedMotion ? 0 : Math.cos(this.time * 0.95) * 0.0009;
+    this.cameraKickY += (0 - this.cameraKickY) * Math.min(1, dt * 10);
+    this.cameraKickPitch += (0 - this.cameraKickPitch) * Math.min(1, dt * 10);
+
+    for (const [key, side] of [['left', -1], ['right', 1]]) {
+      const h = this.hands[key];
+      const rest = this._restPose(side);
+      const isActing = this.action.active && (this.action.side === 'both' || this.action.side === key);
+      const peak = key === 'left' ? this.action.peakTargetLeft : this.action.peakTargetRight;
+      const peakSh = key === 'left' ? this.action.peakShoulderLeft : this.action.peakShoulderRight;
+
+      const targetPos = this._tmpTargetPos.copy(rest.pos);
+      const targetShoulder = this._tmpTargetShoulder.copy(rest.shoulder);
+      if (!this._isRetractedAtRest()) {
+        targetPos.x += side * breathX;
+        targetPos.y += breathY;
+      }
+
+      if (!isActing && (this.hoverSide === key || this.hoverSide === 'both')) {
+        targetPos.add(this.hoverOffset[key]);
+      }
+
+      let targetScale = rest.scale;
+      let flexX = rest.wristFlex.x;
+      let flexY = rest.wristFlex.y;
+      let flexZ = rest.wristFlex.z;
+      let targetIndexCurl = 0.24;
+      let targetFingerCurl = 0.34;
+      let targetThumbPinch = 0.18;
+
+      if (isActing) {
+        targetPos.lerp(peak, reachAmt);
+        targetShoulder.lerp(peakSh, reachAmt);
+        targetPos.y += arcWeight * this.action.arcLift;
+        targetScale = rest.scale + (1.0 - rest.scale) * reachAmt;
+
+        const g = this.action.gesture;
+        if (g === 'press') {
+          flexX = -0.10 - Math.sin(strikePhase * Math.PI) * 0.05;
+          flexY = 0;
+          flexZ = side * -0.05;
+          targetPos.y -= Math.sin(strikePhase * Math.PI) * 0.007;
+          targetIndexCurl = 0.06;
+          targetFingerCurl = 0.62;
+          targetThumbPinch = 0.38;
+        } else if (g === 'pull') {
+          // Corrected right-handed inward palm wrap (thumb up, palm cradling chrome lever!)
+          flexX = -0.04 + strikePhase * 0.08;
+          flexY = 0;
+          flexZ = side * -0.26;
+          targetPos.z += strikePhase * 0.016;
+          targetIndexCurl = 0.72;
+          targetFingerCurl = 0.80;
+          targetThumbPinch = 0.72;
+        } else if (g === 'flip' || g === 'open') {
+          flexX = -0.10;
+          flexY = 0;
+          flexZ = side * (-0.08 + Math.sin(strikePhase * Math.PI) * 0.12);
+          targetPos.y -= Math.sin(strikePhase * Math.PI) * 0.005;
+          targetIndexCurl = 0.14;
+          targetFingerCurl = 0.46;
+          targetThumbPinch = 0.42;
+        } else if (g === 'type' || g === 'cotype') {
+          const tap = this.reducedMotion ? 0 : Math.sin(this.time * 26 + (side > 0 ? Math.PI : 0));
+          targetPos.y += tap * 0.004;
+          flexX = -0.12 + tap * 0.03;
+          flexY = 0;
+          flexZ = side * -0.04;
+          targetIndexCurl = 0.34 + Math.max(0, tap) * 0.14;
+          targetFingerCurl = 0.42 + Math.max(0, -tap) * 0.12;
+          targetThumbPinch = 0.20;
+        } else if (g === 'place') {
+          flexX = -0.10;
+          flexY = 0;
+          flexZ = side * -0.05;
+          targetPos.y -= Math.sin(strikePhase * Math.PI) * 0.005;
+          targetIndexCurl = 0.12;
+          targetFingerCurl = 0.48;
+          targetThumbPinch = 0.44;
+        } else if (g === 'pickup') {
+          flexX = -0.06;
+          flexY = 0;
+          flexZ = side * -0.22;
+          targetPos.x -= side * strikePhase * 0.020;
+          targetPos.y += Math.sin(strikePhase * Math.PI) * 0.014;
+          targetIndexCurl = 0.56;
+          targetFingerCurl = 0.64;
+          targetThumbPinch = 0.58;
+        }
+      }
+
+      const lerpAlpha = this.reducedMotion ? 1.0 : Math.min(1, dt * 24);
+      h.curPos.lerp(targetPos, lerpAlpha);
+      h.curShoulder.lerp(targetShoulder, lerpAlpha);
+      h.curScale += (targetScale - h.curScale) * lerpAlpha;
+      h.curWristFlex.x += (flexX - h.curWristFlex.x) * lerpAlpha;
+      h.curWristFlex.y += (flexY - h.curWristFlex.y) * lerpAlpha;
+      h.curWristFlex.z += (flexZ - h.curWristFlex.z) * lerpAlpha;
+      h.curIndexCurl += (targetIndexCurl - h.curIndexCurl) * lerpAlpha;
+      h.curFingerCurl += (targetFingerCurl - h.curFingerCurl) * lerpAlpha;
+      h.curThumbPinch += (targetThumbPinch - h.curThumbPinch) * lerpAlpha;
+
+      this._applyJointPoses(h);
+    }
+
+    this.root.position.y = this.cameraKickY;
+    this.root.rotation.x = this.cameraKickPitch;
+  }
+
+  getState() {
+    return {
+      visible: this.root.visible,
+      protagonist: this.profile?.id || null,
+      protagonistName: this.profile?.name || null,
+      shotKind: this.shotKind,
+      surfaceMode: this.surfaceMode,
+      actionActive: this.action.active,
+      activeSide: this.action.side,
+      lastGesture: this.action.lastGesture,
+      actionCount: this.action.actionCount,
+      leftPos: this.hands.left.armGroup.position.toArray().map(n => Number(n.toFixed(3))),
+      rightPos: this.hands.right.armGroup.position.toArray().map(n => Number(n.toFixed(3)))
+    };
+  }
+}

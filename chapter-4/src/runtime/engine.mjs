@@ -6,6 +6,19 @@ import {
   registerDerivedRole
 } from '../../vendor/book-style-kit/index.mjs';
 import { ArchivalAudio } from './audio.mjs';
+import { FirstPersonHandsRig } from './first-person-hands.mjs';
+
+function inferGestureFromId(id = '') {
+  const s = String(id).toLowerCase();
+  if (s.includes('keyboard')) return 'type';
+  if (s.includes('monitor')) return 'type';
+  if (s.includes('lever') || s.includes('pull') || s.includes('dispatch')) return 'pull';
+  if (s.includes('toggle') || s.includes('switch') || s.includes('chip')) return 'press';
+  if (s.includes('phone')) return 'pickup';
+  if (s.startsWith('tile.') || s.includes('pair_') || s.includes('dock_')) return 'place';
+  if (s.includes('envelope') || s.includes('flip') || s.includes('slip') || s.includes('card') || s.includes('next_') || s.includes('enter_') || s.includes('epilogue')) return 'flip';
+  return 'press';
+}
 
 export function registerChapter4DerivedRoles() {
   registerDerivedRole('paper.card.matte', { parent: 'paper.card', color: '#F2ECE0', roughOffset: 0.16 });
@@ -24,6 +37,10 @@ export function registerChapter4DerivedRoles() {
   registerDerivedRole('metal.brushed.machined', { parent: 'metal.brushed', color: '#C6CDD4', roughOffset: 0.03, metalOffset: 0.16 });
   registerDerivedRole('wall.plaster.study_cool', { parent: 'wall.plaster', color: '#BAC4BC', roughOffset: 0.06 });
   registerDerivedRole('wood.varnished.ash_cool', { parent: 'wood.varnished', color: '#B7B3A6', roughOffset: 0.08 });
+  registerDerivedRole('fabric.casual.dahl_navy', { parent: 'fabric.casual', color: '#455466', roughOffset: 0.06 });
+  registerDerivedRole('fabric.casual.dahl_cuff', { parent: 'fabric.casual', color: '#333F4F', roughOffset: 0.14 });
+  registerDerivedRole('fabric.casual.jaitly_olive', { parent: 'fabric.casual', color: '#5A5848', roughOffset: 0.08 });
+  registerDerivedRole('fabric.casual.vanhoucke_slate', { parent: 'fabric.casual', color: '#7D8790', roughOffset: 0.04 });
 }
 
 export class ExperienceEngine {
@@ -36,7 +53,7 @@ export class ExperienceEngine {
     this.audio = new ArchivalAudio();
     this.events = [];
     this.interactables = [];
-    this.focusIndex = 0;
+    this.focusIndex = -1;
     this.hovered = null;
     this.primaryCueObj = null;
     this.cueTime = 0;
@@ -54,7 +71,15 @@ export class ExperienceEngine {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#2A2825');
     this.camera = new THREE.PerspectiveCamera(41, window.innerWidth / window.innerHeight, 0.05, 40);
+    this.scene.add(this.camera);
     this.director = new CameraDirector(THREE, this.camera, { captureMode, reducedMotion });
+    this.hands = new FirstPersonHandsRig(THREE, this.camera, { reducedMotion });
+
+    const origApplyShot = this.director.applyBeatShot.bind(this.director);
+    this.director.applyBeatShot = (shotType, params, opts) => {
+      this.hands.setShotKind(shotType);
+      return origApplyShot(shotType, params, opts);
+    };
 
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
@@ -80,9 +105,13 @@ export class ExperienceEngine {
     const doSwap = () => {
       if (this.activeScene?.root) this.scene.remove(this.activeScene.root);
       this.interactables = [];
-      this.focusIndex = 0;
+      this.focusIndex = -1;
       this.hovered = null;
+      this.renderInspectorTip(null);
+      if (this.canvas) this.canvas.style.cursor = 'default';
       this.setPrimaryCue(null);
+      this.hands?.setSurfaceMode('desk');
+      this.hands?.resetForScene();
       this.activeScene = builder(this);
       this.scene.add(this.activeScene.root);
       this.activeScene.enter({ immediate: true });
@@ -108,17 +137,30 @@ export class ExperienceEngine {
     }
   }
 
-  registerInteractable(meshOrGroup, { id, name = null, label, onActivate }) {
+  setProtagonist(profileId) {
+    this.hands?.setProtagonist(profileId);
+  }
+
+  setSurfaceMode(mode) {
+    this.hands?.setSurfaceMode(mode);
+  }
+
+  registerInteractable(meshOrGroup, { id, name = null, label, gesture = 'auto', handSide = 'auto', onActivate }) {
+    const resolvedGesture = gesture === 'auto' ? inferGestureFromId(id) : gesture;
     meshOrGroup.userData.interactableId = id;
     meshOrGroup.userData.interactableName = name;
     meshOrGroup.userData.interactableLabel = label;
+    meshOrGroup.userData.interactableGesture = resolvedGesture;
     meshOrGroup.userData.onActivate = onActivate;
-    this.interactables.push({ id, name, label, object: meshOrGroup, onActivate });
+    this.interactables.push({ id, name, label, gesture: resolvedGesture, handSide, object: meshOrGroup, onActivate });
   }
 
   triggerAction(id) {
     const item = this.interactables.find(x => x.id === id);
     if (!item) return false;
+    if (item.object && !id.includes('train_backprop')) {
+      this.hands?.triggerAction(item.object, item.gesture || inferGestureFromId(id), { side: item.handSide || 'auto' });
+    }
     item.onActivate();
     if (this.onHudUpdate) this.onHudUpdate();
     return true;
@@ -132,6 +174,7 @@ export class ExperienceEngine {
     });
 
     this.canvas.addEventListener('pointermove', e => {
+      if (document.body.classList.contains('drawer-open')) return;
       const rect = this.canvas.getBoundingClientRect();
       this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -141,46 +184,101 @@ export class ExperienceEngine {
         if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
         this.hovered = hit;
         if (this.hovered) this.applyHoverHighlight(this.hovered.object, true);
+        this.hands?.setHoverTarget(this.hovered?.object || null, this.hovered?.gesture || 'press', { side: this.hovered?.handSide || 'auto' });
       }
       this.canvas.style.cursor = hit ? 'pointer' : 'default';
       this.renderInspectorTip(hit, 'pointer');
     });
 
+    this.canvas.addEventListener('pointerleave', () => {
+      if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
+      this.hovered = null;
+      this.hands?.setHoverTarget(null);
+      this.canvas.style.cursor = 'default';
+      this.renderInspectorTip(null, 'pointer');
+    });
+
     this.canvas.addEventListener('click', e => {
+      if (document.body.classList.contains('drawer-open')) return;
+      this.focusIndex = -1;
       const rect = this.canvas.getBoundingClientRect();
       this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       const hit = this.pickInteractable();
       if (hit) {
+        this.hands?.triggerAction(hit.object, hit.gesture || inferGestureFromId(hit.id), { side: hit.handSide || 'auto' });
         hit.onActivate();
         if (this.onHudUpdate) this.onHudUpdate();
         const postHit = this.pickInteractable();
+        if (postHit !== this.hovered) {
+          if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
+          this.hovered = postHit;
+          if (this.hovered) this.applyHoverHighlight(this.hovered.object, true);
+          this.hands?.setHoverTarget(this.hovered?.object || null, this.hovered?.gesture || 'press', { side: this.hovered?.handSide || 'auto' });
+        }
         this.renderInspectorTip(postHit, 'pointer');
       }
     });
 
     window.addEventListener('keydown', e => {
+      if (document.body.classList.contains('drawer-open')) return;
       const visibleItems = this.getVisibleInteractables();
       if (!visibleItems.length) return;
-      if (e.key === 'Tab' || e.key === 'ArrowRight') {
+      const onButton = document.activeElement?.tagName === 'BUTTON';
+      if (e.key === 'Tab') {
+        if (onButton) return;
+        // Cycle cleanly through 3D interactables, then release Tab at the ends so keyboard-only users can always reach top HUD buttons!
+        if (e.shiftKey) {
+          if (this.focusIndex <= 0) {
+            this.focusIndex = -1;
+            if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
+            this.hovered = null;
+            this.hands?.setHoverTarget(null);
+            this.renderInspectorTip(null, 'keyboard');
+            return;
+          }
+          e.preventDefault();
+          this.focusIndex = (this.focusIndex - 1) % visibleItems.length;
+          this.announceFocus(visibleItems);
+        } else {
+          if (this.focusIndex >= visibleItems.length - 1) {
+            this.focusIndex = -1;
+            if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
+            this.hovered = null;
+            this.hands?.setHoverTarget(null);
+            this.renderInspectorTip(null, 'keyboard');
+            return;
+          }
+          e.preventDefault();
+          this.focusIndex = this.focusIndex + 1;
+          this.announceFocus(visibleItems);
+        }
+      } else if (e.key === 'ArrowRight') {
+        if (onButton) return;
         e.preventDefault();
         this.focusIndex = (this.focusIndex + 1) % visibleItems.length;
         this.announceFocus(visibleItems);
       } else if (e.key === 'ArrowLeft') {
+        if (onButton) return;
         e.preventDefault();
-        this.focusIndex = (this.focusIndex - 1 + visibleItems.length) % visibleItems.length;
+        this.focusIndex = this.focusIndex <= 0 ? visibleItems.length - 1 : (this.focusIndex - 1) % visibleItems.length;
         this.announceFocus(visibleItems);
       } else if (e.key === 'Enter' || e.key === ' ') {
-        if (document.activeElement?.tagName === 'BUTTON') return;
+        if (onButton || this.focusIndex < 0) return;
         e.preventDefault();
         const item = visibleItems[this.focusIndex % visibleItems.length];
         if (item) {
+          this.hands?.triggerAction(item.object, item.gesture || inferGestureFromId(item.id), { side: item.handSide || 'auto' });
           item.onActivate();
           if (this.onHudUpdate) this.onHudUpdate();
           const nextVisible = this.getVisibleInteractables();
           if (nextVisible.includes(item)) {
             this.renderInspectorTip(item, 'keyboard');
           } else {
+            this.focusIndex = -1;
+            if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
+            this.hovered = null;
+            this.hands?.setHoverTarget(null);
             this.renderInspectorTip(null, 'keyboard');
           }
         }
@@ -278,6 +376,7 @@ export class ExperienceEngine {
       if (this.hovered && this.hovered !== item) this.applyHoverHighlight(this.hovered.object, false);
       this.hovered = item;
       this.applyHoverHighlight(item.object, true);
+      this.hands?.setHoverTarget(item.object, item.gesture || 'press', { side: item.handSide || 'auto' });
       this.renderInspectorTip(item, 'keyboard');
     }
   }
@@ -329,6 +428,10 @@ export class ExperienceEngine {
       this.director.update(dt);
       this.applyCuePulse(dt);
       if (this.activeScene?.update) this.activeScene.update(dt);
+      if (this.hands) {
+        this.hands.setReducedMotion(this.reducedMotion);
+        this.hands.update(dt);
+      }
       this.renderer.render(this.scene, this.camera);
       requestAnimationFrame(tick);
     };

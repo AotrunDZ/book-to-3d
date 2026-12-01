@@ -133,9 +133,11 @@ function buildBookshelf(THREE, era, x, z) {
   topCap.position.set(x, 1.91, z);
   shelf.add(topCap);
 
-  // Varied archival volumes with light spine label bands & top document file box (zero uniform prisms!)
+  // Varied archival volumes with InstancedMesh spine label bands (saves 32 draw calls for FP hands headroom!)
   const spineRoles = ['metal.painted_steel', 'fabric.suit', 'wall.brick', 'fabric.upholstery', 'wood.raw', 'fabric.casual'];
   const labelMat = createRoleMaterial(THREE, 'paper.card', era, { noProcedural: true });
+  const bandMatrices = [];
+  const bandDummy = new THREE.Object3D();
   for (let row = 0; row < 4; row++) {
     const sy = 0.42 + row * 0.38;
     const board = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.026, 0.27), woodMat);
@@ -153,10 +155,10 @@ function buildBookshelf(THREE, era, x, z) {
       );
       book.position.set(bx, sy + 0.014 + bh * 0.5, z + 0.02);
       shelf.add(book);
-      // Spine title band for academic monograph realism
-      const band = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.86, 0.022, 0.004), labelMat);
-      band.position.set(bx, sy + 0.014 + bh * 0.72, z + 0.02 + bd * 0.5 + 0.002);
-      shelf.add(band);
+      bandDummy.position.set(bx, sy + 0.014 + bh * 0.72, z + 0.02 + bd * 0.5 + 0.002);
+      bandDummy.scale.set(bw * 0.86, 0.022, 0.004);
+      bandDummy.updateMatrix();
+      bandMatrices.push(bandDummy.matrix.clone());
     }
     if (row === 3) {
       // Standing archival magazine file box on top-right shelf
@@ -165,6 +167,10 @@ function buildBookshelf(THREE, era, x, z) {
       shelf.add(fileBox);
     }
   }
+  const bandInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), labelMat, bandMatrices.length);
+  bandMatrices.forEach((m, i) => bandInst.setMatrixAt(i, m));
+  bandInst.instanceMatrix.needsUpdate = true;
+  shelf.add(bandInst);
   return shelf;
 }
 
@@ -415,9 +421,9 @@ export function buildRoomShell(THREE, {
     const bgScreenMat = createRoleMaterial(THREE, 'screen.lcd', 'D', { emissiveIntensity: 0.25 });
 
     const bgWorkstations = [
-      { bx: -1.42, bz: -2.52, chairX: -0.22, chairRot: 0.36, monX: 0.20, monRot: -0.14, hasBinder: true },
-      { bx: 0.22, bz: -2.62, chairX: 0.12, chairRot: -0.18, monX: -0.16, monRot: 0.10, hasBinder: false },
-      { bx: 1.88, bz: -2.48, chairX: -0.16, chairRot: -0.32, monX: 0.22, monRot: -0.08, hasBinder: true }
+      { bx: -1.42, bz: -2.84, chairX: -0.22, chairRot: 0.36, monX: 0.20, monRot: -0.14, hasBinder: true },
+      { bx: 0.22, bz: -2.92, chairX: 0.12, chairRot: -0.18, monX: -0.16, monRot: 0.10, hasBinder: false },
+      { bx: 1.88, bz: -2.82, chairX: -0.16, chairRot: -0.32, monX: 0.22, monRot: -0.08, hasBinder: true }
     ];
     for (const spec of bgWorkstations) {
       const ws = new THREE.Group();
@@ -463,15 +469,15 @@ export function buildRoomShell(THREE, {
         ws.add(stack);
       }
 
-      // Ergonomic Era-D open-office mesh chair (distinct dark spine frame + upholstered cushion + twin armrests + lumbar curve!)
+      // Ergonomic Era-D open-office mesh chair (tucked neatly under desk with sleek low-profile hub, zero protruding pentagons in 5C close-ups!)
       const chair = new THREE.Group();
-      chair.position.set(spec.chairX, 0, 0.34);
+      chair.position.set(spec.chairX, 0, 0.18);
       chair.rotation.y = spec.chairRot;
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.44, 10), bgMonMat);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.022, 0.44, 10), bgMonMat);
       stem.position.y = 0.24;
       chair.add(stem);
-      const baseStar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.03, 5), bgMonMat);
-      baseStar.position.y = 0.03;
+      const baseStar = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.022, 16), bgMonMat);
+      baseStar.position.y = 0.025;
       chair.add(baseStar);
       const seat = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.058, 0.42), bgChairMat);
       seat.position.y = 0.46;

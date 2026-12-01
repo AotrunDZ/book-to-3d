@@ -22,8 +22,8 @@ const SAMPLES = [
 
 const REMOTE_STAGES = [
   {
-    lines: ['● REMOTE: CA-PRINTER-GPU', 'Jaitly拟建更大网络扩大自主学习', '会上问能否训2000小时；Hinton鼓励', '点终端/键盘启动首周训练'],
-    note: 'Jaitly想建更大网络扩大自主学习，面对2000小时追问写信获Hinton鼓励。点终端开工。'
+    lines: ['● SSH: CA-PRINTER-GPU', '目标：建更大网络扩大自主学习', '会上问能否训2000h；Hinton回信鼓励', '点终端/键盘启动首周训练'],
+    note: '我想建更大网络扩大自主学习，面对2000小时追问写信获Hinton鼓励。点终端开工。'
   },
   {
     lines: ['● TRAINING · WEEK 1', '既有 Android 线上基线：23%', '新网络首周测试：21%', '再点一次：继续两周迭代'],
@@ -121,6 +121,7 @@ export function buildMontrealScene(engine) {
   });
   folderVoiceShell.position.set(0.62, deskY + 0.056, -0.22);
   folderVoiceShell.rotation.y = -0.10;
+  folderVoiceShell.userData.handAnchorLocal = new THREE.Vector3(-0.04, 0.058, 0.045);
   root.add(folderVoiceShell);
 
   const folderVideoShell = buildArchivalFolder(THREE, {
@@ -128,6 +129,7 @@ export function buildMontrealScene(engine) {
   });
   folderVideoShell.position.set(0.62, deskY + 0.002, -0.21);
   folderVideoShell.rotation.y = -0.06;
+  folderVideoShell.userData.handAnchorLocal = new THREE.Vector3(0.125, 0.056, 0.025);
   root.add(folderVideoShell);
 
   const dockVoiceTex = createWorldTextTexture(THREE, ['▭ 矩形卡槽', '语音档案专用'], {
@@ -139,7 +141,7 @@ export function buildMontrealScene(engine) {
     new THREE.BoxGeometry(0.28, 0.012, 0.17),
     [dockVoiceSide, dockVoiceSide, dockVoiceTop, dockVoiceSide, dockVoiceSide, dockVoiceSide]
   );
-  dockVoice.position.set(0.62, deskY + 0.006, 0.08);
+  dockVoice.position.set(0.56, deskY + 0.006, 0.00);
   root.add(dockVoice);
 
   const dockVideoTex = createWorldTextTexture(THREE, ['◿ 斜切卡槽', '视频检索专用'], {
@@ -151,7 +153,7 @@ export function buildMontrealScene(engine) {
     new THREE.BoxGeometry(0.28, 0.012, 0.17),
     [dockVideoSide, dockVideoSide, dockVideoTop, dockVideoSide, dockVideoSide, dockVideoSide]
   );
-  dockVideo.position.set(0.62, deskY + 0.006, 0.29);
+  dockVideo.position.set(0.66, deskY + 0.006, 0.28);
   root.add(dockVideo);
 
   const nextBagTex = createWorldTextTexture(THREE, [
@@ -194,7 +196,11 @@ export function buildMontrealScene(engine) {
 
   function renderMonitor() {
     const st = REMOTE_STAGES[state.remoteStage];
-    const tex = createWorldTextTexture(THREE, st.lines, {
+    const lines = [...st.lines];
+    if (state.remoteStage >= 2 && state.pairedVoice && state.pairedVideo && state.alignedOnce) {
+      lines[3] = '✓ 双盒已归档 · 18% 待寄山景城';
+    }
+    const tex = createWorldTextTexture(THREE, lines, {
       typeRole: 'type.typewriter', era, width: 460, height: 310, bg: '#1D2225', fg: '#DCEAE0', accent: '#6BE08A', fontSize: 21, padding: 28
     });
     monShell.userData.screenMat.map = tex;
@@ -260,6 +266,7 @@ export function buildMontrealScene(engine) {
       const hMesh = new THREE.Mesh(new THREE.BoxGeometry(tileW, 0.014, 0.044), [tileSideMat, tileSideMat, hTopMat, tileSideMat, tileSideMat, tileSideMat]);
       hMesh.position.set(rx, rowY + (isGap ? 0.003 : 0), 0.044);
       hMesh.castShadow = true;
+      hMesh.userData.handAnchorLocal = new THREE.Vector3(0.006, 0.010, 0.022);
       tileGroup.add(hMesh);
 
       engine.registerInteractable(hMesh, {
@@ -270,10 +277,10 @@ export function buildMontrealScene(engine) {
           state.gapIndex = state.gapIndex === i ? null : i;
           const m = getMetrics();
           engine.audio.playCue('tile_snap');
-          // Smooth insert push-in on tile alignment so words & counters are huge and unmistakable!
+          // Smooth insert push-in showing BOTH alignment tray AND right-side VOICE/VIDEO archival boxes + docks clearly!
           state.shot = 'tray_insert';
-          engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -44, distance_m: 0.86, roll_deg: 0 }, {
-            pos: [0.05, 1.36, 0.66], lookAt: [0.05, deskY + 0.02, 0.01]
+          engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -42, distance_m: 0.90, roll_deg: 0 }, {
+            pos: [0.15, 1.42, 0.72], lookAt: [0.15, deskY + 0.02, 0.01]
           });
           if (m.manual.edits === m.machine.edits) {
             state.alignedOnce = true;
@@ -306,6 +313,7 @@ export function buildMontrealScene(engine) {
   function updateUnlock() {
     // Strictly require remote training completion + alignment + both independent boxes archived!
     nextBagShell.visible = state.remoteStage >= 2 && state.alignedOnce && state.pairedVoice && state.pairedVideo;
+    if (nextBagShell.visible) renderMonitor();
   }
 
   function stepRemoteTraining() {
@@ -350,10 +358,15 @@ export function buildMontrealScene(engine) {
     }
   });
 
+  folderVoiceShell.userData.handAnchorLocal = new THREE.Vector3(-0.075, 0.062, -0.025);
+  folderVideoShell.userData.handAnchorLocal = new THREE.Vector3(-0.075, 0.062, -0.025);
+
   engine.registerInteractable(folderVoiceShell, {
     id: 'montreal.pair_voice',
     name: 'VOICE 语音档案盒',
     label: '将 Android 语音档案归入矩形槽',
+    gesture: 'pull',
+    handSide: 'right',
     onActivate: () => {
       if (state.remoteStage < 2) {
         state.subtitle = '请先点击左侧终端完成首周训练与后续迭代，再归档语音档案盒。';
@@ -362,7 +375,7 @@ export function buildMontrealScene(engine) {
       state.selectedFolder = 'voice';
       state.pairedVoice = true;
       setFolderSpine(folderVoiceShell, 'VOICE: 23%→21%→18%');
-      folderVoiceShell.position.set(0.62, deskY + 0.016, 0.08);
+      folderVoiceShell.position.set(0.56, deskY + 0.016, 0.00);
       applyWorkCamera();
       engine.audio.playCue('tile_snap');
       engine.emit('montreal.folder_paired', { task: 'voice' });
@@ -376,6 +389,8 @@ export function buildMontrealScene(engine) {
     id: 'montreal.pair_video',
     name: 'VIDEO 视频检索档案盒（独立任务）',
     label: '运行 YouTube 独立视频检索实验并归入斜切槽',
+    gesture: 'pull',
+    handSide: 'right',
     onActivate: () => {
       if (state.remoteStage < 2 || !state.pairedVoice) {
         state.subtitle = '请先完成 Android 语音训练并归档语音盒，再启动独立的 YouTube 视频任务。';
@@ -384,7 +399,7 @@ export function buildMontrealScene(engine) {
       state.selectedFolder = 'video';
       state.pairedVideo = true;
       setFolderSpine(folderVideoShell, 'VIDEO: 53%→48%');
-      folderVideoShell.position.set(0.62, deskY + 0.016, 0.29);
+      folderVideoShell.position.set(0.66, deskY + 0.016, 0.28);
       applyWorkCamera();
       engine.audio.playCue('tile_snap');
       engine.emit('montreal.folder_paired', { task: 'video' });
@@ -458,10 +473,11 @@ export function buildMontrealScene(engine) {
       id: 'montreal.calendar',
       name: '2011 年 7 月暑期挂历',
       label: '查看 2011 暑期深夜独战时间锚点',
+      gesture: 'none',
       onActivate: () => {
         state.interactions++;
         engine.audio.playCue('paper_flip');
-        state.subtitle = '2011年夏，Jaitly每晚独自奋战至午夜，再回家照料新生儿。';
+        state.subtitle = '2011年夏，我每晚独自奋战至午夜，再回家照料新生儿。';
       }
     });
   }
@@ -475,6 +491,7 @@ export function buildMontrealScene(engine) {
     role: 'Navdeep Jaitly',
     root,
     enter({ immediate = false } = {}) {
+      engine.setProtagonist('jaitly');
       applyWorkCamera(immediate);
       refreshCue();
     },

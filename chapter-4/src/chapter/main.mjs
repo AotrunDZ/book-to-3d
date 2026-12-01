@@ -208,6 +208,7 @@ window.addEventListener('keydown', e => {
 document.getElementById('btn-motion')?.addEventListener('click', e => {
   engine.reducedMotion = !engine.reducedMotion;
   engine.director.reducedMotion = engine.reducedMotion;
+  if (engine.hands) engine.hands.reducedMotion = engine.reducedMotion;
   e.target.textContent = engine.reducedMotion ? '动态：简' : '动态：开';
 });
 document.getElementById('btn-mute')?.addEventListener('click', e => {
@@ -232,8 +233,9 @@ if ((testMode || captureMode) && !playtestMode) {
       scene: engine.activeScene?.id,
       chronicleKey: resolveChronicleKey(),
       data: engine.activeScene?.getState?.(),
+      hands: engine.hands?.getState?.(),
       render: engine.getRenderStats(),
-      interactables: engine.interactables.map(x => ({ id: x.id, name: x.name, label: x.label }))
+      interactables: engine.interactables.map(x => ({ id: x.id, name: x.name, label: x.label, gesture: x.gesture }))
     }),
     objects: () => engine.getSemanticObjects(),
     events: () => [...engine.events]
