@@ -44,7 +44,7 @@ export function buildAndroidScene(engine) {
     passedRun: null,
     quadrants: { slowAcc: false, fastAcc: false, slowErr: false, fastErr: false },
     epilogueStage: 'shock', // 'shock' (5A) | 'optimize' (5B) | 'ringing' (5C) | 'answered' | 'realized'
-    shotStage: 'shock', // stays 'shock' (5A) right after first pull, switches to 'optimize' (5B) on toggle!
+    shotStage: 'standby', // starts 'standby' (5A); switches to 'shock' ONLY after first dispatch crosses deadline!
     noiseChipOn: true,
     noiseChipToggled: false,
     slipProgress: 0,
@@ -203,10 +203,7 @@ export function buildAndroidScene(engine) {
       typeRole: 'type.typewriter', era, width: 360, height: 174, bg: '#EFEBE0', fg: '#14110E', accent: on ? '#1C3C61' : '#24583B', fontSize: 22, padding: 12
     });
     noiseChipUnit.userData.screenMat.needsUpdate = true;
-    noiseChipUnit.userData.switchPivot.rotation.z = on ? -0.38 : 0.38;
-    if (noiseChipUnit.userData.chipLed) {
-      noiseChipUnit.userData.chipLed.material.emissiveIntensity = on ? 1.25 : 0.12;
-    }
+    noiseChipUnit.userData.updateSwitchState?.(on);
   }
   refreshNoiseChipScreen();
 
@@ -286,8 +283,8 @@ export function buildAndroidScene(engine) {
         state.leftRun = run;
         state.epilogueStage = 'optimize';
         // Keep shotStage='shock' (5A) on this peak discovery moment until player touches optimize controls!
-        state.shotStage = 'shock';
         if (!ev.timePass) {
+          state.shotStage = 'shock';
           engine.emit('android.prototype_missed_deadline', run);
           state.subtitle = '越过0.5s演示红线迟到！原书载18%原型对实时请求慢约十倍。拨优化杆对比。';
         }
@@ -398,8 +395,13 @@ export function buildAndroidScene(engine) {
       const hs = phoneShell.userData.handset;
       if (hs) {
         // Rest lifted handset dead-flush sideways on walnut desktop beside phone left wall (y = capRadius = 0.0205, ZERO floating!)
-        hs.position.set(-0.165, 0.0205, 0.020);
-        hs.rotation.set(0.0, 0.24, Math.PI / 2);
+        hs.position.set(-0.168, 0.0205, 0.016);
+        hs.rotation.set(0.0, 0.22, Math.PI / 2);
+      }
+      if (phoneShell.userData.cordOnhook) phoneShell.userData.cordOnhook.visible = false;
+      if (phoneShell.userData.cordOffhook) phoneShell.userData.cordOffhook.visible = true;
+      if (phoneShell.userData.hookPlunger) {
+        phoneShell.userData.hookPlunger.position.y = (phoneShell.userData.hookPlungerBaseY ?? 0.069) + 0.009;
       }
       if (phoneShell.userData.handsetRestShadow) {
         phoneShell.userData.handsetRestShadow.visible = true;
@@ -451,6 +453,7 @@ export function buildAndroidScene(engine) {
     getHud() {
       const inEpilogue = state.epilogueStage === 'ringing' || state.epilogueStage === 'answered' || state.epilogueStage === 'realized';
       const shotMap = {
+        standby: '分镜 5A · 在线实时核验',
         shock: '分镜 5A · 在线红线撞墙',
         optimize: '分镜 5B · 四象限联调优化',
         ringing: '分镜 5C · 静默上线来电特写',
@@ -461,7 +464,7 @@ export function buildAndroidScene(engine) {
         sceneTitle: inEpilogue ? '不到六个月后 · 静默上线与来电尾声' : '2011 年秋 · Google 山景城 · 在线核验台',
         role: inEpilogue ? '视角：Vanhoucke（两队静默上线后接听来电）' : '视角：Vanhoucke（微软与 IBM 也在推进，力争抢先）',
         actTag: '第五幕 · 实时门槛与回响',
-        shotTag: shotMap[state.shotStage] || shotMap.shock,
+        shotTag: shotMap[state.shotStage] || shotMap.standby,
         subtitle: state.subtitle,
         l1: `当前配置：${state.optimized ? '联合优化(模拟0.32s)' : '原型直连(模拟3.2s，慢10倍)'} × ${state.lowErrorModel ? '新模型(18%)' : '旧基线(23%)'} | 教学阈值：错词 ≤20% 且耗时 ≤0.5s | 已测象限：${Object.values(state.quadrants).filter(Boolean).length}/4`,
         l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 70 页。Google 得知微软与 IBM 也在推进同类技术而力争抢先，Vanhoucke 团队与加州总部新建深度学习实验室（含另一位 Hinton 门生）在不到六个月内静默推上全球 Android 在线语音服务。0.5s、≤20%、3.2s/0.32s 与降噪芯片对照词串均为依据 p.70（原型慢约十倍；供应商致电称芯片不再提升准确率、新网络在芯片无法清噪处尤为有效）的教学重构；电话仅用铃声与字幕转述，无拟声人声。'

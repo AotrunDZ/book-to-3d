@@ -643,10 +643,9 @@ export function buildRoomShell(THREE, {
   group.add(deskGroup);
 
   if (hasLamp) {
-    // Compute exact local distance from lamp base straight back to rear desk lip so cord ALWAYS drapes down cleanly at rear edge!
-    const rearDistWorld = Math.max(0.24, deskDepth * 0.5 + lampPos[1]);
-    const cordDropDist = rearDistWorld / (lampScale * Math.max(0.75, Math.cos(lampRotY)));
-    const lamp = buildArticulatedDeskLamp(THREE, era, { shadeRole: lampShadeRole, scale: lampScale, cordDropDist });
+    // Compute exact local distance from lamp base straight back to rear desk lip along world -Z so cord ALWAYS drapes down cleanly at rear edge!
+    const cordDropDist = Math.max(0.22, (deskDepth * 0.5 + lampPos[1]) / lampScale);
+    const lamp = buildArticulatedDeskLamp(THREE, era, { shadeRole: lampShadeRole, scale: lampScale, cordDropDist, lampRotY });
     lamp.position.set(lampPos[0], deskHeight + lampHeightOffset, lampPos[1]);
     lamp.rotation.y = lampRotY;
     refs.lamp = lamp;

@@ -43,6 +43,58 @@ export function registerChapter4DerivedRoles() {
   registerDerivedRole('fabric.casual.vanhoucke_slate', { parent: 'fabric.casual', color: '#7D8790', roughOffset: 0.04 });
 }
 
+function collectUniqueMaterials(obj) {
+  const mats = new Set();
+  if (!obj || typeof obj.traverse !== 'function') return mats;
+  obj.traverse(child => {
+    if (!child.isMesh || !child.material) return;
+    if (Array.isArray(child.material)) {
+      for (const m of child.material) {
+        if (m) mats.add(m);
+      }
+    } else {
+      mats.add(child.material);
+    }
+  });
+  return mats;
+}
+
+export function applyMaterialHighlight(obj, { colorHex, intensity }) {
+  if (!obj) return;
+  for (const mat of collectUniqueMaterials(obj)) {
+    if (!mat || !mat.emissive || typeof mat.emissive.getHex !== 'function') continue;
+    mat.userData = mat.userData || {};
+    if (mat.userData.__origEmissive === undefined) {
+      mat.userData.__origEmissive = mat.emissive.getHex();
+      mat.userData.__origEmissiveIntensity = mat.emissiveIntensity;
+    }
+    const isEmissiveRole =
+      mat.userData.emissive_level === 1 ||
+      mat.userData.emissive_level === 2 ||
+      Boolean(mat.emissiveMap);
+    const eligible =
+      !isEmissiveRole &&
+      (mat.userData.__origEmissive === 0 || mat.userData.__origEmissiveIntensity <= 0.1);
+    if (eligible) {
+      mat.emissive.set(colorHex);
+      mat.emissiveIntensity = intensity;
+    }
+  }
+}
+
+export function clearMaterialHighlight(obj) {
+  if (!obj) return;
+  for (const mat of collectUniqueMaterials(obj)) {
+    if (!mat || !mat.emissive || typeof mat.emissive.setHex !== 'function') continue;
+    if (mat.userData?.__origEmissive !== undefined) {
+      mat.emissive.setHex(mat.userData.__origEmissive);
+      mat.emissiveIntensity = mat.userData.__origEmissiveIntensity;
+      delete mat.userData.__origEmissive;
+      delete mat.userData.__origEmissiveIntensity;
+    }
+  }
+}
+
 export class ExperienceEngine {
   constructor(canvas, { captureMode = false, testMode = false, reducedMotion = false } = {}) {
     this.THREE = THREE;
@@ -106,6 +158,7 @@ export class ExperienceEngine {
       if (this.activeScene?.root) this.scene.remove(this.activeScene.root);
       this.interactables = [];
       this.focusIndex = -1;
+      if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
       this.hovered = null;
       this.renderInspectorTip(null);
       if (this.canvas) this.canvas.style.cursor = 'default';
@@ -216,20 +269,55 @@ export class ExperienceEngine {
           if (this.hovered) this.applyHoverHighlight(this.hovered.object, true);
           this.hands?.setHoverTarget(this.hovered?.object || null, this.hovered?.gesture || 'press', { side: this.hovered?.handSide || 'auto' });
         }
+        this.canvas.style.cursor = postHit ? 'pointer' : 'default';
         this.renderInspectorTip(postHit, 'pointer');
+      } else {
+        if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
+        this.hovered = null;
+        this.hands?.setHoverTarget(null);
+        this.canvas.style.cursor = 'default';
+        this.renderInspectorTip(null, 'pointer');
       }
     });
 
     window.addEventListener('keydown', e => {
       if (document.body.classList.contains('drawer-open')) return;
+      if (e.key === 'Escape') {
+        if (this.focusIndex >= 0 || this.hovered) {
+          this.focusIndex = -1;
+          if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
+          this.hovered = null;
+          this.hands?.setHoverTarget(null);
+          this.renderInspectorTip(null, 'keyboard');
+        }
+        return;
+      }
       const visibleItems = this.getVisibleInteractables();
       if (!visibleItems.length) return;
-      const onButton = document.activeElement?.tagName === 'BUTTON';
+      const activeEl = document.activeElement;
+      const interactiveTags = new Set(['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA']);
+      const explicitTabAttr = activeEl && typeof activeEl.getAttribute === 'function'
+        ? activeEl.getAttribute('tabindex')
+        : null;
+      const hasExplicitNonNegTabIndex =
+        explicitTabAttr !== null &&
+        explicitTabAttr !== '' &&
+        Number.isFinite(Number(explicitTabAttr)) &&
+        Number(explicitTabAttr) >= 0;
+      const onInteractiveDom = Boolean(
+        activeEl &&
+        activeEl !== document.body &&
+        activeEl !== document.documentElement &&
+        activeEl !== this.canvas &&
+        (interactiveTags.has(activeEl.tagName) ||
+          (typeof activeEl.tabIndex === 'number' && activeEl.tabIndex >= 0) ||
+          hasExplicitNonNegTabIndex)
+      );
       if (e.key === 'Tab') {
-        if (onButton) return;
+        if (onInteractiveDom) return;
         // Cycle cleanly through 3D interactables, then release Tab at the ends so keyboard-only users can always reach top HUD buttons!
         if (e.shiftKey) {
-          if (this.focusIndex <= 0) {
+          if (this.focusIndex === 0) {
             this.focusIndex = -1;
             if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
             this.hovered = null;
@@ -238,7 +326,9 @@ export class ExperienceEngine {
             return;
           }
           e.preventDefault();
-          this.focusIndex = (this.focusIndex - 1) % visibleItems.length;
+          this.focusIndex = this.focusIndex < 0
+            ? visibleItems.length - 1
+            : (this.focusIndex - 1) % visibleItems.length;
           this.announceFocus(visibleItems);
         } else {
           if (this.focusIndex >= visibleItems.length - 1) {
@@ -254,17 +344,17 @@ export class ExperienceEngine {
           this.announceFocus(visibleItems);
         }
       } else if (e.key === 'ArrowRight') {
-        if (onButton) return;
+        if (onInteractiveDom) return;
         e.preventDefault();
         this.focusIndex = (this.focusIndex + 1) % visibleItems.length;
         this.announceFocus(visibleItems);
       } else if (e.key === 'ArrowLeft') {
-        if (onButton) return;
+        if (onInteractiveDom) return;
         e.preventDefault();
         this.focusIndex = this.focusIndex <= 0 ? visibleItems.length - 1 : (this.focusIndex - 1) % visibleItems.length;
         this.announceFocus(visibleItems);
       } else if (e.key === 'Enter' || e.key === ' ') {
-        if (onButton || this.focusIndex < 0) return;
+        if (onInteractiveDom || this.focusIndex < 0) return;
         e.preventDefault();
         const item = visibleItems[this.focusIndex % visibleItems.length];
         if (item) {
@@ -273,6 +363,7 @@ export class ExperienceEngine {
           if (this.onHudUpdate) this.onHudUpdate();
           const nextVisible = this.getVisibleInteractables();
           if (nextVisible.includes(item)) {
+            this.focusIndex = nextVisible.indexOf(item);
             this.renderInspectorTip(item, 'keyboard');
           } else {
             this.focusIndex = -1;
@@ -286,15 +377,17 @@ export class ExperienceEngine {
     });
   }
 
+  _isObjectVisible(obj) {
+    let cur = obj;
+    while (cur) {
+      if (cur.visible === false) return false;
+      cur = cur.parent;
+    }
+    return true;
+  }
+
   getVisibleInteractables() {
-    return this.interactables.filter(i => {
-      let cur = i.object;
-      while (cur) {
-        if (cur.visible === false) return false;
-        cur = cur.parent;
-      }
-      return true;
-    });
+    return this.interactables.filter(i => this._isObjectVisible(i.object));
   }
 
   setPrimaryCue(obj) {
@@ -306,47 +399,20 @@ export class ExperienceEngine {
 
   applyCuePulse(dt) {
     if (!this.primaryCueObj || this.hovered?.object === this.primaryCueObj) return;
-    if (this.primaryCueObj.visible === false) return;
+    if (!this._isObjectVisible(this.primaryCueObj)) return;
     this.cueTime += dt;
     const pulse = this.reducedMotion ? 0.14 : (0.08 + 0.10 * (0.5 + 0.5 * Math.sin(this.cueTime * 3.0)));
-    this.primaryCueObj.traverse(child => {
-      if (!child.isMesh || !child.material || Array.isArray(child.material)) return;
-      const mat = child.material;
-      if (!('emissive' in mat)) return;
-      if (child.userData.__origEmissive === undefined) {
-        child.userData.__origEmissive = mat.emissive.getHex();
-        child.userData.__origEmissiveIntensity = mat.emissiveIntensity;
-      }
-      if (child.userData.__origEmissiveIntensity <= 0.1) {
-        mat.emissive.set('#6E5B3B');
-        mat.emissiveIntensity = pulse;
-      }
-    });
+    applyMaterialHighlight(this.primaryCueObj, { colorHex: '#6E5B3B', intensity: pulse });
   }
 
   applyHoverHighlight(obj, active) {
     if (!obj) return;
     // Restrained archival hover highlight (warm micro-sheen, zero neon; cleanly restores original emissive!)
-    obj.traverse(child => {
-      if (!child.isMesh || !child.material || Array.isArray(child.material)) return;
-      const mat = child.material;
-      if (!('emissive' in mat)) return;
-      if (active) {
-        if (child.userData.__origEmissive === undefined) {
-          child.userData.__origEmissive = mat.emissive.getHex();
-          child.userData.__origEmissiveIntensity = mat.emissiveIntensity;
-        }
-        if (child.userData.__origEmissiveIntensity <= 0.1) {
-          mat.emissive.set('#4A4236');
-          mat.emissiveIntensity = 0.22;
-        }
-      } else if (child.userData.__origEmissive !== undefined) {
-        mat.emissive.setHex(child.userData.__origEmissive);
-        mat.emissiveIntensity = child.userData.__origEmissiveIntensity;
-        delete child.userData.__origEmissive;
-        delete child.userData.__origEmissiveIntensity;
-      }
-    });
+    if (active) {
+      applyMaterialHighlight(obj, { colorHex: '#4A4236', intensity: 0.22 });
+    } else {
+      clearMaterialHighlight(obj);
+    }
   }
 
   renderInspectorTip(item, mode = 'pointer') {
@@ -384,15 +450,7 @@ export class ExperienceEngine {
   pickInteractable() {
     this.raycaster.setFromCamera(this.pointer, this.camera);
     // Filter out hidden interactables (e.g. phase2009 vs phase2010 or unlocked cards!)
-    const isEffectivelyVisible = o => {
-      let cur = o;
-      while (cur) {
-        if (cur.visible === false) return false;
-        cur = cur.parent;
-      }
-      return true;
-    };
-    const targets = this.interactables.filter(i => isEffectivelyVisible(i.object)).map(i => i.object);
+    const targets = this.interactables.filter(i => this._isObjectVisible(i.object)).map(i => i.object);
     const hits = this.raycaster.intersectObjects(targets, true);
     if (!hits.length) return null;
     let obj = hits[0].object;

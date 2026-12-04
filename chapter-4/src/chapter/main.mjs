@@ -1,5 +1,6 @@
 // app/src/chapter/main.mjs — Chapter 4 BREAKTHROUGH 3D Experience Entry Point
 import { ExperienceEngine } from '../runtime/engine.mjs';
+import { preloadChapterModels, getModelRegistryStatus } from '../runtime/gltf-role-loader.mjs';
 import { buildWhistlerScene, buildFollowupScene } from './scenes/whistler-followup.mjs';
 import { buildRedmondScene } from './scenes/redmond.mjs';
 import { buildMontrealScene } from './scenes/montreal.mjs';
@@ -219,6 +220,7 @@ document.querySelectorAll('[data-jump-scene]').forEach(btn => {
   btn.addEventListener('click', () => engine.switchScene(btn.dataset.jumpScene));
 });
 
+await preloadChapterModels();
 engine.switchScene(initialScene, { immediate: true });
 
 // LOOP.md 10.4: window.__gm exists ONLY in ?test=1 or ?capture=1, NEVER in ?playtest=1 or normal mode
@@ -235,6 +237,7 @@ if ((testMode || captureMode) && !playtestMode) {
       data: engine.activeScene?.getState?.(),
       hands: engine.hands?.getState?.(),
       render: engine.getRenderStats(),
+      models: getModelRegistryStatus(),
       interactables: engine.interactables.map(x => ({ id: x.id, name: x.name, label: x.label, gesture: x.gesture }))
     }),
     objects: () => engine.getSemanticObjects(),

@@ -16,6 +16,12 @@ export function buildWhistlerScene(engine) {
   const era = 'C';
   const root = createSemanticShell(THREE, 'scene.whistler', { era });
   const rig = createLightRig(THREE, root, 'conference_hall', era);
+  rig.key.intensity *= 1.45;
+  rig.hemi.intensity *= 3.35;
+  rig.deskPool.intensity *= 0.90;
+  for (const ch of rig.rigGroup.children) {
+    if (ch.isDirectionalLight && ch !== rig.key) ch.intensity *= 2.90;
+  }
   const { group: room, deskY, refs } = buildRoomShell(THREE, {
     era,
     architecture: 'hotel_conference',
@@ -383,7 +389,7 @@ export function buildFollowupScene(engine) {
     cardMat: slotMat, baseRole: 'metal.painted_steel'
   });
   slotShell.position.set(0.49, deskY, -0.06);
-  slotShell.userData.handAnchorLocal = new THREE.Vector3(0.088, 0.036, 0.022);
+  slotShell.userData.handAnchorLocal = new THREE.Vector3(0.128, 0.032, 0.042);
   slotShell.visible = false;
   root.add(slotShell);
 
@@ -491,7 +497,7 @@ export function buildFollowupScene(engine) {
   if (refs.lamp) {
     engine.registerInteractable(refs.lamp, {
       id: 'followup.toggle_lamp',
-      name: '书桌银行家台灯',
+      name: '书桌摇臂台灯',
       label: '切换书桌暖光照明',
       onActivate: () => {
         const on = refs.lamp.userData.toggle();
@@ -499,7 +505,7 @@ export function buildFollowupScene(engine) {
         state.interactions++;
         rig.deskPool.intensity = on ? baseDeskPoolIntensity : 0.0;
         engine.audio.playCue('switch_click');
-        state.subtitle = on ? '咔哒——银行家台灯亮起。' : '咔哒——关闭台灯，仅余窗外冷光。';
+        state.subtitle = on ? '咔哒——摇臂台灯亮起。' : '咔哒——关闭台灯，仅余窗外冷光。';
       }
     });
   }

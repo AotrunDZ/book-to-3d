@@ -429,8 +429,8 @@ export class FirstPersonHandsRig {
     }
     // Wide desk shot: wrists grounded cleanly on desktop OUTSIDE bottom subtitle HUD borders with clear cuff/sleeve reveal!
     return {
-      pos: new this.THREE.Vector3(side * 0.354, -0.212, -0.605),
-      shoulder: new this.THREE.Vector3(side * 0.56, -0.44, -0.08),
+      pos: new this.THREE.Vector3(side * 0.376, -0.220, -0.585),
+      shoulder: new this.THREE.Vector3(side * 0.57, -0.45, -0.07),
       wristFlex: new this.THREE.Euler(-0.08, side * 0.05, side * -0.06),
       scale: 0.84
     };
@@ -561,7 +561,7 @@ export class FirstPersonHandsRig {
 
     // 1. Add TRUE WORLD +Y surface clearance BEFORE camera projection so fingertips rest ON TOP OF props at ANY camera pitch!
     const worldLift = {
-      press: 0.014,
+      press: 0.011,
       place: 0.015,
       flip: 0.016,
       open: 0.016,
@@ -610,11 +610,25 @@ export class FirstPersonHandsRig {
       pickup: { x: innerSign * 0.012, y: -0.008, dist: 0.106 }
     }[gesture] || { x: innerSign * 0.024, y: -0.008, dist: 0.122 };
 
+    // Shift shoulder laterally by the same offset as wrist so wrist -> shoulder stays parallel to contactLocal -> origShoulder,
+    // then run a 2-pass basis refinement around (wrist, shoulder) so _applyJointPoses hits contactLocal with zero lateral drift.
+    shoulder.addScaledVector(xAxis, -tipSpec.x);
+    shoulder.x = clamp(shoulder.x, -0.56, 0.56);
+
     const wrist = contactLocal.clone()
       .addScaledVector(zAxis, tipSpec.dist)
       .addScaledVector(xAxis, -tipSpec.x)
       .addScaledVector(yAxis, -tipSpec.y);
     wrist.z = Math.min(-0.24, wrist.z);
+
+    for (let pass = 0; pass < 2; pass++) {
+      this._computeArmBasis(wrist, shoulder, sideNum, xAxis, yAxis, zAxis);
+      wrist.copy(contactLocal)
+        .addScaledVector(zAxis, tipSpec.dist)
+        .addScaledVector(xAxis, -tipSpec.x)
+        .addScaledVector(yAxis, -tipSpec.y);
+      wrist.z = Math.min(-0.24, wrist.z);
+    }
 
     return { wrist, shoulder };
   }

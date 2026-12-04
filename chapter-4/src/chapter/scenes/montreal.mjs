@@ -280,7 +280,7 @@ export function buildMontrealScene(engine) {
           // Smooth insert push-in showing BOTH alignment tray AND right-side VOICE/VIDEO archival boxes + docks clearly!
           state.shot = 'tray_insert';
           engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -42, distance_m: 0.90, roll_deg: 0 }, {
-            pos: [0.15, 1.42, 0.72], lookAt: [0.15, deskY + 0.02, 0.01]
+            pos: [0.18, 1.42, 0.72], lookAt: [0.18, deskY + 0.02, 0.01]
           });
           if (m.manual.edits === m.machine.edits) {
             state.alignedOnce = true;

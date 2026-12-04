@@ -83,31 +83,50 @@ export function buildRedmondScene(engine) {
     posture: 'stand_desk',
     hairStyle: 'swept'
   });
-  // C14-compliant instance silhouette polish: hide suit lapels/collar tabs on casual crewneck sweater & bridge wrists seamlessly into cuffs!
+  // C14-compliant instance silhouette polish: hide suit lapels/collar tabs on casual crewneck sweater & bridge wrists seamlessly into knitted ribbed cuffs!
+  const hiddenCuffPoses = [];
   for (const ch of standFig.children) {
     if (ch.isMesh && ch.geometry?.type === 'ExtrudeGeometry') {
       ch.visible = false;
     } else if (ch.isMesh && ch.geometry?.type === 'CylinderGeometry' && ch.position.z > 0.06) {
       ch.visible = false;
+      if (ch.position.z > 0.15 && Math.abs(ch.position.x) > 0.08) {
+        hiddenCuffPoses.push({ pos: ch.position.clone(), quat: ch.quaternion.clone() });
+      }
     } else if (ch.isMesh && ch.geometry?.type === 'BoxGeometry' && ch.position.y > 1.25 && ch.position.z > 0.04) {
       ch.visible = false;
     }
   }
+  const sweaterCuffMat = createRoleMaterial(THREE, 'fabric.casual.dahl_cuff', 'C', { noProcedural: true });
+  for (const cp of hiddenCuffPoses) {
+    const cuffGroup = new THREE.Group();
+    cuffGroup.position.copy(cp.pos);
+    cuffGroup.quaternion.copy(cp.quat);
+    const ribTube = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.0365, 0.022, 20), sweaterCuffMat);
+    ribTube.castShadow = true;
+    cuffGroup.add(ribTube);
+    const ribBead = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.0042, 10, 22), sweaterCuffMat);
+    ribBead.rotation.x = Math.PI / 2;
+    ribBead.position.y = 0.010;
+    cuffGroup.add(ribBead);
+    standFig.add(cuffGroup);
+  }
   const hintonWristMat = createRoleMaterial(THREE, 'figure.skin', 'C', { paletteIndex: 0, noProcedural: true });
   for (const hg of [standFig.userData.leftHandGroup, standFig.userData.rightHandGroup]) {
     if (!hg) continue;
-    // Seat hand snugly against cuff & add continuous matte wrist bridge deep into cuff (ZERO side-profile desk gap!)
-    hg.position.z -= 0.018;
-    const bridgeGeo = new THREE.CylinderGeometry(0.021, 0.024, 0.046, 16);
+    // Seat hand snugly against knitted cuff with relaxed downward typing palm tilt & continuous matte wrist bridge!
+    hg.position.z -= 0.004;
+    hg.rotateX(0.22);
+    const bridgeGeo = new THREE.CylinderGeometry(0.020, 0.023, 0.048, 16);
     bridgeGeo.rotateX(Math.PI / 2);
     const bridge = new THREE.Mesh(bridgeGeo, hintonWristMat);
     bridge.scale.set(0.96, 0.62, 1.0);
-    bridge.position.set(0, 0.002, -0.014);
+    bridge.position.set(0, 0.002, -0.022);
     bridge.castShadow = true;
     hg.add(bridge);
   }
-  // TRUE p.63-64 side-by-side standing desk: Hinton stands cleanly outside front-left edge with BOTH hands connected & clear of Li Deng's right-half hands!
-  standFig.position.set(-0.52, -0.05, 0.44);
+  // TRUE p.63-64 side-by-side standing desk: Hinton stands cleanly outside front-left edge with BOTH hands near left keys & clear of Li Deng's right-half hands!
+  standFig.position.set(-0.46, -0.05, 0.39);
   standFig.rotation.y = 2.34;
   if (standFig.userData.headGroup) {
     standFig.userData.headGroup.rotation.y = -0.66;
