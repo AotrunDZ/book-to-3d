@@ -345,19 +345,20 @@ export function buildWhistlerScene(engine) {
         const nod = engine.reducedMotion ? 0 : Math.sin(state.nodPulse * Math.PI);
         if (colleague.userData.headGroup) colleague.userData.headGroup.rotation.x = 0.04 + nod * 0.16;
       }
+      const mesh = dictUnit.userData.screenMesh;
+      const base = dictUnit.userData.screenBasePos;
+      if (mesh && base) mesh.position.copy(base);
+      const baseEmissive = dictUnit.userData.screenBaseEmissive ?? 0.24;
       if (state.screenFlipPulse > 0) {
         state.screenFlipPulse = Math.max(0, state.screenFlipPulse - dt * 4.2);
-        const mesh = dictUnit.userData.screenMesh;
-        const base = dictUnit.userData.screenBasePos;
-        if (mesh && base) {
-          if (engine.reducedMotion) {
-            mesh.position.copy(base);
-          } else {
-            const p = state.screenFlipPulse;
-            mesh.position.y = base.y + Math.sin(p * Math.PI) * 0.008;
-            mesh.position.z = base.z - Math.sin(p * Math.PI) * 0.006;
-          }
+        const p = state.screenFlipPulse;
+        if (dictUnit.userData.screenMat) {
+          dictUnit.userData.screenMat.emissiveIntensity = (engine.reducedMotion || p <= 0)
+            ? baseEmissive
+            : baseEmissive - Math.sin(p * Math.PI) * 0.12;
         }
+      } else if (dictUnit.userData.screenMat && dictUnit.userData.screenMat.emissiveIntensity !== baseEmissive) {
+        dictUnit.userData.screenMat.emissiveIntensity = baseEmissive;
       }
     }
   };
@@ -406,6 +407,8 @@ export function buildFollowupScene(engine) {
     acousticChecked: false,
     acousticNoisy: false,
     invitePhoneInspected: false,
+    phonePickingUp: false,
+    phonePickupProgress: 0,
     lampOn: true,
     shot: 'work',
     interactions: 0,
@@ -491,19 +494,28 @@ export function buildFollowupScene(engine) {
   invitePhone.scale.setScalar(0.86);
   root.add(invitePhone);
 
+  function setInvitePhoneLcd(line1, line2) {
+    if (!invitePhone.userData.lcdMat) return;
+    const prevTex = invitePhone.userData.lcdMat.map;
+    const lcdTex = createWorldTextTexture(
+      THREE,
+      [line1, line2],
+      { typeRole: 'type.typewriter', era, width: 240, height: 96, bg: '#95ABA0', fg: '#161C19', fontSize: 19, padding: 14, border: false }
+    );
+    invitePhone.userData.lcdMat.map = lcdTex;
+    invitePhone.userData.lcdMat.emissiveMap = lcdTex;
+    invitePhone.userData.lcdMat.needsUpdate = true;
+    if (prevTex && prevTex !== lcdTex && typeof prevTex.dispose === 'function') prevTex.dispose();
+  }
+
   function refreshInvitePhone() {
     const ready = state.opened && state.flipped && state.acousticChecked;
-    if (invitePhone.userData.lcdMat) {
-      const lcdTex = createWorldTextTexture(
-        THREE,
-        ready ? ['TORONTO · HINTON', '2009 INVITE'] : ['STUDY LINE', 'STANDBY'],
-        { typeRole: 'type.typewriter', era, width: 240, height: 96, bg: '#95ABA0', fg: '#161C19', fontSize: 19, padding: 14, border: false }
-      );
-      invitePhone.userData.lcdMat.map = lcdTex;
-      invitePhone.userData.lcdMat.emissiveMap = lcdTex;
-      invitePhone.userData.lcdMat.needsUpdate = true;
+    if (state.invitePhoneInspected) {
+      setInvitePhoneLcd('TORONTO · HINTON', 'DIALING · 2009');
+    } else {
+      setInvitePhoneLcd(ready ? 'TORONTO · HINTON' : 'STUDY LINE', ready ? '2009 INVITE' : 'STANDBY');
     }
-    invitePhone.userData.setRinging?.(ready, 1.4);
+    invitePhone.userData.setRinging?.(ready && !state.invitePhoneInspected, 1.4);
   }
   refreshInvitePhone();
 
@@ -588,15 +600,22 @@ export function buildFollowupScene(engine) {
       if (!state.invitePhoneInspected) {
         state.invitePhoneInspected = true;
         state.shot = 'phone_insert';
-        invitePhone.userData.setOffHook?.(true);
+        setInvitePhoneLcd('TORONTO · HINTON', 'DIALING · 2009');
         invitePhone.userData.setRinging?.(false);
         engine.audio.playCue('phone_pickup');
+        if (engine.captureMode || engine.reducedMotion) {
+          state.phonePickupProgress = 1;
+          state.phonePickingUp = false;
+          invitePhone.userData.setOffHook?.(true);
+        } else {
+          state.phonePickingUp = true;
+          state.phonePickupProgress = 0.01;
+        }
         engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -36, distance_m: 0.76, roll_deg: 0 }, {
           pos: [0.46, 1.18, 0.74],
           lookAt: [0.54, deskY + 0.06, 0.28]
         });
-        engine.hands?.resetForScene();
-        state.subtitle = '致电多伦多邀请Hinton赴微软99号楼实测真实语音。再点电话启程雷德蒙德。';
+        state.subtitle = '拿起听筒致电多伦多，邀请Hinton赴微软99号楼实测。再点电话启程雷德蒙德。';
         return;
       }
       engine.audio.playCue('switch_click');
@@ -653,6 +672,14 @@ export function buildFollowupScene(engine) {
       };
     },
     getState: () => ({ ...state }),
-    update() {}
+    update(dt) {
+      if (state.phonePickingUp) {
+        state.phonePickupProgress = Math.min(1, state.phonePickupProgress + dt / 0.78);
+        invitePhone.userData.setHandsetPickupProgress?.(state.phonePickupProgress);
+        if (state.phonePickupProgress >= 1) {
+          state.phonePickingUp = false;
+        }
+      }
+    }
   };
 }

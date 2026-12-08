@@ -29,6 +29,7 @@ const elSubtitle = document.getElementById('hud-subtitle');
 const elActTag = document.getElementById('hud-act-tag');
 const elShotTag = document.getElementById('hud-shot-tag');
 const elDrawer = document.getElementById('info-drawer');
+const elCompleteBanner = document.getElementById('chapter-complete-banner');
 const elL1 = document.getElementById('drawer-l1');
 const elL2 = document.getElementById('drawer-l2');
 const btnInfo = document.getElementById('btn-info');
@@ -175,6 +176,7 @@ function syncHud() {
   elSubtitle.textContent = h.subtitle;
   if (elActTag) elActTag.textContent = h.actTag || h.sceneTitle;
   if (elShotTag) elShotTag.textContent = h.shotTag || '';
+  if (elCompleteBanner) elCompleteBanner.hidden = !Boolean(h.chapterComplete);
   elL1.textContent = h.l1;
   elL2.textContent = h.l2;
 
@@ -219,6 +221,8 @@ document.getElementById('btn-mute')?.addEventListener('click', e => {
 document.querySelectorAll('[data-jump-scene]').forEach(btn => {
   btn.addEventListener('click', () => engine.switchScene(btn.dataset.jumpScene));
 });
+document.getElementById('btn-complete-story')?.addEventListener('click', () => openDrawer('story'));
+document.getElementById('btn-complete-replay')?.addEventListener('click', () => engine.switchScene('whistler'));
 
 await preloadChapterModels();
 engine.switchScene(initialScene, { immediate: true });

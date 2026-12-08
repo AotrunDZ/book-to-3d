@@ -689,6 +689,8 @@ export function buildOfficeTelephone(THREE, era = 'D') {
   const ONHOOK_ROT = [0.0, 0.0, 0.0];
   const OFFHOOK_POS = [-0.172, 0.0232, -0.010];
   const OFFHOOK_ROT = [0.0, 0.16, 0.0];
+  const LIFT_POS = [-0.095, 0.225, 0.085];
+  const LIFT_ROT = [0.24, 0.14, -0.22];
 
   const handsetRestShadow = createContactShadow(THREE, 0.074, 0.218, 0.56);
   handsetRestShadow.position.set(OFFHOOK_POS[0], 0.0014, OFFHOOK_POS[2]);
@@ -705,6 +707,8 @@ export function buildOfficeTelephone(THREE, era = 'D') {
   shell.userData.handsetRestShadow = handsetRestShadow;
   shell.userData.ringLed = ringLed;
   shell.userData.handAnchorObj = handsetNode;
+  shell.userData.ONHOOK_POS = ONHOOK_POS;
+  shell.userData.ONHOOK_ROT = ONHOOK_ROT;
   shell.userData.OFFHOOK_POS = OFFHOOK_POS;
   shell.userData.OFFHOOK_ROT = OFFHOOK_ROT;
   shell.userData.setOffHook = isOffHook => {
@@ -718,6 +722,47 @@ export function buildOfficeTelephone(THREE, era = 'D') {
     if (cordOff) cordOff.visible = isOffHook;
     if (hookPlunger) hookPlunger.position.y = hookPlungerBaseY + (isOffHook ? 0.009 : 0.0);
     handsetRestShadow.visible = isOffHook;
+  };
+  const smoothstep01 = x => {
+    const c = Math.max(0, Math.min(1, x));
+    return c * c * (3 - 2 * c);
+  };
+  const lerpVec3 = (a, b, k) => [
+    a[0] + (b[0] - a[0]) * k,
+    a[1] + (b[1] - a[1]) * k,
+    a[2] + (b[2] - a[2]) * k
+  ];
+  shell.userData.setHandsetPickupProgress = t => {
+    if (t <= 0) {
+      shell.userData.setOffHook(false);
+      return;
+    }
+    if (t >= 1) {
+      shell.userData.setOffHook(true);
+      return;
+    }
+    if (cordOn) cordOn.visible = false;
+    if (cordOff) cordOff.visible = true;
+    if (hookPlunger) hookPlunger.position.y = hookPlungerBaseY + 0.009;
+    if (t <= 0.55) {
+      const u = smoothstep01(t / 0.55);
+      const pos = lerpVec3(ONHOOK_POS, LIFT_POS, u);
+      const rot = lerpVec3(ONHOOK_ROT, LIFT_ROT, u);
+      if (handsetNode) {
+        handsetNode.position.set(pos[0], pos[1], pos[2]);
+        handsetNode.rotation.set(rot[0], rot[1], rot[2]);
+      }
+      handsetRestShadow.visible = false;
+    } else {
+      const v = smoothstep01((t - 0.55) / 0.45);
+      const pos = lerpVec3(LIFT_POS, OFFHOOK_POS, v);
+      const rot = lerpVec3(LIFT_ROT, OFFHOOK_ROT, v);
+      if (handsetNode) {
+        handsetNode.position.set(pos[0], pos[1], pos[2]);
+        handsetNode.rotation.set(rot[0], rot[1], rot[2]);
+      }
+      handsetRestShadow.visible = v > 0.85;
+    }
   };
   shell.userData.setRinging = (isRinging, pulseIntensity = 1.9) => {
     if (isRinging) {
@@ -1151,12 +1196,12 @@ export function createDictationScreenTexture(THREE, lines, opts = {}) {
   ctx.fillStyle = '#1F2A33';
   ctx.fillRect(0, 0, w, 54);
 
-  // Right page pill badge with 20px right margin
+  // Right page pill badge with 26px right margin
   ctx.font = '700 16px "Noto Sans SC", system-ui, sans-serif';
   const pillPadX = 14;
   const pillW = Math.ceil(ctx.measureText(pageLabel).width) + pillPadX * 2;
   const pillH = 30;
-  const pillX = w - pillW - 20;
+  const pillX = w - pillW - 26;
   const pillY = 12;
   const pillBg = mode === 1 ? '#E9B96E' : mode === 2 ? '#7CE6A2' : '#3C4C57';
   const pillFg = mode === 0 ? '#E8F0EE' : mode === 2 ? '#102418' : '#14171A';
@@ -1172,19 +1217,19 @@ export function createDictationScreenTexture(THREE, lines, opts = {}) {
   ctx.fillStyle = '#F2F7F5';
   ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText(titleText, 20, 35, pillX - 30);
+  ctx.fillText(titleText, 26, 35, pillX - 36);
 
   // Slim live mic VU meter bar (y=62..72)
   ctx.fillStyle = '#0D1418';
-  ctx.fillRect(20, 62, w - 40, 10);
+  ctx.fillRect(26, 62, w - 52, 10);
   ctx.strokeStyle = '#263842';
   ctx.lineWidth = 1;
-  ctx.strokeRect(20, 62, w - 40, 10);
+  ctx.strokeRect(26, 62, w - 52, 10);
   const vuSegs = 26;
-  const segW = (w - 48) / vuSegs;
+  const segW = (w - 60) / vuSegs;
   const activeVu = mode === 0 ? 0 : mode === 1 ? 19 : 21;
   for (let i = 0; i < vuSegs; i++) {
-    const sx = 24 + i * segW;
+    const sx = 30 + i * segW;
     if (i < activeVu) {
       ctx.fillStyle = i < 16 ? '#4EBA78' : i < 22 ? '#E8B25D' : '#E0523C';
     } else {
@@ -1194,9 +1239,9 @@ export function createDictationScreenTexture(THREE, lines, opts = {}) {
   }
 
   // Transcript box (#0D1418, y=80..186)
-  const boxX = 20;
+  const boxX = 26;
   const boxY = 80;
-  const boxW = w - 40;
+  const boxW = w - 52;
   const boxH = 106;
   ctx.fillStyle = '#0D1418';
   ctx.fillRect(boxX, boxY, boxW, boxH);
@@ -1284,11 +1329,11 @@ export function createDictationScreenTexture(THREE, lines, opts = {}) {
     ctx.fillStyle = '#FF9C8A';
     ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('2005 词准率：45%（错词多过对词）', 22, 228, w - 44);
+    ctx.fillText('2005 词准率：45%（错词多过对词）', 26, 228, w - 52);
 
-    const barX = 22;
+    const barX = 26;
     const barY = 246;
-    const barW = w - 44;
+    const barW = w - 52;
     const barH = 34;
     ctx.fillStyle = '#1B262C';
     ctx.fillRect(barX, barY, barW, barH);
@@ -1317,10 +1362,10 @@ export function createDictationScreenTexture(THREE, lines, opts = {}) {
     ctx.fillStyle = '#B8C9D1';
     ctx.font = '600 18px "Noto Sans SC", system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('错词仍多于对词（“dictation” 误识为 “deck”）', 22, 334, w - 44);
+    ctx.fillText('错词仍多于对词（“dictation” 误识为 “deck”）', 26, 334, w - 52);
   } else if (mode === 2) {
-    const barX = 96;
-    const barW = 278;
+    const barX = 98;
+    const barW = 266;
     const barH = 30;
     const row1Y = 208;
     const row2Y = 254;
@@ -1329,7 +1374,7 @@ export function createDictationScreenTexture(THREE, lines, opts = {}) {
     ctx.fillStyle = '#DCE8E2';
     ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('2005', 22, row1Y + 23);
+    ctx.fillText('2005', 26, row1Y + 23);
     ctx.fillStyle = '#1B262C';
     ctx.fillRect(barX, row1Y, barW, barH);
     ctx.fillStyle = '#D96857';
@@ -1344,7 +1389,7 @@ export function createDictationScreenTexture(THREE, lines, opts = {}) {
     // Row 2: 2008 (50%, +5% badge)
     ctx.fillStyle = '#DCE8E2';
     ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
-    ctx.fillText('2008', 22, row2Y + 23);
+    ctx.fillText('2008', 26, row2Y + 23);
     ctx.fillStyle = '#1B262C';
     ctx.fillRect(barX, row2Y, barW, barH);
     ctx.fillStyle = '#5CE08C';
@@ -1384,15 +1429,15 @@ export function createDictationScreenTexture(THREE, lines, opts = {}) {
     ctx.fillStyle = '#DCE8E2';
     ctx.font = '700 22px "Noto Sans SC", "Consolas", monospace';
     ctx.textAlign = 'left';
-    ctx.fillText('三年仅修对 “dictation”（+5个百分点）', 22, 330, w - 44);
+    ctx.fillText('三年仅修对 “dictation”（+5个百分点）', 26, 330, w - 52);
   } else {
     ctx.fillStyle = '#8DA3AE';
     ctx.font = '700 21px "Noto Sans SC", system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('待试测：2005 基线 vs 2008 传统听写', w * 0.5, 256, w - 48);
+    ctx.fillText('待试测：2005 基线 vs 2008 传统听写', w * 0.5, 256, w - 56);
     ctx.fillStyle = '#6A7F8A';
     ctx.font = '600 18px "Noto Sans SC", system-ui, sans-serif';
-    ctx.fillText('词准率 · 音频直连就绪', w * 0.5, 296, w - 48);
+    ctx.fillText('词准率 · 音频直连就绪', w * 0.5, 296, w - 56);
   }
 
   return configureCanvasTexture(THREE, new THREE.CanvasTexture(c));
@@ -2273,8 +2318,8 @@ export function buildDictationUnit(THREE, era = 'C') {
   }
 
   // Sloped readout screen/tape showing 2005 vs 2008 dictation accuracy
-  const screenMesh = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.004, 0.145), screenMat);
-  screenMesh.position.set(0.036, 0.044, 0.01);
+  const screenMesh = new THREE.Mesh(new THREE.BoxGeometry(0.182, 0.003, 0.138), screenMat);
+  screenMesh.position.set(0.035, 0.0432, 0.010);
   screenMesh.rotation.x = 0.28;
   shell.add(screenMesh);
 
@@ -2289,6 +2334,7 @@ export function buildDictationUnit(THREE, era = 'C') {
   shell.userData.screenMat = screenMat;
   shell.userData.screenMesh = screenMesh;
   shell.userData.screenBasePos = screenMesh.position.clone();
+  shell.userData.screenBaseEmissive = 0.24;
   shell.userData.recLed = recLed;
   shell.userData.handAnchorObj = recLed;
   return shell;

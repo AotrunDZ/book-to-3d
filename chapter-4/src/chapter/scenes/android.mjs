@@ -174,12 +174,14 @@ export function buildAndroidScene(engine) {
   function setPhoneLcd(line1, line2) {
     currentPhoneLcd = `${line1} | ${line2}`;
     if (!phoneShell.userData.lcdMat) return;
+    const prevTex = phoneShell.userData.lcdMat.map;
     const lcdTex = createWorldTextTexture(THREE, [line1, line2], {
       typeRole: 'type.typewriter', era, width: 240, height: 96, bg: '#95ABA0', fg: '#161C19', fontSize: 19, padding: 14, border: false
     });
     phoneShell.userData.lcdMat.map = lcdTex;
     phoneShell.userData.lcdMat.emissiveMap = lcdTex;
     phoneShell.userData.lcdMat.needsUpdate = true;
+    if (prevTex && prevTex !== lcdTex && typeof prevTex.dispose === 'function') prevTex.dispose();
   }
 
   function refreshNoiseChipScreen() {
@@ -195,10 +197,13 @@ export function buildAndroidScene(engine) {
       `旧系统：“${oldHyp}” (错${oldErr}%)`,
       `新网络：“${newHyp}” (${on ? '基准' : '无芯片差值≈0'})`
     ];
-    noiseChipUnit.userData.screenMat.map = createWorldTextTexture(THREE, lines, {
+    const prevTex = noiseChipUnit.userData.screenMat.map;
+    const nextTex = createWorldTextTexture(THREE, lines, {
       typeRole: 'type.typewriter', era, width: 360, height: 174, bg: '#EFEBE0', fg: '#14110E', accent: on ? '#1C3C61' : '#24583B', fontSize: 22, padding: 12
     });
+    noiseChipUnit.userData.screenMat.map = nextTex;
     noiseChipUnit.userData.screenMat.needsUpdate = true;
+    if (prevTex && prevTex !== nextTex && typeof prevTex.dispose === 'function') prevTex.dispose();
     noiseChipUnit.userData.updateSwitchState?.(on);
   }
   refreshNoiseChipScreen();
@@ -224,10 +229,16 @@ export function buildAndroidScene(engine) {
     };
     // Once fastAcc passes AND player explores other contrast quadrants, pin the passing fastAcc receipt on the left clipboard so pass evidence stays clearly visible!
     const pinPassedLeft = Boolean(state.passedRun && state.rightRun && !(state.rightRun.timePass && state.rightRun.accuracyPass));
-    leftMat.map = drawReceipt(pinPassedLeft ? state.passedRun : state.leftRun, pinPassedLeft ? '左夹 · 达标对照 ✓' : '左夹 · 首张回条');
+    const prevLeft = leftMat.map;
+    const nextLeft = drawReceipt(pinPassedLeft ? state.passedRun : state.leftRun, pinPassedLeft ? '左夹 · 达标对照 ✓' : '左夹 · 首张回条');
+    leftMat.map = nextLeft;
     leftMat.needsUpdate = true;
-    rightMat.map = drawReceipt(state.rightRun, '右夹 · 并列回条');
+    if (prevLeft && prevLeft !== nextLeft && typeof prevLeft.dispose === 'function') prevLeft.dispose();
+    const prevRight = rightMat.map;
+    const nextRight = drawReceipt(state.rightRun, '右夹 · 并列回条');
+    rightMat.map = nextRight;
     rightMat.needsUpdate = true;
+    if (prevRight && prevRight !== nextRight && typeof prevRight.dispose === 'function') prevRight.dispose();
 
     for (const k of qKeys) {
       const active = Boolean(state.quadrants[k]);
@@ -434,10 +445,11 @@ export function buildAndroidScene(engine) {
       state.epilogueStage = 'realized';
       state.shotStage = 'realized';
       engine.audio.playCue(state.noiseChipOn ? 'switch_click' : 'rack_hum');
+      setPhoneLcd('CHAPTER 04', 'COMPLETE · END');
       refreshNoiseChipScreen();
       engine.emit('android.noise_chip_tested', { on: state.noiseChipOn });
       state.subtitle = !state.noiseChipOn
-        ? '对照显示关闭芯片后新网仍听清！从惠斯勒怀疑到学会抗噪，可阅右上史料。'
+        ? '对照显示关闭芯片后新网仍听清！第四章《突破》体验完结，可阅史料或重温。'
         : '芯片重新开启。再拨一次关闭芯片，对比旧系统与新网络在杂音中的反差。';
       refreshCue();
     }
@@ -475,11 +487,17 @@ export function buildAndroidScene(engine) {
         actTag: '第五幕 · 实时门槛与回响',
         shotTag: shotMap[state.shotStage] || shotMap.standby,
         subtitle: state.subtitle,
+        chapterComplete: state.epilogueStage === 'realized',
         l1: `当前配置：${state.optimized ? '联合优化(模拟0.32s)' : '原型直连(模拟3.2s，慢10倍)'} × ${state.lowErrorModel ? '新模型(18%)' : '旧基线(23%)'} | 教学阈值：错词 ≤20% 且耗时 ≤0.5s | 已测象限：${Object.values(state.quadrants).filter(Boolean).length}/4`,
         l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 70 页。Google 得知微软与 IBM 也在推进同类技术而力争抢先，Vanhoucke 团队与加州总部新建深度学习实验室（含另一位 Hinton 门生）在不到六个月内静默推上全球 Android 在线语音服务。0.5s、≤20%、3.2s/0.32s 与降噪芯片对照词串均为依据 p.70（原型慢约十倍；供应商致电称芯片不再提升准确率、新网络在芯片无法清噪处尤为有效）的教学重构；电话仅用铃声与字幕转述，无拟声人声。'
       };
     },
-    getState: () => ({ ...state, noiseChipVisible: noiseChipUnit.visible, phoneLcd: currentPhoneLcd }),
+    getState: () => ({
+      ...state,
+      noiseChipVisible: noiseChipUnit.visible,
+      phoneLcd: currentPhoneLcd,
+      chapterComplete: state.epilogueStage === 'realized'
+    }),
     update(dt) {
       if (Math.abs(state.slipProgress - state.slipTarget) > 0.005) {
         state.slipProgress += (state.slipTarget - state.slipProgress) * Math.min(1, dt * 3.5);

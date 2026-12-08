@@ -70,9 +70,10 @@ export function buildRedmondScene(engine) {
     corridorDriveInspected: false,
     coTypePulse: 0,
     coTypeTurn: 0,
-    npcTypingTimer: 0,
+    typingActor: 'hinton', // 'hinton' | 'deng' | 'hinton_reply' | 'waiting' | 'done'
+    dengTypingTimer: 0,
+    hintonReplyTimer: 0,
     npcPendingReply: false,
-    hintonReplyAnim: 0,
     authorTag: '✎ Hinton 执笔中',
     thermalAnimProgress: 1,
     thermalAnimRunning: false,
@@ -464,10 +465,12 @@ export function buildRedmondScene(engine) {
     phasePrinter.visible = isPrinter;
 
     if (next === '2009_standing') {
+      state.typingActor = state.matlabChecked ? 'done' : 'hinton';
+      state.dengTypingTimer = 0;
+      state.hintonReplyTimer = 0;
+      state.npcPendingReply = false;
       if (!state.matlabChecked) {
         state.coTypeTurn = 0;
-        state.npcTypingTimer = 0;
-        state.npcPendingReply = false;
         state.authorTag = '✎ Hinton 执笔中';
         matlabVisibleCount = 3;
         renderMatlabScreen();
@@ -515,6 +518,10 @@ export function buildRedmondScene(engine) {
   }
 
   function runMatlabPrototype(source = 'keyboard') {
+    const immediate = Boolean(engine.captureMode || engine.reducedMotion);
+    if (!immediate && (state.typingActor === 'deng' || state.typingActor === 'hinton_reply')) {
+      return;
+    }
     state.keyBursts++;
     state.coTypePulse = 1.0;
     if (source === 'keyboard') {
@@ -527,18 +534,21 @@ export function buildRedmondScene(engine) {
     if (state.coTypeTurn >= 3) return;
 
     state.coTypeTurn = Math.min(3, state.coTypeTurn + 1);
-    const immediate = Boolean(engine.captureMode || engine.reducedMotion);
     if (state.coTypeTurn === 1) {
       if (immediate) {
         matlabVisibleCount = 6;
-        state.npcTypingTimer = 0;
+        state.typingActor = 'waiting';
+        state.dengTypingTimer = 0;
+        state.hintonReplyTimer = 0;
         state.npcPendingReply = false;
-        state.authorTag = '✎ Hinton 接力补写';
+        state.authorTag = '✎ Hinton 已接力，轮到 Deng';
       } else {
         matlabVisibleCount = 5;
-        state.npcTypingTimer = 0.48;
+        state.typingActor = 'deng';
+        state.dengTypingTimer = 0.86;
+        state.hintonReplyTimer = 0;
         state.npcPendingReply = true;
-        state.authorTag = '✎ Deng 插手同敲';
+        state.authorTag = '✎ Deng 插手敲代码中';
       }
       renderMatlabScreen();
       engine.emit('redmond.cotype_turn', { turn: 1 });
@@ -546,24 +556,30 @@ export function buildRedmondScene(engine) {
     } else if (state.coTypeTurn === 2) {
       if (immediate) {
         matlabVisibleCount = 9;
-        state.npcTypingTimer = 0;
+        state.typingActor = 'waiting';
+        state.dengTypingTimer = 0;
+        state.hintonReplyTimer = 0;
         state.npcPendingReply = false;
-        state.authorTag = '✎ Hinton 接力补写';
+        state.authorTag = '✎ Hinton 已接力，轮到 Deng';
       } else {
         matlabVisibleCount = 8;
-        state.npcTypingTimer = 0.48;
+        state.typingActor = 'deng';
+        state.dengTypingTimer = 0.86;
+        state.hintonReplyTimer = 0;
         state.npcPendingReply = true;
-        state.authorTag = '✎ Deng 插手同敲';
+        state.authorTag = '✎ Deng 插手敲代码中';
       }
       renderMatlabScreen();
       engine.emit('redmond.cotype_turn', { turn: 2 });
       state.subtitle = '我顺势补上音素对齐接口，Hinton接力补齐反向传播微调（2/3）。再敲键盘运行原型。';
     } else {
       matlabVisibleCount = 10;
-      state.npcTypingTimer = 0;
-      state.npcPendingReply = false;
       state.matlabChecked = true;
-      state.authorTag = '✓ 原型运行完成';
+      state.dengTypingTimer = immediate ? 0 : 0.86;
+      state.hintonReplyTimer = 0;
+      state.npcPendingReply = false;
+      state.typingActor = immediate ? 'done' : 'deng';
+      state.authorTag = immediate ? '✓ 原型运行完成' : '✓ Deng 运行原型中';
       gpuCardSample.visible = true;
       renderMatlabScreen();
       engine.emit('redmond.matlab_checked', { turn: 3 });
@@ -960,32 +976,42 @@ export function buildRedmondScene(engine) {
     },
     getState: () => ({
       ...state,
+      hintonIsTyping: state.typingActor === 'hinton' || state.typingActor === 'hinton_reply',
       hintonHasArms: Boolean(standFig.userData.armLeft && standFig.userData.armRight)
     }),
     update(dt) {
       state.typeTime += dt;
       const syncTime = engine.hands?.time ?? state.typeTime;
       if (state.subphase === '2009_standing') {
-        if (state.npcPendingReply) {
-          if (engine.captureMode || engine.reducedMotion) {
-            state.npcTypingTimer = 0;
-          } else {
-            state.npcTypingTimer = Math.max(0, state.npcTypingTimer - dt);
+        if (state.typingActor === 'deng') {
+          state.dengTypingTimer = Math.max(0, state.dengTypingTimer - dt);
+          if (state.dengTypingTimer <= 0) {
+            if (state.npcPendingReply) {
+              state.npcPendingReply = false;
+              state.typingActor = 'hinton_reply';
+              state.hintonReplyTimer = 0.85;
+              if (state.coTypeTurn === 1) matlabVisibleCount = 6;
+              else if (state.coTypeTurn === 2) matlabVisibleCount = 9;
+              state.authorTag = '✎ Hinton 接力补写中';
+              state.coTypePulse = 0.7;
+              engine.audio.playCue('key_clack');
+              renderMatlabScreen();
+              engine.onHudUpdate?.();
+            } else if (state.matlabChecked) {
+              state.typingActor = 'done';
+              state.authorTag = '✓ 原型运行完成';
+              renderMatlabScreen();
+              engine.onHudUpdate?.();
+            }
           }
-          if (state.npcTypingTimer <= 0) {
-            state.npcPendingReply = false;
-            if (state.coTypeTurn === 1) matlabVisibleCount = 6;
-            else if (state.coTypeTurn === 2) matlabVisibleCount = 9;
-            state.authorTag = '✎ Hinton 接力补写';
-            state.coTypePulse = 0.7;
-            state.hintonReplyAnim = 0.55;
-            state.kbPulse = Math.max(state.kbPulse, 0.65);
-            engine.audio.playCue('key_clack');
+        } else if (state.typingActor === 'hinton_reply') {
+          state.hintonReplyTimer = Math.max(0, state.hintonReplyTimer - dt);
+          if (state.hintonReplyTimer <= 0) {
+            state.typingActor = 'waiting';
+            state.authorTag = '✎ 轮到 Deng 接手';
             renderMatlabScreen();
+            engine.onHudUpdate?.();
           }
-        }
-        if (state.hintonReplyAnim > 0) {
-          state.hintonReplyAnim = Math.max(0, state.hintonReplyAnim - dt);
         }
         const breath = engine.reducedMotion ? 0 : Math.sin(state.typeTime * 1.8);
         standFig.position.y = standBaseY + breath * 0.003;
@@ -998,31 +1024,37 @@ export function buildRedmondScene(engine) {
         if (standFig.userData.headGroup) {
           standFig.userData.headGroup.rotation.x = hintonHeadBaseX + headNod;
         }
-        const hintonIsTyping = !state.matlabChecked && (state.coTypeTurn === 0 || state.npcPendingReply || state.hintonReplyAnim > 0);
+        const hintonIsTyping = state.typingActor === 'hinton' || state.typingActor === 'hinton_reply';
         const armLeft = standFig.userData.armLeft;
         const armRight = standFig.userData.armRight;
         if (armLeft && armRight) {
           if (hintonIsTyping && !engine.reducedMotion) {
-            armLeft.rotation.x = Math.sin(syncTime * 13.5) * 0.055;
-            armRight.rotation.x = Math.sin(syncTime * 13.5 + Math.PI) * 0.055;
-            armLeft.rotation.z = Math.sin(syncTime * 6.7) * 0.02;
-            armRight.rotation.z = -Math.sin(syncTime * 6.7) * 0.02;
+            const reach = Math.min(1, dt * 10);
+            const targetLx = 0.02 + Math.sin(syncTime * 13.5) * 0.055;
+            const targetRx = 0.02 + Math.sin(syncTime * 13.5 + Math.PI) * 0.055;
+            const targetLz = Math.sin(syncTime * 6.7) * 0.02;
+            const targetRz = -Math.sin(syncTime * 6.7) * 0.02;
+            armLeft.rotation.x += (targetLx - armLeft.rotation.x) * reach;
+            armRight.rotation.x += (targetRx - armRight.rotation.x) * reach;
+            armLeft.rotation.z += (targetLz - armLeft.rotation.z) * reach;
+            armRight.rotation.z += (targetRz - armRight.rotation.z) * reach;
           } else {
-            const relax = engine.reducedMotion ? 1 : Math.min(1, dt * 8);
-            armLeft.rotation.x += (-0.08 - armLeft.rotation.x) * relax;
-            armRight.rotation.x += (-0.08 - armRight.rotation.x) * relax;
-            armLeft.rotation.z += (0 - armLeft.rotation.z) * relax;
-            armRight.rotation.z += (0 - armRight.rotation.z) * relax;
+            const relax = (engine.captureMode || engine.reducedMotion) ? 1 : Math.min(1, dt * 10);
+            armLeft.rotation.x += (0.62 - armLeft.rotation.x) * relax;
+            armRight.rotation.x += (0.62 - armRight.rotation.x) * relax;
+            armLeft.rotation.z += (0.14 - armLeft.rotation.z) * relax;
+            armRight.rotation.z += (-0.14 - armRight.rotation.z) * relax;
           }
         }
       }
       if (state.kbPulse > 0) {
         state.kbPulse = Math.max(0, state.kbPulse - dt * 0.95);
       }
-      const hintonIsTyping = !state.matlabChecked && (state.coTypeTurn === 0 || state.npcPendingReply || state.hintonReplyAnim > 0);
+      const hintonIsTyping = state.typingActor === 'hinton' || state.typingActor === 'hinton_reply';
+      const dengIsTyping = state.typingActor === 'deng';
       if (state.subphase === '2009_standing' && !engine.reducedMotion) {
-        if (state.kbPulse > 0.05) {
-          kbShell.userData.animateTyping?.(syncTime, Math.max(hintonIsTyping ? 0.85 : 0, state.kbPulse), 'all');
+        if (dengIsTyping) {
+          kbShell.userData.animateTyping?.(syncTime, Math.max(0.4, state.kbPulse), 'right');
         } else if (hintonIsTyping) {
           kbShell.userData.animateTyping?.(syncTime, 0.85, 'left');
         } else {
