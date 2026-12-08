@@ -14,7 +14,8 @@ import {
   buildMechanicalKeyboard,
   buildDesktopMouse,
   buildToggleSwitch,
-  buildModelTransferDrive
+  buildModelTransferDrive,
+  createSshTerminalTexture
 } from '../props.mjs';
 
 const SAMPLES = [
@@ -76,6 +77,7 @@ export function buildMontrealScene(engine) {
     selectedFolder: null, // 'voice' | 'video' | null
     pairedVoice: false,
     pairedVideo: false,
+    driveInspected: false,
     lastMismatch: null,
     shot: 'work',
     lampOn: true,
@@ -88,10 +90,7 @@ export function buildMontrealScene(engine) {
   };
   const baseDeskPoolIntensity = rig.deskPool.intensity;
 
-  const monitorTexOpts = {
-    typeRole: 'type.typewriter', era, width: 640, height: 430, bg: '#1D2225', fg: '#DCEAE0', accent: '#6BE08A', fontSize: 29, padding: 36
-  };
-  const monShell = buildLcdMonitor(THREE, era, createWorldTextTexture(THREE, REMOTE_STAGES[0].lines, monitorTexOpts));
+  const monShell = buildLcdMonitor(THREE, era, createSshTerminalTexture(THREE, { stage: 0, allDone: false }));
   monShell.position.set(-0.44, deskY, -0.20);
   monShell.rotation.y = 0.20;
   root.add(monShell);
@@ -187,7 +186,7 @@ export function buildMontrealScene(engine) {
   const nextTransferDrive = buildModelTransferDrive(THREE, {
     id: 's3.next_bag_android',
     era,
-    title: 'MODEL · 18%',
+    title: 'REMOTE · 18%',
     subtitle: 'TO VANHOUCKE'
   });
   nextTransferDrive.position.set(-0.62, deskY, 0.16);
@@ -221,15 +220,13 @@ export function buildMontrealScene(engine) {
   }
 
   function renderMonitor() {
-    const st = REMOTE_STAGES[state.remoteStage];
-    const lines = [...st.lines];
-    if (state.remoteStage >= 2 && state.pairedVoice && state.pairedVideo && state.alignedOnce) {
-      lines[3] = '✓ 双盒已归档 · 18% 待寄山景城';
-    }
-    const tex = createWorldTextTexture(THREE, lines, monitorTexOpts);
+    const allDone = Boolean(state.remoteStage >= 2 && state.pairedVoice && state.pairedVideo && state.alignedOnce);
+    const tex = createSshTerminalTexture(THREE, { stage: state.remoteStage, allDone });
+    const prevTex = monShell.userData.screenMat.map;
     monShell.userData.screenMat.map = tex;
     monShell.userData.screenMat.emissiveMap = tex;
     monShell.userData.screenMat.needsUpdate = true;
+    if (prevTex && prevTex !== tex && typeof prevTex.dispose === 'function') prevTex.dispose();
   }
 
   function refreshCue() {
@@ -491,6 +488,18 @@ export function buildMontrealScene(engine) {
     gesture: 'pickup',
     onActivate: () => {
       if (!nextTransferDrive.visible) return;
+      if (!state.driveInspected) {
+        state.driveInspected = true;
+        state.shot = 'drive_insert';
+        engine.audio.playCue('slide_click');
+        engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -42, distance_m: 0.60, roll_deg: 0 }, {
+          pos: [-0.56, 1.20, 0.56],
+          lookAt: [-0.62, deskY + 0.03, 0.16]
+        });
+        engine.hands?.resetForScene();
+        state.subtitle = '加州远端GPU已产出18%词错率模型，封版移交山景城Vanhoucke。再点硬盘盒前往山景城。';
+        return;
+      }
       engine.switchScene('android');
     }
   });
@@ -555,7 +564,8 @@ export function buildMontrealScene(engine) {
       const m = getMetrics();
       const shotLabels = {
         work: (state.alignedOnce || state.pairedVoice || state.pairedVideo) ? '分镜 4B · 双任务归档全景' : '分镜 4A · 远端训练连线',
-        tray_insert: '分镜 4B · 词级对齐特写'
+        tray_insert: '分镜 4B · 词级对齐特写',
+        drive_insert: '分镜 4B · 18% 模型硬盘特写'
       };
       return {
         sceneTitle: '2011 年夏 · Google 蒙特利尔小办公室',

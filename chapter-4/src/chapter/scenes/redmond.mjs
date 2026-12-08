@@ -23,7 +23,9 @@ import {
   buildLabBadgeProp,
   buildConferencePreprintProp,
   buildModelTransferDrive,
-  createTimelineRulerTexture
+  createTimelineRulerTexture,
+  createMatlabIdeTexture,
+  createThermalTelemetryTexture
 } from '../props.mjs';
 
 export function buildRedmondScene(engine) {
@@ -61,7 +63,19 @@ export function buildRedmondScene(engine) {
     backpropLoss: null,
     printerConfigured: false,
     printerInspected: false,
+    inspectShot: null,
+    gpuSampleInspected: false,
+    badgeInspected: false,
+    preprintInspected: false,
+    corridorDriveInspected: false,
     coTypePulse: 0,
+    coTypeTurn: 0,
+    npcTypingTimer: 0,
+    npcPendingReply: false,
+    authorTag: '✎ Hinton 执笔中',
+    thermalAnimProgress: 1,
+    thermalAnimRunning: false,
+    thermalAnimStep: 8,
     idleTypeTime: 0,
     typeTime: 0,
     kbPulse: 0,
@@ -92,22 +106,44 @@ export function buildRedmondScene(engine) {
   }
   phase2009.add(standFig);
 
-  const matlabScreenTexIdle = createWorldTextTexture(THREE, [
-    'MATLAB · bldg99_speech.m',
-    '────────────────────────',
-    'author: Hinton（主写，至多10页）',
-    'status: TYPING · 等待运行',
-    'data: MS Speech Prototype'
-  ], { typeRole: 'type.typewriter', era: 'C', width: 640, height: 430, bg: '#1D2428', fg: '#DCEAE0', accent: '#EED096', fontSize: 30, padding: 36 });
-  const matlabScreenTexDone = createWorldTextTexture(THREE, [
-    'MATLAB · RUN COMPLETE',
-    '────────────────────────',
-    '✓ 原型跑通（Hinton主写，至多10页）',
-    '○ 尚不及当前领先商业系统',
-    '→ 需扩大数据与并行算力'
-  ], { typeRole: 'type.typewriter', era: 'C', width: 640, height: 430, bg: '#1D2428', fg: '#DCEAE0', accent: '#6BE08A', fontSize: 29, padding: 36 });
-
-  const matlabMon = buildLcdMonitor(THREE, 'C', matlabScreenTexIdle);
+  const MATLAB_SCRIPT = [
+    { text: '% bldg99_speech.m — DBN Speech Prototype', author: 'hinton' },
+    { text: 'W1 = init_rbm(mfcc_in, 512);', author: 'hinton' },
+    { text: 'h1 = sigmoid(X * W1);', author: 'hinton' },
+    { text: '% + Deng: splice 11-frame acoustic context', author: 'deng' },
+    { text: 'frames = splice_window(ms_audio, 11);', author: 'deng' },
+    { text: 'W2 = pretrain_dbn(h1, 512);  % Hinton', author: 'hinton' },
+    { text: '% + Deng: hybrid HMM phone alignment', author: 'deng' },
+    { text: 'phones = align_hmm_states(W2, frames);', author: 'deng' },
+    { text: 'net = backprop_finetune(W1, W2, phones);', author: 'hinton' },
+    { text: 'res = run_ms_speech_proto(net);  % OK', author: 'deng' }
+  ];
+  let matlabVisibleCount = 3;
+  function getMatlabPages() {
+    if (state.coTypeTurn === 0) return 2;
+    if (state.coTypeTurn === 1) return 5;
+    if (state.coTypeTurn === 2) return 8;
+    return 9;
+  }
+  const matlabMon = buildLcdMonitor(THREE, 'C', createMatlabIdeTexture(THREE, {
+    pages: 2,
+    authorTag: state.authorTag,
+    visibleLines: MATLAB_SCRIPT.slice(0, matlabVisibleCount),
+    done: false
+  }));
+  function renderMatlabScreen() {
+    const tex = createMatlabIdeTexture(THREE, {
+      pages: getMatlabPages(),
+      authorTag: state.authorTag,
+      visibleLines: MATLAB_SCRIPT.slice(0, matlabVisibleCount),
+      done: state.matlabChecked
+    });
+    const prevTex = matlabMon.userData.screenMat.map;
+    matlabMon.userData.screenMat.map = tex;
+    matlabMon.userData.screenMat.emissiveMap = tex;
+    matlabMon.userData.screenMat.needsUpdate = true;
+    if (prevTex && prevTex !== tex && typeof prevTex.dispose === 'function') prevTex.dispose();
+  }
   matlabMon.position.set(-0.02, deskY, -0.22);
   matlabMon.rotation.y = -0.06;
   phase2009.add(matlabMon);
@@ -177,32 +213,16 @@ export function buildRedmondScene(engine) {
   function refreshBudgetDisplays() {
     const isDed = state.budgetOption === 'dedicated';
     const currentTested = isDed ? state.budgetPassedDedicated : state.budgetTestedGeneric;
-    const monLines = !currentTested
-      ? [
-          '多日连续热载模拟（教学演示）',
-          `当前方案：${isDed ? '专用 GPU 卡 + 服务器' : 'Fry’s 廉价通用卡'}`,
-          '报价：GPU卡约 $10,000（服务器另计）',
-          '状态：待执行连续多日负载检验'
-        ]
-      : isDed
-        ? [
-            '● 连续多日模拟：稳定通过（教学演示）',
-            '模拟核心温：68°C（安全区间）',
-            '硬件：约 $10,000 GPU卡（服务器另计）',
-            '可支撑多日 Bing 语音训练'
-          ]
-        : [
-            '✕ 热载告警：过热风险（教学演示）',
-            '模拟核心温：98°C（可能烧毁）',
-            '通用游戏卡难扛连续数日高负载',
-            '结论：通用游戏卡过热告警，建议换装专用 GPU'
-          ];
-    const monTex = createWorldTextTexture(THREE, monLines, {
-      typeRole: 'type.typewriter', era, width: 640, height: 430, bg: '#1D2225', fg: '#DCEAE0', accent: currentTested ? (isDed ? '#6BE08A' : '#E87C68') : '#EED096', fontSize: 29, padding: 36
+    const monTex = createThermalTelemetryTexture(THREE, {
+      option: state.budgetOption,
+      tested: currentTested,
+      progress: currentTested ? state.thermalAnimProgress : 0
     });
+    const prevMonTex = thermalScreen.userData.screenMat.map;
     thermalScreen.userData.screenMat.map = monTex;
     thermalScreen.userData.screenMat.emissiveMap = monTex;
     thermalScreen.userData.screenMat.needsUpdate = true;
+    if (prevMonTex && prevMonTex !== monTex && typeof prevMonTex.dispose === 'function') prevMonTex.dispose();
 
     // Peter Lee counterfactual retrospection ONLY revealed AFTER BOTH generic & dedicated tests finish!
     const bothBudgetTested = state.budgetTestedGeneric && state.budgetPassedDedicated;
@@ -409,6 +429,22 @@ export function buildRedmondScene(engine) {
 
   function setSubphase(next) {
     state.subphase = next;
+    state.inspectShot = null;
+    state.gpuSampleInspected = false;
+    state.badgeInspected = false;
+    state.preprintInspected = false;
+    state.corridorDriveInspected = false;
+    if (gpuCardSample.userData.cardGroup) {
+      gpuCardSample.userData.cardGroup.rotation.x = 0.06;
+      gpuCardSample.userData.cardGroup.position.y = 0.011;
+    }
+    if (dahlBadgeProp.userData.badgeGroup) {
+      dahlBadgeProp.userData.badgeGroup.rotation.x = 0.05;
+      dahlBadgeProp.userData.badgeGroup.position.y = 0.007;
+    }
+    if (preprintProp.userData.boardingPass) {
+      preprintProp.userData.boardingPass.position.x = 0.098;
+    }
     const isPrinter = next === '2011_printer';
     engine.setSurfaceMode(isPrinter ? 'standing' : 'desk');
     engine.hands?.resetForScene();
@@ -419,6 +455,14 @@ export function buildRedmondScene(engine) {
     phasePrinter.visible = isPrinter;
 
     if (next === '2009_standing') {
+      if (!state.matlabChecked) {
+        state.coTypeTurn = 0;
+        state.npcTypingTimer = 0;
+        state.npcPendingReply = false;
+        state.authorTag = '✎ Hinton 执笔中';
+        matlabVisibleCount = 3;
+        renderMatlabScreen();
+      }
       engine.setProtagonist('deng');
       engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -15, distance_m: 1.66, roll_deg: 0 }, {
         pos: [0.34, 1.56, 1.52], lookAt: [-0.22, deskY + 0.24, 0.04]
@@ -462,7 +506,6 @@ export function buildRedmondScene(engine) {
   }
 
   function runMatlabPrototype(source = 'keyboard') {
-    state.matlabChecked = true;
     state.keyBursts++;
     state.coTypePulse = 1.0;
     if (source === 'keyboard') {
@@ -472,12 +515,51 @@ export function buildRedmondScene(engine) {
       state.mousePulse = 1.0;
       engine.audio.playCue('mouse_click');
     }
-    gpuCardSample.visible = true;
-    matlabMon.userData.screenMat.map = matlabScreenTexDone;
-    matlabMon.userData.screenMat.emissiveMap = matlabScreenTexDone;
-    matlabMon.userData.screenMat.needsUpdate = true;
-    engine.emit('redmond.matlab_checked', {});
-    state.subtitle = '我忍不住插手同敲，Hinton主写的至多10页原型跑通，但未追平商软。点右侧GPU显卡样本审理硬件分歧。';
+    if (state.coTypeTurn >= 3) return;
+
+    state.coTypeTurn = Math.min(3, state.coTypeTurn + 1);
+    const immediate = Boolean(engine.captureMode || engine.reducedMotion);
+    if (state.coTypeTurn === 1) {
+      if (immediate) {
+        matlabVisibleCount = 6;
+        state.npcTypingTimer = 0;
+        state.npcPendingReply = false;
+        state.authorTag = '✎ Hinton 接力补写';
+      } else {
+        matlabVisibleCount = 5;
+        state.npcTypingTimer = 0.48;
+        state.npcPendingReply = true;
+        state.authorTag = '✎ Deng 插手同敲';
+      }
+      renderMatlabScreen();
+      engine.emit('redmond.cotype_turn', { turn: 1 });
+      state.subtitle = '我凑到键盘上补入语音帧窗代码，Hinton紧接写下预训练层（1/3）。再敲键盘继续合写。';
+    } else if (state.coTypeTurn === 2) {
+      if (immediate) {
+        matlabVisibleCount = 9;
+        state.npcTypingTimer = 0;
+        state.npcPendingReply = false;
+        state.authorTag = '✎ Hinton 接力补写';
+      } else {
+        matlabVisibleCount = 8;
+        state.npcTypingTimer = 0.48;
+        state.npcPendingReply = true;
+        state.authorTag = '✎ Deng 插手同敲';
+      }
+      renderMatlabScreen();
+      engine.emit('redmond.cotype_turn', { turn: 2 });
+      state.subtitle = '我顺势补上音素对齐接口，Hinton接力补齐反向传播微调（2/3）。再敲键盘运行原型。';
+    } else {
+      matlabVisibleCount = 10;
+      state.npcTypingTimer = 0;
+      state.npcPendingReply = false;
+      state.matlabChecked = true;
+      state.authorTag = '✓ 原型运行完成';
+      gpuCardSample.visible = true;
+      renderMatlabScreen();
+      engine.emit('redmond.matlab_checked', { turn: 3 });
+      state.subtitle = '共写9页MATLAB原型跑通，但未追平商软。点右侧专用GPU显卡样本审理硬件分歧。';
+    }
     refreshCue();
   }
 
@@ -534,6 +616,22 @@ export function buildRedmondScene(engine) {
     gesture: 'pickup',
     onActivate: () => {
       if (!state.matlabChecked) return;
+      if (!state.gpuSampleInspected) {
+        state.gpuSampleInspected = true;
+        state.inspectShot = 'gpu_card';
+        engine.audio.playCue('slide_click');
+        if (gpuCardSample.userData.cardGroup) {
+          gpuCardSample.userData.cardGroup.rotation.x = 0.28;
+          gpuCardSample.userData.cardGroup.position.y = 0.022;
+        }
+        engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -45, distance_m: 0.72, roll_deg: 0 }, {
+          pos: [0.42, 1.48, 0.56],
+          lookAt: [0.42, deskY + 0.02, 0.06]
+        });
+        engine.hands?.resetForScene();
+        state.subtitle = '2010年专用GPU样本：双风扇独立散热。再点显卡审理采购分歧。';
+        return;
+      }
       engine.audio.playCue('slide_click');
       setSubphase('2010_budget');
       state.subtitle = '我邀来学生Mohamed与Dahl访美，上司Acero反对买专用GPU。按红键测廉价卡。';
@@ -548,6 +646,9 @@ export function buildRedmondScene(engine) {
     onActivate: () => {
       if (state.subphase !== '2010_budget') return;
       state.budgetOption = state.budgetOption === 'generic' ? 'dedicated' : 'generic';
+      state.thermalAnimProgress = 1;
+      state.thermalAnimRunning = false;
+      state.thermalAnimStep = 8;
       hwSwitch.userData.setAlt(state.budgetOption === 'dedicated');
       engine.audio.playCue('lever_clack');
       refreshBudgetDisplays();
@@ -566,6 +667,10 @@ export function buildRedmondScene(engine) {
     onActivate: () => {
       if (state.subphase !== '2010_budget') return;
       state.thermalBtnPulse = 1.0;
+      const immediate = Boolean(engine.captureMode || engine.reducedMotion);
+      state.thermalAnimProgress = immediate ? 1 : 0.08;
+      state.thermalAnimRunning = !immediate;
+      state.thermalAnimStep = immediate ? 8 : 0;
       engine.audio.playCue('rack_hum');
       if (state.budgetOption === 'generic') {
         state.budgetTestedGeneric = true;
@@ -595,6 +700,22 @@ export function buildRedmondScene(engine) {
     gesture: 'pickup',
     onActivate: () => {
       if (state.subphase !== '2010_budget' || !state.budgetTestedGeneric || !state.budgetPassedDedicated) return;
+      if (!state.badgeInspected) {
+        state.badgeInspected = true;
+        state.inspectShot = 'dahl_badge';
+        engine.audio.playCue('paper_flip');
+        if (dahlBadgeProp.userData.badgeGroup) {
+          dahlBadgeProp.userData.badgeGroup.rotation.x = 0.26;
+          dahlBadgeProp.userData.badgeGroup.position.y = 0.018;
+        }
+        engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -45, distance_m: 0.65, roll_deg: 0 }, {
+          pos: [0.44, 1.44, 0.64],
+          lookAt: [0.44, deskY + 0.02, 0.22]
+        });
+        engine.hands?.resetForScene();
+        state.subtitle = '99号楼访客工牌：多伦多博士生George Dahl到任。再点工牌入GPU工位。';
+        return;
+      }
       engine.audio.playCue('slide_click');
       engine.emit('redmond.switched_to_dahl', {});
       setSubphase('2010_gpu');
@@ -673,6 +794,21 @@ export function buildRedmondScene(engine) {
     gesture: 'pickup',
     onActivate: () => {
       if (!preprintProp.visible) return;
+      if (!state.preprintInspected) {
+        state.preprintInspected = true;
+        state.inspectShot = 'preprint';
+        engine.audio.playCue('paper_flip');
+        if (preprintProp.userData.boardingPass) {
+          preprintProp.userData.boardingPass.position.x = 0.155;
+        }
+        engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -45, distance_m: 0.68, roll_deg: 0 }, {
+          pos: [0.42, 1.48, 0.66],
+          lookAt: [0.43, deskY + 0.02, 0.18]
+        });
+        engine.hands?.resetForScene();
+        state.subtitle = '微软公开论文，Jaitly携多伦多赴加州登机牌启程。再点前往走廊。';
+        return;
+      }
       engine.audio.playCue('rack_hum');
       engine.emit('redmond.entered_printer_cutscene', {});
       setSubphase('2011_printer');
@@ -711,6 +847,18 @@ export function buildRedmondScene(engine) {
       if (state.subphase !== '2011_printer') return;
       if (!state.printerConfigured) {
         state.subtitle = 'Mohamed赴IBM、RIM（黑莓）婉拒；先点击打印机后方的GPU主机完成调通，再携硬盘赴蒙特利尔。';
+        return;
+      }
+      if (!state.corridorDriveInspected) {
+        state.corridorDriveInspected = true;
+        state.inspectShot = 'corridor_drive';
+        engine.audio.playCue('slide_click');
+        engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -36, distance_m: 0.64, roll_deg: 0 }, {
+          pos: [-0.30, 1.24, 0.34],
+          lookAt: [-0.54, 0.88, -0.14]
+        });
+        engine.hands?.resetForScene();
+        state.subtitle = '已调通打印机后GPU主机并记下远端接入配置。再点硬盘盒赴蒙特利尔。';
         return;
       }
       engine.audio.playCue('rack_hum');
@@ -763,7 +911,14 @@ export function buildRedmondScene(engine) {
         '2010_gpu': ['2010 年夏 · 微软 99 号楼 · Dahl GPU 工作站', '视角：多伦多博士生 George Dahl（多日并行训练）', '分镜 3C · 全尺寸 GPU 排程'],
         '2011_printer': ['2010 秋–2011 · 加州 Google 走廊 · 打印机背后', '视角：多伦多实习生 Jaitly（短访加州调通打印机后的 GPU）', '分镜 3D · 打印机后的 GPU']
       };
-      const [sceneTitle, role, shotTag] = titles[state.subphase] || titles['2009_standing'];
+      const [sceneTitle, role, baseShotTag] = titles[state.subphase] || titles['2009_standing'];
+      const inspectLabels = {
+        gpu_card: '分镜 3A · 专用 GPU 样本特写',
+        dahl_badge: '分镜 3B · Dahl 访客工牌特写',
+        preprint: '分镜 3C · 论文与登机牌特写',
+        corridor_drive: '分镜 3D · 远端接入硬盘特写'
+      };
+      const shotTag = (state.inspectShot && inspectLabels[state.inspectShot]) || baseShotTag;
       return {
         sceneTitle,
         role,
@@ -778,6 +933,22 @@ export function buildRedmondScene(engine) {
     update(dt) {
       state.typeTime += dt;
       if (state.subphase === '2009_standing') {
+        if (state.npcPendingReply) {
+          if (engine.captureMode || engine.reducedMotion) {
+            state.npcTypingTimer = 0;
+          } else {
+            state.npcTypingTimer = Math.max(0, state.npcTypingTimer - dt);
+          }
+          if (state.npcTypingTimer <= 0) {
+            state.npcPendingReply = false;
+            if (state.coTypeTurn === 1) matlabVisibleCount = 6;
+            else if (state.coTypeTurn === 2) matlabVisibleCount = 9;
+            state.authorTag = '✎ Hinton 接力补写';
+            state.coTypePulse = 0.7;
+            engine.audio.playCue('key_clack');
+            renderMatlabScreen();
+          }
+        }
         const breath = engine.reducedMotion ? 0 : Math.sin(state.typeTime * 1.8);
         standFig.position.y = standBaseY + breath * 0.003;
         let headNod = breath * 0.015;
@@ -819,8 +990,25 @@ export function buildRedmondScene(engine) {
           led.material.emissiveIntensity = state.rackPulse > 0.02 ? (dist < 1.2 ? 1.85 : 0.45) : 0.62;
         });
       }
+      if (state.subphase === '2010_budget' && state.thermalAnimRunning) {
+        if (engine.captureMode || engine.reducedMotion) {
+          state.thermalAnimProgress = 1;
+          state.thermalAnimRunning = false;
+          state.thermalAnimStep = 8;
+          refreshBudgetDisplays();
+        } else {
+          state.thermalAnimProgress = Math.min(1, state.thermalAnimProgress + dt / 1.1);
+          const nextStep = Math.min(8, Math.floor(state.thermalAnimProgress * 8));
+          if (nextStep !== state.thermalAnimStep || state.thermalAnimProgress >= 1) {
+            state.thermalAnimStep = nextStep;
+            if (state.thermalAnimProgress >= 1) state.thermalAnimRunning = false;
+            refreshBudgetDisplays();
+          }
+        }
+      }
       if (state.subphase === '2011_printer' && printerRig.userData.fans && !engine.reducedMotion) {
-        for (const fan of printerRig.userData.fans) fan.rotation.z -= dt * 11.5;
+        const fanSpeed = state.printerConfigured ? 22.0 : 11.5;
+        for (const fan of printerRig.userData.fans) fan.rotation.z -= dt * fanSpeed;
       }
     }
   };

@@ -103,11 +103,14 @@ export function buildWhistlerScene(engine) {
 
   const state = {
     dictMode: 0, // 0 = idle, 1 = 2005 baseline, 2 = 2008 (+5% after 3 years)
+    streamProgress: 1,
+    streamStep: 6,
     talkedHinton: false,
     marked: false,
     lampOn: true,
     slipTargetZ: -0.22,
     nodPulse: 0,
+    screenFlipPulse: 0,
     shot: 'work',
     interactions: 0,
     subtitle: '2008年12月，惠斯勒空荡的研讨室。先按桌左听写机，试测传统语音系统现状。'
@@ -131,8 +134,21 @@ export function buildWhistlerScene(engine) {
       const acc = Math.max(0, Math.round((1 - m.rate) * 100));
       lines = ['2008 新版（教学演示）', `45% → ${acc}%（+5个百分点）`, '仅修对“dictation”，余仍错'];
     }
-    dictUnit.userData.screenMat.map = createDictationScreenTexture(THREE, lines);
+    const pageLabel = state.dictMode === 0
+      ? 'STANDBY · 0/2'
+      : state.dictMode === 1
+        ? 'PAGE 1/2 · 2005'
+        : 'PAGE 2/2 · 2008';
+    const totalTokens = state.dictMode === 1 ? 14 : 7;
+    const revealCount = state.dictMode > 0 && state.streamProgress < 1
+      ? Math.max(1, Math.round(state.streamProgress * totalTokens))
+      : undefined;
+    const tex = createDictationScreenTexture(THREE, lines, { mode: state.dictMode, pageLabel, revealCount });
+    const prevTex = dictUnit.userData.screenMat.map;
+    dictUnit.userData.screenMat.map = tex;
+    dictUnit.userData.screenMat.emissiveMap = tex;
     dictUnit.userData.screenMat.needsUpdate = true;
+    if (prevTex && prevTex !== tex && typeof prevTex.dispose === 'function') prevTex.dispose();
   }
   renderDictationScreen();
 
@@ -148,18 +164,22 @@ export function buildWhistlerScene(engine) {
     label: '试测 2005 与 2008 传统听写词准率对比',
     onActivate: () => {
       state.dictMode = state.dictMode === 1 ? 2 : 1;
+      const settleImmediate = Boolean(engine.captureMode || engine.reducedMotion);
+      state.streamProgress = settleImmediate ? 1 : 0.16;
+      state.streamStep = settleImmediate ? 6 : 0;
       state.interactions++;
+      state.screenFlipPulse = 1.0;
       state.shot = 'dictation_insert';
-      engine.audio.playCue('switch_click');
+      engine.audio.playCue(state.dictMode === 2 ? 'paper_flip' : 'switch_click');
       renderDictationScreen();
       engine.emit('whistler.dictation_tested', { mode: state.dictMode });
       if (state.dictMode === 1) {
         engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -39, distance_m: 0.85, roll_deg: 0 }, {
-          pos: [-0.26, 1.32, 0.74],
-          lookAt: [-0.24, deskY + 0.06, 0.06]
+          pos: [-0.26, 1.30, 0.72],
+          lookAt: [-0.28, deskY + 0.05, 0.10]
         });
       } else {
-        // After 2008 comparison completes & subtitle points to Hinton across the table, pull cleanly back to a work-distance framing showing BOTH 2008 screen + hand AND Hinton's full head/upper body!
+        // After 2008 comparison completes & subtitle points to Hinton across the table, pull cleanly back to medium-close framing showing BOTH enlarged 2005->2008 screen AND Hinton!
         engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -14, distance_m: 1.56, roll_deg: 0 }, {
           pos: [-0.20, 1.44, 1.32],
           lookAt: [-0.08, deskY + 0.27, -0.18]
@@ -199,6 +219,7 @@ export function buildWhistlerScene(engine) {
     name: 'Hinton 推来的联络便笺',
     label: '勾下“实验室外能否成立？”并收起便笺，进入数月后的核查',
     onActivate: () => {
+      if (state.marked) return;
       state.marked = true;
       state.slipTargetZ = 0.14;
       slipMat.map = checkedSlipTex;
@@ -261,6 +282,20 @@ export function buildWhistlerScene(engine) {
     },
     getState: () => ({ ...state }),
     update(dt) {
+      if (state.dictMode > 0 && state.streamProgress < 1) {
+        if (engine.captureMode || engine.reducedMotion) {
+          state.streamProgress = 1;
+          state.streamStep = 6;
+          renderDictationScreen();
+        } else {
+          state.streamProgress = Math.min(1, state.streamProgress + dt / 0.55);
+          const nextStep = Math.min(6, Math.floor(state.streamProgress * 6));
+          if (nextStep !== state.streamStep || state.streamProgress >= 1) {
+            state.streamStep = nextStep;
+            renderDictationScreen();
+          }
+        }
+      }
       if (Math.abs(slipShell.position.z - state.slipTargetZ) > 0.002) {
         slipShell.position.z += (state.slipTargetZ - slipShell.position.z) * Math.min(1, dt * 6);
       }
@@ -268,6 +303,20 @@ export function buildWhistlerScene(engine) {
         state.nodPulse = Math.max(0, state.nodPulse - dt * 2.4);
         const nod = engine.reducedMotion ? 0 : Math.sin(state.nodPulse * Math.PI);
         if (colleague.userData.headGroup) colleague.userData.headGroup.rotation.x = 0.04 + nod * 0.16;
+      }
+      if (state.screenFlipPulse > 0) {
+        state.screenFlipPulse = Math.max(0, state.screenFlipPulse - dt * 4.2);
+        const mesh = dictUnit.userData.screenMesh;
+        const base = dictUnit.userData.screenBasePos;
+        if (mesh && base) {
+          if (engine.reducedMotion) {
+            mesh.position.copy(base);
+          } else {
+            const p = state.screenFlipPulse;
+            mesh.position.y = base.y + Math.sin(p * Math.PI) * 0.008;
+            mesh.position.z = base.z - Math.sin(p * Math.PI) * 0.006;
+          }
+        }
       }
     }
   };
@@ -315,6 +364,7 @@ export function buildFollowupScene(engine) {
     flipped: false,
     acousticChecked: false,
     acousticNoisy: false,
+    invitePhoneInspected: false,
     lampOn: true,
     shot: 'work',
     interactions: 0,
@@ -382,7 +432,8 @@ export function buildFollowupScene(engine) {
   const noisyAccPct = evalTrainedModel(true);
 
   const slotShell = buildAcousticTesterUnit(THREE, era);
-  slotShell.position.set(0.49, deskY, -0.06);
+  slotShell.scale.setScalar(1.12);
+  slotShell.position.set(0.46, deskY, -0.05);
   slotShell.rotation.y = -0.18;
   slotShell.visible = false;
   root.add(slotShell);
@@ -493,9 +544,21 @@ export function buildFollowupScene(engine) {
         state.subtitle = '先拆开多伦多封套、翻看对照表并测完声学仪，再致电邀请 Hinton。';
         return;
       }
-      invitePhone.userData.setOffHook?.(true);
-      invitePhone.userData.setRinging?.(false);
-      engine.audio.playCue('phone_pickup');
+      if (!state.invitePhoneInspected) {
+        state.invitePhoneInspected = true;
+        state.shot = 'phone_insert';
+        invitePhone.userData.setOffHook?.(true);
+        invitePhone.userData.setRinging?.(false);
+        engine.audio.playCue('phone_pickup');
+        engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -36, distance_m: 0.76, roll_deg: 0 }, {
+          pos: [0.46, 1.18, 0.74],
+          lookAt: [0.54, deskY + 0.06, 0.28]
+        });
+        engine.hands?.resetForScene();
+        state.subtitle = '致电多伦多邀请Hinton赴微软99号楼实测真实语音。再点电话启程雷德蒙德。';
+        return;
+      }
+      engine.audio.playCue('switch_click');
       engine.switchScene('redmond');
     }
   });
@@ -538,7 +601,11 @@ export function buildFollowupScene(engine) {
         sceneTitle: '数月后 · 邓力的书桌 · 原始数据核查',
         role: '视角：邓力（先看原始数据，再查采样范围）',
         actTag: '第二幕 · 原始数据核查',
-        shotTag: state.shot === 'insert' ? '分镜 2B · 背面边界特写' : '分镜 2A · 书桌全景',
+        shotTag: state.shot === 'phone_insert'
+          ? '分镜 2C · 致电邀请特写'
+          : state.shot === 'insert'
+            ? '分镜 2B · 背面边界特写'
+            : '分镜 2A · 书桌全景',
         subtitle: state.subtitle,
         l1: '测试边界：约 3 小时受控实验室录音（技术背景据尾注 2009 NIPS 论文按音素 PER 评估，不可与第 69 页 Google 词错率 WER 直接混比）；空槽声学分离度来自 sim/acoustics.mjs 教学样本。',
         l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 61–62 页及尾注。邓力初读论文初稿难以置信，索要并打开邮件核对原始数据后认可其实验室表现；为守 S10 不伪造收件箱，桌面以牛皮纸封套重构电邮附件。'

@@ -48,6 +48,7 @@ export function buildAndroidScene(engine) {
     shotStage: 'standby', // starts 'standby' (5A); switches to 'shock' ONLY after first dispatch crosses deadline!
     noiseChipOn: true,
     noiseChipToggled: false,
+    phoneInspected: false,
     slipProgress: 0,
     slipTarget: 0,
     ringTime: 0,
@@ -350,6 +351,19 @@ export function buildAndroidScene(engine) {
     gesture: 'pickup',
     onActivate: () => {
       if (!androidPhone.visible) return;
+      if (!state.phoneInspected) {
+        state.phoneInspected = true;
+        state.shotStage = 'phone_inspect';
+        engine.audio.playCue('switch_click');
+        if (androidPhone.userData.screenMat) androidPhone.userData.screenMat.emissiveIntensity = 0.78;
+        engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -36, distance_m: 0.56, roll_deg: 0 }, {
+          pos: [0.38, 1.12, 0.72],
+          lookAt: [0.38, deskY + 0.08, 0.30]
+        });
+        engine.hands?.resetForScene();
+        state.subtitle = '2012年Android语音测试机：两队联手不到六个月已备妥。再点手机静默上线。';
+        return;
+      }
       state.epilogueStage = 'ringing';
       state.shotStage = 'ringing';
       androidPhone.visible = false;
@@ -440,6 +454,7 @@ export function buildAndroidScene(engine) {
         standby: '分镜 5A · 在线实时核验',
         shock: '分镜 5A · 在线红线撞墙',
         optimize: '分镜 5B · 四象限联调优化',
+        phone_inspect: '分镜 5B · Android 测试机特写',
         ringing: '分镜 5C · 静默上线来电特写',
         answered: '分镜 5C · 降噪芯片教学对照',
         realized: '分镜 5C · 终幕顿悟'

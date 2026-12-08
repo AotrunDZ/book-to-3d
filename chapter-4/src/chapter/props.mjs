@@ -1124,12 +1124,12 @@ export function createTimelineRulerTexture(THREE, era = 'D', { run1xTotal = null
 }
 
 /**
- * Crisp 2008 dictation readout texture with bold vector-drawn arrow (never drops or thins out on Courier New).
+ * Crisp 2008 dark-slate backlit PC speech dictation screen (560x360 hi-DPI) with live VU meter, word-by-word tokens & 2005 vs 2008 bars.
  */
-export function createDictationScreenTexture(THREE, lines) {
+export function createDictationScreenTexture(THREE, lines, opts = {}) {
   if (typeof document === 'undefined') return null;
-  const w = 340;
-  const h = 220;
+  const w = 560;
+  const h = 360;
   const scale = 2;
   const c = document.createElement('canvas');
   c.width = w * scale;
@@ -1137,61 +1137,731 @@ export function createDictationScreenTexture(THREE, lines) {
   const ctx = c.getContext('2d');
   ctx.scale(scale, scale);
 
-  ctx.fillStyle = '#EFEBE0';
+  const mode = Number(opts.mode || 0);
+  const pageLabel = opts.pageLabel || 'STANDBY 0/2';
+  const titleText = (Array.isArray(lines) && lines[0]) ? lines[0] : '2008 PC 听写机（演示）';
+
+  // High-contrast dark-slate backlit LCD background
+  ctx.fillStyle = '#141C21';
   ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = 'rgba(26,23,20,0.30)';
-  ctx.lineWidth = 2.5;
-  ctx.strokeRect(7, 7, w - 14, h - 14);
 
-  const safePad = 20;
-  const maxW = w - safePad * 2;
-  const fontSize = 25;
-  let y = safePad + Math.round(fontSize * 1.15);
+  // Top header bar (height 54px)
+  ctx.fillStyle = '#1F2A33';
+  ctx.fillRect(0, 0, w, 54);
 
-  lines.forEach((line, idx) => {
-    const isHeadline = idx === 0 && lines.length > 1;
-    const fSize = Math.round(fontSize * (isHeadline ? 1.10 : 1.0));
-    ctx.font = `700 ${fSize}px "Courier New", "Noto Sans SC", monospace`;
-    ctx.fillStyle = isHeadline ? '#7A1610' : '#100D0A';
+  // Right page pill badge with 20px right margin
+  ctx.font = '700 16px "Noto Sans SC", system-ui, sans-serif';
+  const pillPadX = 14;
+  const pillW = Math.ceil(ctx.measureText(pageLabel).width) + pillPadX * 2;
+  const pillH = 30;
+  const pillX = w - pillW - 20;
+  const pillY = 12;
+  const pillBg = mode === 1 ? '#E9B96E' : mode === 2 ? '#7CE6A2' : '#3C4C57';
+  const pillFg = mode === 0 ? '#E8F0EE' : mode === 2 ? '#102418' : '#14171A';
+  ctx.fillStyle = pillBg;
+  ctx.beginPath();
+  ctx.roundRect(pillX, pillY, pillW, pillH, 15);
+  ctx.fill();
+  ctx.fillStyle = pillFg;
+  ctx.textAlign = 'center';
+  ctx.fillText(pageLabel, pillX + pillW * 0.5, pillY + 20);
+
+  // Left header title
+  ctx.fillStyle = '#F2F7F5';
+  ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(titleText, 20, 35, pillX - 30);
+
+  // Slim live mic VU meter bar (y=62..72)
+  ctx.fillStyle = '#0D1418';
+  ctx.fillRect(20, 62, w - 40, 10);
+  ctx.strokeStyle = '#263842';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(20, 62, w - 40, 10);
+  const vuSegs = 26;
+  const segW = (w - 48) / vuSegs;
+  const activeVu = mode === 0 ? 0 : mode === 1 ? 19 : 21;
+  for (let i = 0; i < vuSegs; i++) {
+    const sx = 24 + i * segW;
+    if (i < activeVu) {
+      ctx.fillStyle = i < 16 ? '#4EBA78' : i < 22 ? '#E8B25D' : '#E0523C';
+    } else {
+      ctx.fillStyle = '#1B272E';
+    }
+    ctx.fillRect(sx, 64, Math.max(4, segW - 3), 6);
+  }
+
+  // Transcript box (#0D1418, y=80..186)
+  const boxX = 20;
+  const boxY = 80;
+  const boxW = w - 40;
+  const boxH = 106;
+  ctx.fillStyle = '#0D1418';
+  ctx.fillRect(boxX, boxY, boxW, boxH);
+  ctx.strokeStyle = '#2B3F4C';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+  const drawTokenPill = (text, x, y, bg, fg) => {
+    ctx.font = '700 17px "Consolas", "Noto Sans SC", monospace';
+    const tw = ctx.measureText(text).width;
+    const padX = 6;
+    const pw = tw + padX * 2;
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.roundRect(x, y - 16, pw, 22, 5);
+    ctx.fill();
+    ctx.fillStyle = fg;
+    ctx.textAlign = 'left';
+    ctx.fillText(text, x + padX, y);
+    return pw + 6;
+  };
+
+  const WRONG_2005 = new Set(['try', 'bill', 'deck', 'under', 'clear', 'noise']);
+
+  if (mode === 0) {
+    ctx.fillStyle = '#DCE8E2';
+    ctx.font = '700 23px "Noto Sans SC", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('麦克风待机 · 对比 2005 vs 2008', w * 0.5, boxY + 61, boxW - 24);
+  } else if (mode === 1) {
+    const tokens = ['we', 'try', 'to', 'bill', 'office', 'deck', 'that', 'under', 'spoke', 'words', 'clear', 'across', 'noise', '...'];
+    const revealCount = opts.revealCount !== undefined ? Math.max(1, Math.min(tokens.length, Number(opts.revealCount))) : tokens.length;
+    const shown = tokens.slice(0, revealCount);
+    let curX = boxX + 14;
+    let curY = boxY + 38;
+    const maxX = boxX + boxW - 14;
+    for (const tok of shown) {
+      ctx.font = '700 17px "Consolas", "Noto Sans SC", monospace';
+      const isWrong = WRONG_2005.has(tok);
+      const tokenW = ctx.measureText(tok).width + (isWrong ? 18 : 8);
+      if (curX + tokenW > maxX) {
+        curX = boxX + 14;
+        curY += 38;
+      }
+      if (isWrong) {
+        curX += drawTokenPill(tok, curX, curY, '#5C1F1A', '#FF9E91');
+      } else {
+        ctx.fillStyle = '#DCE8E2';
+        ctx.textAlign = 'left';
+        ctx.fillText(tok, curX, curY);
+        curX += ctx.measureText(tok).width + 8;
+      }
+    }
+  } else if (mode === 2) {
+    const row1Tokens = ['we', 'try', 'to', 'bill', 'office', 'deck', '...'];
+    const row2Tokens = ['we', 'try', 'to', 'bill', 'office', 'dictation', '...'];
+    const revealCount = opts.revealCount !== undefined ? Math.max(1, Math.min(row2Tokens.length, Number(opts.revealCount))) : row2Tokens.length;
+
+    const drawTranscriptRow = (prefix, toks, y, highlightDictation) => {
+      let cx = boxX + 14;
+      ctx.font = '700 17px "Consolas", "Noto Sans SC", monospace';
+      ctx.fillStyle = highlightDictation ? '#7CE6A2' : '#9EB0BA';
+      ctx.textAlign = 'left';
+      ctx.fillText(prefix, cx, y);
+      cx += ctx.measureText(prefix).width + 10;
+      for (const tok of toks) {
+        if (tok === 'dictation' && highlightDictation) {
+          cx += drawTokenPill(tok, cx, y, '#1C5C38', '#7CE6A2');
+        } else if (WRONG_2005.has(tok)) {
+          cx += drawTokenPill(tok, cx, y, '#5C1F1A', '#FF9E91');
+        } else {
+          ctx.fillStyle = '#DCE8E2';
+          ctx.textAlign = 'left';
+          ctx.fillText(tok, cx, y);
+          cx += ctx.measureText(tok).width + 8;
+        }
+      }
+    };
+    drawTranscriptRow('2005:', row1Tokens, boxY + 38, false);
+    drawTranscriptRow('2008:', row2Tokens.slice(0, revealCount), boxY + 78, true);
+  }
+
+  // Bottom accuracy bars (y=200..346)
+  if (mode === 1) {
+    ctx.fillStyle = '#FF9C8A';
+    ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('2005 词准率：45%（错词多过对词）', 22, 228, w - 44);
+
+    const barX = 22;
+    const barY = 246;
+    const barW = w - 44;
+    const barH = 34;
+    ctx.fillStyle = '#1B262C';
+    ctx.fillRect(barX, barY, barW, barH);
+    ctx.fillStyle = '#E0624F';
+    ctx.fillRect(barX, barY, barW * 0.45, barH);
+    ctx.strokeStyle = '#384D59';
+    ctx.lineWidth = 1.8;
+    ctx.strokeRect(barX, barY, barW, barH);
+
+    // 50% dashed white midline marker
+    const midX = barX + barW * 0.5;
+    ctx.save();
+    ctx.setLineDash([7, 5]);
+    ctx.strokeStyle = '#F2F7F5';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(midX, barY - 8);
+    ctx.lineTo(midX, barY + barH + 8);
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = '#F2F7F5';
+    ctx.font = '700 15px "Noto Sans SC", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('50%', midX, barY + barH + 24);
+
+    ctx.fillStyle = '#B8C9D1';
+    ctx.font = '600 18px "Noto Sans SC", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('错词仍多于对词（“dictation” 误识为 “deck”）', 22, 334, w - 44);
+  } else if (mode === 2) {
+    const barX = 96;
+    const barW = 278;
+    const barH = 30;
+    const row1Y = 208;
+    const row2Y = 254;
+
+    // Row 1: 2005 (45%)
+    ctx.fillStyle = '#DCE8E2';
+    ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('2005', 22, row1Y + 23);
+    ctx.fillStyle = '#1B262C';
+    ctx.fillRect(barX, row1Y, barW, barH);
+    ctx.fillStyle = '#D96857';
+    ctx.fillRect(barX, row1Y, barW * 0.45, barH);
+    ctx.strokeStyle = '#384D59';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(barX, row1Y, barW, barH);
+    ctx.fillStyle = '#FF9C8A';
+    ctx.font = '700 21px "Noto Sans SC", system-ui, sans-serif';
+    ctx.fillText('45%', barX + barW + 14, row1Y + 22);
+
+    // Row 2: 2008 (50%, +5% badge)
+    ctx.fillStyle = '#DCE8E2';
+    ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
+    ctx.fillText('2008', 22, row2Y + 23);
+    ctx.fillStyle = '#1B262C';
+    ctx.fillRect(barX, row2Y, barW, barH);
+    ctx.fillStyle = '#5CE08C';
+    ctx.fillRect(barX, row2Y, barW * 0.50, barH);
+    ctx.strokeStyle = '#2C6E48';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(barX, row2Y, barW, barH);
+
+    // 50% white dashed reference line across both rows
+    const refX = barX + barW * 0.50;
+    ctx.save();
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = '#F2F7F5';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(refX, row1Y - 6);
+    ctx.lineTo(refX, row2Y + barH + 8);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = '#7CE6A2';
+    ctx.font = '700 21px "Noto Sans SC", system-ui, sans-serif';
+    ctx.fillText('50%', barX + barW + 14, row2Y + 22);
+
+    // Bold +5% callout badge in #1E6A40 with generous right margin
+    const badgeX = barX + barW + 74;
+    const badgeY = row2Y;
+    ctx.fillStyle = '#1E6A40';
+    ctx.beginPath();
+    ctx.roundRect(badgeX, badgeY, 64, 30, 8);
+    ctx.fill();
+    ctx.fillStyle = '#F2F7F5';
+    ctx.font = '700 19px "Noto Sans SC", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('+5%', badgeX + 32, badgeY + 22);
+
+    ctx.fillStyle = '#DCE8E2';
+    ctx.font = '700 22px "Noto Sans SC", "Consolas", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('三年仅修对 “dictation”（+5个百分点）', 22, 330, w - 44);
+  } else {
+    ctx.fillStyle = '#8DA3AE';
+    ctx.font = '700 21px "Noto Sans SC", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('待试测：2005 基线 vs 2008 传统听写', w * 0.5, 256, w - 48);
+    ctx.fillStyle = '#6A7F8A';
+    ctx.font = '600 18px "Noto Sans SC", system-ui, sans-serif';
+    ctx.fillText('词准率 · 音频直连就绪', w * 0.5, 296, w - 48);
+  }
+
+  return configureCanvasTexture(THREE, new THREE.CanvasTexture(c));
+}
+
+/**
+ * Authentic 2009 MATLAB R2009b IDE texture (640x430 hi-DPI) with syntax-highlighted code, author gutter ticks & Command Window.
+ */
+export function createMatlabIdeTexture(THREE, opts = {}) {
+  if (typeof document === 'undefined') return null;
+  const w = 640;
+  const h = 430;
+  const scale = 2;
+  const c = document.createElement('canvas');
+  c.width = w * scale;
+  c.height = h * scale;
+  const ctx = c.getContext('2d');
+  ctx.scale(scale, scale);
+
+  const pages = opts.pages ?? 2;
+  const authorTag = opts.authorTag || '✎ Hinton 执笔中';
+  const visibleLines = Array.isArray(opts.visibleLines) ? opts.visibleLines : [];
+  const done = Boolean(opts.done);
+
+  // Outer IDE window background
+  ctx.fillStyle = '#141B20';
+  ctx.fillRect(0, 0, w, h);
+
+  // Top window title bar (#2A343D, height 34px)
+  ctx.fillStyle = '#2A343D';
+  ctx.fillRect(0, 0, w, 34);
+  ctx.fillStyle = '#E6F0EC';
+  ctx.font = '700 16px "Consolas", "Noto Sans SC", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('MATLAB R2009b — bldg99_speech.m', 14, 22);
+
+  const pagesText = `Pages: ${pages} / 10`;
+  ctx.font = '700 14px "Consolas", "Noto Sans SC", sans-serif';
+  const pBadgeW = Math.ceil(ctx.measureText(pagesText).width) + 22;
+  const pBadgeX = w - pBadgeW - 14;
+  ctx.fillStyle = done ? '#1E5A38' : '#3B4A57';
+  ctx.beginPath();
+  ctx.roundRect(pBadgeX, 6, pBadgeW, 22, 11);
+  ctx.fill();
+  ctx.fillStyle = done ? '#7CE6A2' : '#EED096';
+  ctx.textAlign = 'center';
+  ctx.fillText(pagesText, pBadgeX + pBadgeW * 0.5, 21);
+
+  // Editor tab bar (#1F272E, y=34..58)
+  ctx.fillStyle = '#1F272E';
+  ctx.fillRect(0, 34, w, 24);
+  ctx.fillStyle = '#141B20';
+  ctx.fillRect(10, 37, 152, 21);
+  ctx.fillStyle = '#F2F7F5';
+  ctx.font = '700 13px "Consolas", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('bldg99_speech.m', 20, 52);
+
+  // Active author indicator badge
+  ctx.font = '700 13px "Noto Sans SC", system-ui, sans-serif';
+  const tagW = Math.ceil(ctx.measureText(authorTag).width) + 20;
+  const tagX = w - tagW - 14;
+  const isDengTag = authorTag.includes('Deng');
+  ctx.fillStyle = done ? '#1C5C38' : isDengTag ? '#4E391D' : '#1E3C54';
+  ctx.beginPath();
+  ctx.roundRect(tagX, 37, tagW, 18, 9);
+  ctx.fill();
+  ctx.fillStyle = done ? '#7CE6A2' : isDengTag ? '#F5C470' : '#7EC8F2';
+  ctx.textAlign = 'center';
+  ctx.fillText(authorTag, tagX + tagW * 0.5, 50);
+
+  // Code editor pane (y=58..288)
+  ctx.fillStyle = '#141B20';
+  ctx.fillRect(0, 58, w, 230);
+  // Line number gutter (#1A232A)
+  ctx.fillStyle = '#1A232A';
+  ctx.fillRect(0, 58, 48, 230);
+  ctx.strokeStyle = '#25323C';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(48, 58);
+  ctx.lineTo(48, 288);
+  ctx.stroke();
+
+  const KEYWORDS = new Set(['function', 'for', 'end', 'if', 'else', 'return']);
+  const drawHighlightedLine = (text, xStart, y) => {
+    let curX = xStart;
+    ctx.font = '600 14px "Consolas", "Courier New", monospace';
     ctx.textAlign = 'left';
 
-    if (line.includes('→') && line.includes('45%')) {
-      const [lhs, rhs] = line.split('→');
-      const lhsTxt = `${lhs.trim()} `;
-      const rhsTxt = ` ${rhs.trim()}`;
-      const arrowW = 24;
-      const lhsW = ctx.measureText(lhsTxt).width;
-      const rhsW = ctx.measureText(rhsTxt).width;
-      const totalW = lhsW + arrowW + rhsW;
-      const fitScale = totalW > maxW ? maxW / totalW : 1;
-      ctx.save();
-      ctx.translate(safePad, y);
-      ctx.scale(fitScale, 1);
-      ctx.fillText(lhsTxt, 0, 0);
-      const ax0 = lhsW + 2;
-      const ax1 = lhsW + arrowW - 2;
-      const ay = -Math.round(fSize * 0.30);
-      ctx.strokeStyle = '#7A1610';
-      ctx.fillStyle = '#7A1610';
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.moveTo(ax0, ay);
-      ctx.lineTo(ax1 - 6, ay);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(ax1, ay);
-      ctx.lineTo(ax1 - 8, ay - 5.5);
-      ctx.lineTo(ax1 - 8, ay + 5.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#100D0A';
-      ctx.fillText(rhsTxt, lhsW + arrowW, 0);
-      ctx.restore();
-    } else {
-      ctx.fillText(line, safePad, y, maxW);
+    // Split inline % comment outside quotes
+    let commentIdx = -1;
+    let inStr = false;
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] === "'") inStr = !inStr;
+      else if (text[i] === '%' && !inStr) {
+        commentIdx = i;
+        break;
+      }
     }
-    y += Math.round(fontSize * 1.56);
-  });
+    const codePart = commentIdx >= 0 ? text.slice(0, commentIdx) : text;
+    const commentPart = commentIdx >= 0 ? text.slice(commentIdx) : '';
+
+    // Tokenize codePart into strings, words, numbers, and symbols
+    const tokenRe = /('[^']*'|[A-Za-z_][A-Za-z0-9_]*|\d+(?:\.\d+)?|[^A-Za-z0-9_']+)/g;
+    for (const m of codePart.matchAll(tokenRe)) {
+      const tok = m[0];
+      if (tok.startsWith("'")) ctx.fillStyle = '#E8C07A';
+      else if (KEYWORDS.has(tok)) ctx.fillStyle = '#7FB8F2';
+      else if (/^\d/.test(tok)) ctx.fillStyle = '#E8C07A';
+      else ctx.fillStyle = '#E6F0EC';
+      ctx.fillText(tok, curX, y);
+      curX += ctx.measureText(tok).width;
+    }
+    if (commentPart) {
+      ctx.fillStyle = '#6FA87A';
+      ctx.fillText(commentPart, curX, y);
+      curX += ctx.measureText(commentPart).width;
+    }
+    return curX;
+  };
+
+  let lastLineEndX = 62;
+  let lastLineY = 78;
+  for (let i = 0; i < 11; i++) {
+    const rowY = 78 + i * 19;
+    ctx.fillStyle = '#6E828E';
+    ctx.font = '600 13px "Consolas", monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(String(i + 1).padStart(2, '0'), 36, rowY);
+
+    const line = visibleLines[i];
+    if (line) {
+      // Subtle warm amber tick for Deng, cool cyan-blue tick for Hinton
+      ctx.fillStyle = line.author === 'deng' ? '#E8B25D' : '#66B3E8';
+      ctx.fillRect(42, rowY - 11, 4, 14);
+      lastLineEndX = drawHighlightedLine(line.text, 58, rowY);
+      lastLineY = rowY;
+    }
+  }
+
+  if (!done && visibleLines.length > 0) {
+    const latest = visibleLines[visibleLines.length - 1];
+    ctx.fillStyle = latest.author === 'deng' ? '#E8B25D' : '#7FB8F2';
+    ctx.fillRect(Math.min(w - 16, lastLineEndX + 4), lastLineY - 12, 8, 15);
+  }
+
+  // Bottom Command Window (#0D1317, y=292..424)
+  ctx.fillStyle = '#25313B';
+  ctx.fillRect(0, 288, w, 4);
+  ctx.fillStyle = '#0D1317';
+  ctx.fillRect(0, 292, w, 138);
+  ctx.fillStyle = '#1A232A';
+  ctx.fillRect(0, 292, w, 24);
+  ctx.fillStyle = '#9FB5C2';
+  ctx.font = '700 13px "Consolas", "Noto Sans SC", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('Command Window', 14, 308);
+
+  if (done) {
+    ctx.fillStyle = '#E6F0EC';
+    ctx.font = '600 16px "Consolas", monospace';
+    ctx.fillText('>> run_ms_speech_proto(net)', 16, 338, w - 32);
+    ctx.fillStyle = '#6BE08A';
+    ctx.font = '700 18px "Noto Sans SC", sans-serif';
+    ctx.fillText('✓ 原型跑通（共9页，Hinton主写）', 16, 370, w - 32);
+    ctx.fillStyle = '#EED096';
+    ctx.font = '700 17px "Noto Sans SC", sans-serif';
+    ctx.fillText('○ 尚不及当前领先商业系统 → 需更大算力与GPU', 16, 402, w - 32);
+  } else {
+    ctx.fillStyle = '#8CA8B8';
+    ctx.font = '600 15px "Consolas", monospace';
+    ctx.fillText('>> % Co-editing prototype (Hinton + Deng)...', 16, 342, w - 32);
+    ctx.fillStyle = '#EED096';
+    ctx.font = '700 17px "Noto Sans SC", sans-serif';
+    ctx.fillText(opts.statusLine || `>> 已撰写 ${pages} / 10 页（待合写完整模块后运行）`, 16, 380, w - 32);
+  }
+
+  return configureCanvasTexture(THREE, new THREE.CanvasTexture(c));
+}
+
+/**
+ * 2010 GPU Thermal & Multi-Day Load Telemetry Monitor texture (640x430 hi-DPI).
+ */
+export function createThermalTelemetryTexture(THREE, opts = {}) {
+  if (typeof document === 'undefined') return null;
+  const w = 640;
+  const h = 430;
+  const scale = 2;
+  const c = document.createElement('canvas');
+  c.width = w * scale;
+  c.height = h * scale;
+  const ctx = c.getContext('2d');
+  ctx.scale(scale, scale);
+
+  const option = opts.option === 'dedicated' ? 'dedicated' : 'generic';
+  const tested = Boolean(opts.tested);
+  const progress = tested ? Math.max(0, Math.min(1, opts.progress !== undefined ? Number(opts.progress) : 1)) : 0;
+
+  ctx.fillStyle = '#141C21';
+  ctx.fillRect(0, 0, w, h);
+
+  // Top header bar (#1E2A32)
+  ctx.fillStyle = '#1E2A32';
+  ctx.fillRect(0, 0, w, 48);
+  ctx.fillStyle = '#F2F7F5';
+  ctx.font = '700 19px "Noto Sans SC", system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('GPU 热载遥测 · 多日连续负载（教学演示）', 18, 31, 430);
+
+  const badgeText = !tested ? 'STANDBY' : option === 'generic' ? '⚠ 过热告警' : '● 稳定通过';
+  const badgeBg = !tested ? '#394852' : option === 'generic' ? '#7A2018' : '#1E6A40';
+  const badgeFg = !tested ? '#DCE8E2' : option === 'generic' ? '#FFD0C7' : '#DDFCE7';
+  ctx.font = '700 15px "Noto Sans SC", system-ui, sans-serif';
+  const badgeW = Math.ceil(ctx.measureText(badgeText).width) + 24;
+  const badgeX = w - badgeW - 16;
+  ctx.fillStyle = badgeBg;
+  ctx.beginPath();
+  ctx.roundRect(badgeX, 10, badgeW, 28, 14);
+  ctx.fill();
+  ctx.fillStyle = badgeFg;
+  ctx.textAlign = 'center';
+  ctx.fillText(badgeText, badgeX + badgeW * 0.5, 29);
+
+  // Hardware info strip
+  ctx.fillStyle = '#19242B';
+  ctx.fillRect(0, 48, w, 44);
+  ctx.fillStyle = '#E6F0EC';
+  ctx.font = '700 17px "Noto Sans SC", system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(option === 'dedicated' ? '方案：专用 GPU 卡 + 服务器' : '方案：Fry’s 廉价通用卡', 20, 76, 300);
+  ctx.fillStyle = '#EED096';
+  ctx.font = '700 15px "Noto Sans SC", system-ui, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('GPU卡约 $10,000（服务器另计）', w - 20, 76, 290);
+
+  // Oscilloscope-style Temperature Chart (x=46, y=108, w=554, h=196)
+  const cx = 46;
+  const cy = 108;
+  const cw = 554;
+  const ch = 196;
+  ctx.fillStyle = '#0D1418';
+  ctx.fillRect(cx, cy, cw, ch);
+  ctx.strokeStyle = '#2E4450';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(cx, cy, cw, ch);
+
+  const tempToY = t => cy + ch - ((t - 40) / 70) * ch;
+
+  // Grid & Y-axis labels (40°C..110°C)
+  ctx.font = '600 12px "Consolas", sans-serif';
+  for (const tVal of [40, 65, 90, 110]) {
+    const ty = tempToY(tVal);
+    ctx.strokeStyle = '#1E2D36';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx, ty);
+    ctx.lineTo(cx + cw, ty);
+    ctx.stroke();
+    ctx.fillStyle = tVal === 90 ? '#FF9C8A' : '#89A1AD';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${tVal}°`, cx - 6, ty + 4);
+  }
+
+  // X-axis Day 1 / Day 2 / Day 3 vertical grid + labels
+  for (let d = 1; d <= 3; d++) {
+    const dx = cx + (cw * (d - 0.5)) / 3;
+    ctx.strokeStyle = '#1E2D36';
+    ctx.beginPath();
+    ctx.moveTo(dx, cy);
+    ctx.lineTo(dx, cy + ch);
+    ctx.stroke();
+    ctx.fillStyle = '#89A1AD';
+    ctx.font = '600 13px "Consolas", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`Day ${d}`, dx, cy + ch - 8);
+  }
+
+  // Dashed red danger threshold line at 90°C
+  const dangerY = tempToY(90);
+  ctx.save();
+  ctx.setLineDash([7, 5]);
+  ctx.strokeStyle = '#E0523C';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx, dangerY);
+  ctx.lineTo(cx + cw, dangerY);
+  ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = '#FF9C8A';
+  ctx.font = '700 13px "Noto Sans SC", sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('警戒线 90°C', cx + cw - 10, dangerY - 6);
+
+  const sampleTemp = t => {
+    if (option === 'generic') {
+      if (t <= 0.5) {
+        const u = t / 0.5;
+        return 42 + (78 - 42) * Math.pow(u, 0.85);
+      }
+      const u = (t - 0.5) / 0.5;
+      return 78 + (98 - 78) * Math.pow(u, 0.78);
+    }
+    if (t <= 0.5) {
+      const u = t / 0.5;
+      return 42 + (64 - 42) * (1 - Math.pow(1 - u, 1.5));
+    }
+    const u = (t - 0.5) / 0.5;
+    return 64 + (68 - 64) * Math.sin(u * Math.PI * 0.5);
+  };
+
+  let currentTemp = null;
+  if (tested && progress > 0) {
+    const steps = 60;
+    const maxStep = Math.max(1, Math.round(progress * steps));
+    const lineColor = option === 'generic' ? '#FF6B57' : '#5CE08C';
+    ctx.strokeStyle = lineColor;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    let endX = cx;
+    let endY = tempToY(42);
+    for (let s = 0; s <= maxStep; s++) {
+      const t = s / steps;
+      const temp = sampleTemp(t);
+      currentTemp = temp;
+      const px = cx + 10 + t * (cw - 20);
+      const py = tempToY(temp);
+      if (s === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+      endX = px;
+      endY = py;
+    }
+    ctx.stroke();
+
+    // Glowing endpoint
+    ctx.fillStyle = option === 'generic' ? 'rgba(255, 107, 87, 0.35)' : 'rgba(92, 224, 140, 0.32)';
+    ctx.beginPath();
+    ctx.arc(endX, endY, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = lineColor;
+    ctx.beginPath();
+    ctx.arc(endX, endY, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (progress >= 0.85) {
+      const endLabel = option === 'generic' ? '98°C 过热烧毁风险!' : '68°C 稳定运行';
+      ctx.fillStyle = option === 'generic' ? '#FFD0C7' : '#DDFCE7';
+      ctx.font = '700 15px "Noto Sans SC", sans-serif';
+      ctx.textAlign = 'right';
+      const labelY = option === 'generic' ? Math.max(cy + 20, endY - 12) : endY - 14;
+      ctx.fillText(endLabel, Math.min(cx + cw - 10, endX), labelY);
+    }
+  } else {
+    ctx.fillStyle = '#7E949E';
+    ctx.font = '700 20px "Noto Sans SC", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('热载遥测待机 · 等待执行多日负载检验', cx + cw * 0.5, cy + ch * 0.5 + 6);
+  }
+
+  // Bottom readout bar (y=316..414)
+  ctx.fillStyle = '#0E1519';
+  ctx.fillRect(20, 316, w - 40, 96);
+  ctx.strokeStyle = '#263842';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(20, 316, w - 40, 96);
+
+  const dispTemp = !tested || currentTemp === null ? '--°C' : `${Math.round(currentTemp)}°C`;
+  ctx.fillStyle = !tested ? '#9FB5C2' : option === 'generic' ? '#FF6B57' : '#5CE08C';
+  ctx.font = '700 40px "Consolas", system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(dispTemp, 36, 368);
+
+  const hours = tested ? `${Math.round(progress * 72)}h` : '0h';
+  ctx.fillStyle = '#9FB5C2';
+  ctx.font = '700 18px "Consolas", "Noto Sans SC", sans-serif';
+  ctx.fillText(`负载时长: ${hours} / 72h`, 188, 356);
+
+  const conclusion = !tested
+    ? '通用廉价卡 vs 专用 GPU 卡多日连续温升对照'
+    : option === 'generic'
+      ? (progress >= 0.9 ? '结论：通用游戏卡难扛数日满载，存在过热烧毁风险' : '连续负载升温中… 逼近 90°C 警戒线')
+      : (progress >= 0.9 ? '结论：专用卡稳控 68°C，可支撑多日 Bing 语音训练' : '连续负载升温中… 散热稳控于安全区间');
+  ctx.fillStyle = '#DCE8E2';
+  ctx.font = '700 16px "Noto Sans SC", system-ui, sans-serif';
+  ctx.fillText(conclusion, 188, 390, w - 224);
+
+  return configureCanvasTexture(THREE, new THREE.CanvasTexture(c));
+}
+
+/**
+ * 2011 Linux SSH Terminal texture (640x430 hi-DPI) for Montreal remote GPU training.
+ */
+export function createSshTerminalTexture(THREE, opts = {}) {
+  if (typeof document === 'undefined') return null;
+  const w = 640;
+  const h = 430;
+  const scale = 2;
+  const c = document.createElement('canvas');
+  c.width = w * scale;
+  c.height = h * scale;
+  const ctx = c.getContext('2d');
+  ctx.scale(scale, scale);
+
+  const stage = Math.max(0, Math.min(2, Number(opts.stage || 0)));
+  const allDone = Boolean(opts.allDone);
+
+  ctx.fillStyle = '#0E1519';
+  ctx.fillRect(0, 0, w, h);
+
+  // Terminal title bar (#222B32)
+  ctx.fillStyle = '#222B32';
+  ctx.fillRect(0, 0, w, 38);
+  ctx.fillStyle = '#E6F0EC';
+  ctx.font = '700 15px "Consolas", "Noto Sans SC", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('SSH · ca-printer-gpu (Mountain View Copier #4)', 16, 24, 460);
+
+  // Green CONNECTED dot
+  ctx.fillStyle = '#5CE08C';
+  ctx.beginPath();
+  ctx.arc(w - 118, 19, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#7CE6A2';
+  ctx.font = '700 13px "Consolas", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('CONNECTED', w - 106, 24);
+
+  let y = 72;
+  const putLine = (text, color = '#DCE8E2', font = '600 15px "Consolas", "Noto Sans SC", monospace', gap = 28) => {
+    ctx.fillStyle = color;
+    ctx.font = font;
+    ctx.textAlign = 'left';
+    ctx.fillText(text, 20, y, w - 40);
+    y += gap;
+  };
+
+  putLine('jaitly@ca-printer-gpu:~/speech-dnn$', '#7CE6A2', '700 16px "Consolas", monospace', 30);
+
+  if (stage === 0) {
+    putLine('$ ssh jaitly@ca-printer-gpu', '#E6F0EC');
+    putLine('# 目标：建更大网络扩大自主学习（2000h追问，Hinton回信鼓励）', '#94B89E', '600 15px "Noto Sans SC", monospace', 30);
+    putLine('$ ./train_android_dnn.sh --ready', '#EED096');
+    y += 14;
+    putLine('[          ]   0%  STATUS: READY · WAITING FOR JOB', '#8CA8B8', '700 15px "Consolas", monospace', 30);
+    // Terminal block cursor
+    ctx.fillStyle = '#7CE6A2';
+    ctx.fillRect(20, y + 6, 10, 18);
+  } else if (stage === 1) {
+    putLine('$ ssh jaitly@ca-printer-gpu', '#7F96A1');
+    putLine('$ ./train_android_dnn.sh --week 1', '#E6F0EC');
+    putLine('[██████████] 100%  Baseline: 23.0% -> Week 1 WER: 21.0% ✓', '#7CE6A2', '700 15px "Consolas", monospace', 32);
+    putLine('# 打破既有 Android 线上基线！等待继续迭代...', '#EED096', '600 16px "Noto Sans SC", monospace', 34);
+    ctx.fillStyle = '#7CE6A2';
+    ctx.fillRect(20, y + 6, 10, 18);
+  } else {
+    putLine('$ ./train_android_dnn.sh --week 1', '#7F96A1');
+    putLine('[██████████] 100%  Baseline: 23.0% -> Week 1 WER: 21.0% ✓', '#66A882', '600 14px "Consolas", monospace', 30);
+    putLine('$ ./train_android_dnn.sh --week 3', '#E6F0EC');
+    putLine('[██████████] 100%  WER: 23% -> 21% -> 18% ★ NEW BEST', '#5CE08C', '700 16px "Consolas", monospace', 34);
+    putLine('# 震撼山景城 Vanhoucke 团队', '#EED096', '700 17px "Noto Sans SC", monospace', 34);
+    if (allDone) {
+      y += 10;
+      ctx.fillStyle = '#183D29';
+      ctx.beginPath();
+      ctx.roundRect(18, y - 20, w - 36, 36, 8);
+      ctx.fill();
+      ctx.fillStyle = '#7CE6A2';
+      ctx.font = '700 17px "Noto Sans SC", system-ui, sans-serif';
+      ctx.fillText('✓ 双盒已归档 · 18% 模型封存待发山景城', 30, y + 4, w - 60);
+    }
+  }
 
   return configureCanvasTexture(THREE, new THREE.CanvasTexture(c));
 }
@@ -1568,7 +2238,9 @@ export function buildGpuRack(THREE, era = 'D') {
  */
 export function buildDictationUnit(THREE, era = 'C') {
   const shell = createSemanticShell(THREE, 's0.dictation_unit', { era });
-  const paperMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
+  const screenMat = createRoleMaterial(THREE, 'screen.lcd', era, { emissiveIntensity: 0.24 });
+  screenMat.color.set('#F7F6F3');
+  screenMat.emissive.set('#F0EFEA');
   const glb = instantiateRoleModel(THREE, 'dictation-unit', era);
 
   if (glb) {
@@ -1599,8 +2271,8 @@ export function buildDictationUnit(THREE, era = 'C') {
   }
 
   // Sloped readout screen/tape showing 2005 vs 2008 dictation accuracy
-  const screenMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.004, 0.14), paperMat);
-  screenMesh.position.set(0.035, 0.042, 0.01);
+  const screenMesh = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.004, 0.145), screenMat);
+  screenMesh.position.set(0.036, 0.044, 0.01);
   screenMesh.rotation.x = 0.28;
   shell.add(screenMesh);
 
@@ -1612,7 +2284,9 @@ export function buildDictationUnit(THREE, era = 'C') {
   shell.add(recLed);
 
   shell.add(createContactShadow(THREE, 0.32, 0.24, 0.44));
-  shell.userData.screenMat = paperMat;
+  shell.userData.screenMat = screenMat;
+  shell.userData.screenMesh = screenMesh;
+  shell.userData.screenBasePos = screenMesh.position.clone();
   shell.userData.recLed = recLed;
   shell.userData.handAnchorObj = recLed;
   return shell;
@@ -2110,8 +2784,14 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
 
   const screenMat = createRoleMaterial(THREE, 'screen.lcd', era, {
     map: screenTex || undefined,
-    emissiveIntensity: screenTex ? 0.24 : 0.08
+    emissiveIntensity: screenTex ? 0.52 : 0.08
   });
+  if (screenTex) {
+    screenMat.map = screenTex;
+    screenMat.emissiveMap = screenTex;
+    screenMat.emissive = new THREE.Color('#E6F2EC');
+    screenMat.emissiveIntensity = 0.52;
+  }
   const screenPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.192, 0.096), screenMat);
   screenPlane.position.set(-0.036, 0.0068, 0.002);
   screenPlane.rotation.x = -Math.PI / 2;
@@ -2164,39 +2844,39 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
     if (!ctx || !screenTex) return;
     const w = 640;
     const h = 320;
-    ctx.fillStyle = '#E6ECE8';
+    ctx.fillStyle = '#141C21';
     ctx.fillRect(0, 0, w, h);
 
     // Top instrument header band
-    ctx.fillStyle = '#20272C';
-    ctx.fillRect(0, 0, w, 54);
-    ctx.fillStyle = '#F2EFE6';
-    ctx.font = '700 24px "Noto Sans SC", system-ui, sans-serif';
+    ctx.fillStyle = '#1E2A32';
+    ctx.fillRect(0, 0, w, 58);
+    ctx.fillStyle = '#F2F7F5';
+    ctx.font = '700 27px "Noto Sans SC", system-ui, sans-serif';
     ctx.textAlign = 'left';
 
     if (mode === 'clean') {
-      ctx.fillText('合成声学对照 · 纯净样本（模拟）', 22, 36);
+      ctx.fillText('合成声学对照 · 纯净样本（模拟）', 20, 39);
     } else if (mode === 'noisy') {
-      ctx.fillText('合成声学对照 · 加噪扰动（模拟）', 22, 36);
+      ctx.fillText('合成声学对照 · 加噪扰动（模拟）', 20, 39);
     } else {
-      ctx.fillText('声学对照仪 · 日常口语槽', 22, 36);
+      ctx.fillText('声学对照仪 · 日常口语槽', 20, 39);
     }
 
-    // Waveform viewport box
-    const wx = 22;
-    const wy = 70;
-    const ww = 596;
-    const wh = 122;
-    ctx.fillStyle = '#F5F8F6';
+    // Oscilloscope viewport box
+    const wx = 20;
+    const wy = 68;
+    const ww = 600;
+    const wh = 126;
+    ctx.fillStyle = '#0D1418';
     ctx.fillRect(wx, wy, ww, wh);
-    ctx.strokeStyle = '#9BA7A1';
+    ctx.strokeStyle = '#2E4450';
     ctx.lineWidth = 2;
     ctx.strokeRect(wx, wy, ww, wh);
 
     // Subtle oscilloscope grid
-    ctx.strokeStyle = 'rgba(40, 56, 62, 0.14)';
-    ctx.lineWidth = 1;
-    for (let gx = wx + 74; gx < wx + ww; gx += 74) {
+    ctx.strokeStyle = '#263842';
+    ctx.lineWidth = 1.2;
+    for (let gx = wx + 75; gx < wx + ww; gx += 75) {
       ctx.beginPath();
       ctx.moveTo(gx, wy);
       ctx.lineTo(gx, wy + wh);
@@ -2209,10 +2889,9 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
     ctx.stroke();
 
     if (mode === 'idle') {
-      // Empty baseline waveform track + explicit status
       ctx.save();
       ctx.setLineDash([8, 6]);
-      ctx.strokeStyle = '#6A7672';
+      ctx.strokeStyle = '#7E949E';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(wx + 14, midY);
@@ -2220,73 +2899,71 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
       ctx.stroke();
       ctx.restore();
 
-      ctx.fillStyle = '#2A3337';
-      ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
+      ctx.fillStyle = '#D8E4E0';
+      ctx.font = '700 26px "Noto Sans SC", system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('状态：尚无真实口语样本（空槽）', wx + ww * 0.5, midY - 16);
+      ctx.fillText('尚无真实口语样本（空槽）', wx + ww * 0.5, midY - 14);
 
-      // Two empty baseline meter tracks
       const tracks = [
-        ['纯净基准: --%', 214],
-        ['加噪扰动: --%', 262]
+        ['纯净基准: --%', 210],
+        ['加噪扰动: --%', 258]
       ];
       for (const [label, ty] of tracks) {
-        ctx.fillStyle = '#2B3338';
-        ctx.font = '700 20px "Noto Sans SC", system-ui, sans-serif';
+        ctx.fillStyle = '#A9BDC6';
+        ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(label, 22, ty + 24);
-        ctx.fillStyle = '#D0D8D4';
-        ctx.fillRect(216, ty + 4, 402, 24);
-        ctx.strokeStyle = '#8E9994';
+        ctx.fillText(label, 20, ty + 24);
+        ctx.fillStyle = '#1B262C';
+        ctx.fillRect(236, ty + 4, 384, 24);
+        ctx.strokeStyle = '#384D59';
         ctx.lineWidth = 1.5;
-        ctx.strokeRect(216, ty + 4, 402, 24);
+        ctx.strokeRect(236, ty + 4, 384, 24);
       }
     } else if (mode === 'clean') {
-      // Smooth clean sine-like blue acoustic waveform
-      ctx.strokeStyle = '#225F9E';
-      ctx.lineWidth = 3.5;
+      // Smooth vivid green sine waveform
+      ctx.strokeStyle = '#5CE08C';
+      ctx.lineWidth = 4.5;
       ctx.beginPath();
       for (let i = 0; i <= 240; i++) {
         const t = i / 240;
         const env = Math.sin(t * Math.PI);
-        const y = midY - Math.sin(t * Math.PI * 10) * 38 * env;
+        const y = midY - Math.sin(t * Math.PI * 10) * 40 * env;
         const x = wx + 12 + t * (ww - 24);
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
       ctx.stroke();
 
-      // Crisp green progress bar at cleanPct%
-      const barX = 216;
-      const barY = 216;
-      const barW = 402;
-      const barH = 30;
+      const barX = 246;
+      const barY = 212;
+      const barW = 374;
+      const barH = 32;
       const pct = Math.max(0, Math.min(100, Number(cleanPct) || 0));
-      ctx.fillStyle = '#18241E';
-      ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
+      ctx.fillStyle = '#F2F7F5';
+      ctx.font = '700 28px "Noto Sans SC", system-ui, sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(`纯净基准: ${pct}%`, 22, barY + 23);
+      ctx.fillText(`纯净基准: ${pct}%`, 20, barY + 26);
 
-      ctx.fillStyle = '#D5DFD9';
+      ctx.fillStyle = '#1B262C';
       ctx.fillRect(barX, barY, barW, barH);
-      ctx.fillStyle = '#227A46';
+      ctx.fillStyle = '#5CE08C';
       ctx.fillRect(barX, barY, (barW * pct) / 100, barH);
-      ctx.strokeStyle = '#1B5E36';
+      ctx.strokeStyle = '#384D59';
       ctx.lineWidth = 2;
       ctx.strokeRect(barX, barY, barW, barH);
 
-      ctx.fillStyle = '#4B5754';
-      ctx.font = '600 19px "Noto Sans SC", system-ui, sans-serif';
-      ctx.fillText('加噪扰动: 待切至扰动对比', 22, 286);
+      ctx.fillStyle = '#A9BDC6';
+      ctx.font = '600 22px "Noto Sans SC", system-ui, sans-serif';
+      ctx.fillText('加噪扰动: 待切至扰动对比', 20, 288);
     } else {
-      // Jagged high-frequency red-brown noisy waveform
-      ctx.strokeStyle = '#8F2D22';
-      ctx.lineWidth = 2.8;
+      // Jagged high-frequency coral-red noisy waveform
+      ctx.strokeStyle = '#FF735C';
+      ctx.lineWidth = 4.0;
       ctx.beginPath();
       for (let i = 0; i <= 320; i++) {
         const t = i / 320;
         const env = 0.65 + 0.35 * Math.sin(t * Math.PI * 3);
-        const jag = Math.sin(t * Math.PI * 46) * 26 + Math.cos(t * Math.PI * 83) * 18;
+        const jag = Math.sin(t * Math.PI * 46) * 28 + Math.cos(t * Math.PI * 83) * 19;
         const y = midY + jag * env;
         const x = wx + 12 + t * (ww - 24);
         if (i === 0) ctx.moveTo(x, y);
@@ -2294,24 +2971,23 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
       }
       ctx.stroke();
 
-      // Sharp drop bar comparing noisyPct% (red) vs cleanPct% (dashed baseline)
       const cPct = Math.max(0, Math.min(100, Number(cleanPct) || 0));
       const nPct = Math.max(0, Math.min(100, Number(noisyPct) || 0));
-      const barX = 216;
-      const barY = 216;
-      const barW = 402;
+      const barX = 246;
+      const barY = 212;
+      const barW = 374;
       const barH = 32;
 
-      ctx.fillStyle = '#6E1E17';
-      ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
+      ctx.fillStyle = '#FF9C8A';
+      ctx.font = '700 28px "Noto Sans SC", system-ui, sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(`加噪扰动: ${nPct}%`, 22, barY + 24);
+      ctx.fillText(`加噪扰动: ${nPct}%`, 20, barY + 26);
 
-      ctx.fillStyle = '#E2D8D5';
+      ctx.fillStyle = '#1B262C';
       ctx.fillRect(barX, barY, barW, barH);
-      ctx.fillStyle = '#A83327';
+      ctx.fillStyle = '#FF735C';
       ctx.fillRect(barX, barY, (barW * nPct) / 100, barH);
-      ctx.strokeStyle = '#752119';
+      ctx.strokeStyle = '#384D59';
       ctx.lineWidth = 2;
       ctx.strokeRect(barX, barY, barW, barH);
 
@@ -2319,7 +2995,7 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
       const baseX = barX + (barW * cPct) / 100;
       ctx.save();
       ctx.setLineDash([6, 4]);
-      ctx.strokeStyle = '#1E693D';
+      ctx.strokeStyle = '#5CE08C';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(baseX, barY - 6);
@@ -2327,9 +3003,9 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
       ctx.stroke();
       ctx.restore();
 
-      ctx.fillStyle = '#263034';
-      ctx.font = '700 19px "Noto Sans SC", system-ui, sans-serif';
-      ctx.fillText(`纯净基准线: ${cPct}%  |  抗噪落差: -${Math.max(0, cPct - nPct)}%`, 22, 286);
+      ctx.fillStyle = '#F2F7F5';
+      ctx.font = '700 23px "Noto Sans SC", system-ui, sans-serif';
+      ctx.fillText(`纯净基准: ${cPct}%  |  抗噪落差: -${Math.max(0, cPct - nPct)}%`, 20, 288);
     }
 
     screenTex.needsUpdate = true;
@@ -2380,6 +3056,7 @@ export function buildGpuCardSample(THREE, era = 'D') {
   const shell = createSemanticShell(THREE, 's2.year_card_2010', { era });
   const trayMat = createRoleMaterial(THREE, 'metal.painted_steel', era, { noProcedural: true });
   const pcbMat = createRoleMaterial(THREE, 'plastic.matte_black.phone_handset', era, { noProcedural: true });
+  const fanBladeMat = createRoleMaterial(THREE, 'plastic.matte_black.phone_body', era, { noProcedural: true });
   const shroudMat = createRoleMaterial(THREE, 'metal.brushed.machined', era);
   const chromeMat = createRoleMaterial(THREE, 'metal.chrome', era);
   const brassMat = createRoleMaterial(THREE, 'metal.brass', era);
@@ -2403,10 +3080,12 @@ export function buildGpuCardSample(THREE, era = 'D') {
   shroud.castShadow = true;
   cardGroup.add(shroud);
 
-  // Two recessed fan wells & outer shroud rings (InstancedMesh keeps total mesh count <= 9!)
+  // Two recessed fan wells, outer shroud rings & dual 5-blade hubs (InstancedMesh keeps draw calls ultra-low!)
   const dummy = new THREE.Object3D();
   const fanWellInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.027, 0.027, 0.003, 20), pcbMat, 2);
   const fanRingInst = new THREE.InstancedMesh(new THREE.TorusGeometry(0.028, 0.004, 8, 22), shroudMat, 2);
+  const fanBladeInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.007, 0.0022, 0.022), fanBladeMat, 10);
+  let bladeIdx = 0;
   [-0.036, 0.050].forEach((fx, i) => {
     dummy.position.set(fx, 0.0165, -0.014);
     dummy.rotation.set(0, 0, 0);
@@ -2417,10 +3096,19 @@ export function buildGpuCardSample(THREE, era = 'D') {
     dummy.rotation.set(-Math.PI / 2, 0, 0);
     dummy.updateMatrix();
     fanRingInst.setMatrixAt(i, dummy.matrix);
+
+    for (let b = 0; b < 5; b++) {
+      const angle = (b / 5) * Math.PI * 2 + i * 0.3;
+      dummy.position.set(fx + Math.sin(angle) * 0.013, 0.0182, -0.014 + Math.cos(angle) * 0.013);
+      dummy.rotation.set(0, angle, 0.18);
+      dummy.updateMatrix();
+      fanBladeInst.setMatrixAt(bladeIdx++, dummy.matrix);
+    }
   });
   fanWellInst.instanceMatrix.needsUpdate = true;
   fanRingInst.instanceMatrix.needsUpdate = true;
-  cardGroup.add(fanWellInst, fanRingInst);
+  fanBladeInst.instanceMatrix.needsUpdate = true;
+  cardGroup.add(fanWellInst, fanRingInst, fanBladeInst);
 
   const pcie = new THREE.Mesh(new THREE.BoxGeometry(0.094, 0.003, 0.014), brassMat);
   pcie.position.set(-0.02, -0.0005, 0.060);
@@ -2444,6 +3132,7 @@ export function buildGpuCardSample(THREE, era = 'D') {
 
   shell.add(cardGroup);
   shell.add(createContactShadow(THREE, 0.30, 0.18, 0.44));
+  shell.userData.cardGroup = cardGroup;
   shell.userData.handAnchorLocal = new THREE.Vector3(0, 0.024, 0);
   return shell;
 }
@@ -2507,6 +3196,7 @@ export function buildLabBadgeProp(THREE, era = 'D') {
 
   shell.add(badgeGroup);
   shell.add(createContactShadow(THREE, 0.22, 0.22, 0.38));
+  shell.userData.badgeGroup = badgeGroup;
   shell.userData.handAnchorLocal = new THREE.Vector3(0.008, 0.012, 0.02);
   return shell;
 }
@@ -2530,7 +3220,7 @@ export function buildConferencePreprintProp(THREE, era = 'D') {
     'DBN SPEECH PREPRINT',
     '2010 · PUBLIC RELEASE',
     '──────────────────',
-    'Hinton · Deng · Dahl'
+    'Hinton · Deng · Mohamed · Dahl'
   ], {
     typeRole: 'type.body_print', era, width: 340, height: 420, bg: '#F5F2EA', fg: '#14110E', accent: '#1C3C61', fontSize: 24, padding: 24, align: 'left'
   }));
@@ -2562,12 +3252,13 @@ export function buildConferencePreprintProp(THREE, era = 'D') {
     new THREE.BoxGeometry(0.108, 0.0025, 0.205),
     createRoleMaterial(THREE, 'paper.card.matte', era, { map: passTex })
   );
-  boardingPass.position.set(0.088, 0.014, 0.016);
+  boardingPass.position.set(0.098, 0.014, 0.016);
   boardingPass.rotation.y = -0.18;
   boardingPass.castShadow = true;
   shell.add(boardingPass);
 
   shell.add(createContactShadow(THREE, 0.32, 0.34, 0.44));
+  shell.userData.boardingPass = boardingPass;
   shell.userData.handAnchorLocal = new THREE.Vector3(0.04, 0.024, 0.02);
   return shell;
 }
@@ -2798,6 +3489,7 @@ export function buildAndroidPhoneProp(THREE, era = 'D') {
 
   shell.add(phoneGroup);
   shell.add(createContactShadow(THREE, 0.14, 0.12, 0.42));
+  shell.userData.phoneGroup = phoneGroup;
   shell.userData.screenMat = screenMat;
   shell.userData.handAnchorLocal = new THREE.Vector3(0, 0.088, 0.02);
   return shell;
