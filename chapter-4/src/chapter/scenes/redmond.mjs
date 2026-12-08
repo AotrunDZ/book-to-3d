@@ -72,6 +72,7 @@ export function buildRedmondScene(engine) {
     coTypeTurn: 0,
     npcTypingTimer: 0,
     npcPendingReply: false,
+    hintonReplyAnim: 0,
     authorTag: '✎ Hinton 执笔中',
     thermalAnimProgress: 1,
     thermalAnimRunning: false,
@@ -97,9 +98,9 @@ export function buildRedmondScene(engine) {
   const standFig = buildHintonFigure(THREE, 'C', { outfit: 'sweater' });
   const standBaseY = -0.04;
   const hintonHeadBaseX = 0.08;
-  // TRUE p.63-64 side-by-side standing desk: desk front edge z=+0.48 -> z=+0.68 gives >=8cm clean clearance (zero clipping!)
-  standFig.position.set(-0.48, standBaseY, 0.68);
-  standFig.rotation.y = 2.48;
+  // TRUE p.63-64 side-by-side standing desk: desk front edge z=+0.48 -> z=+0.66 gives clean clearance (zero clipping!)
+  standFig.position.set(-0.44, standBaseY, 0.66);
+  standFig.rotation.y = 2.46;
   if (standFig.userData.headGroup) {
     standFig.userData.headGroup.rotation.y = 0.11;
     standFig.userData.headGroup.rotation.x = hintonHeadBaseX;
@@ -210,6 +211,7 @@ export function buildRedmondScene(engine) {
   dahlBadgeProp.visible = false;
   phaseBudget.add(dahlBadgeProp);
 
+  let lastBriefKey = null;
   function refreshBudgetDisplays() {
     const isDed = state.budgetOption === 'dedicated';
     const currentTested = isDed ? state.budgetPassedDedicated : state.budgetTestedGeneric;
@@ -226,13 +228,20 @@ export function buildRedmondScene(engine) {
 
     // Peter Lee counterfactual retrospection ONLY revealed AFTER BOTH generic & dedicated tests finish!
     const bothBudgetTested = state.budgetTestedGeneric && state.budgetPassedDedicated;
-    const cardLines = bothBudgetTested
-      ? ['事后回溯档案 · 微软研究院', '项目：Hinton/Mohamed/Dahl+GPU', '新院长 Peter Lee 事后回忆：', '若早一年到任，恐不会发生']
-      : ['2010 · GPU 采购分歧备忘', '上司 Acero：买廉价通用游戏卡', 'Hinton：连跑数日可能烧毁', '需买约$10,000 GPU卡（服务器另计）'];
-    budgetBriefMat.map = createWorldTextTexture(THREE, cardLines, {
-      typeRole: 'type.typewriter', era, width: 480, height: 260, bg: '#EFEBE0', fg: '#0E0B09', accent: '#6E1E17', fontSize: 24, padding: 18
-    });
-    budgetBriefMat.needsUpdate = true;
+    const briefKey = bothBudgetTested ? 'after' : 'before';
+    if (briefKey !== lastBriefKey) {
+      lastBriefKey = briefKey;
+      const cardLines = bothBudgetTested
+        ? ['事后回溯档案 · 微软研究院', '项目：Hinton/Mohamed/Dahl+GPU', '新院长 Peter Lee 事后回忆：', '若早一年到任，恐不会发生']
+        : ['2010 · GPU 采购分歧备忘', '上司 Acero：买廉价通用游戏卡', 'Hinton：连跑数日可能烧毁', '需买约$10,000 GPU卡（服务器另计）'];
+      const prevBriefTex = budgetBriefMat.map;
+      const nextBriefTex = createWorldTextTexture(THREE, cardLines, {
+        typeRole: 'type.typewriter', era, width: 480, height: 260, bg: '#EFEBE0', fg: '#0E0B09', accent: '#6E1E17', fontSize: 24, padding: 18
+      });
+      budgetBriefMat.map = nextBriefTex;
+      budgetBriefMat.needsUpdate = true;
+      if (prevBriefTex && prevBriefTex !== nextBriefTex && typeof prevBriefTex.dispose === 'function') prevBriefTex.dispose();
+    }
   }
   refreshBudgetDisplays();
 
@@ -890,6 +899,26 @@ export function buildRedmondScene(engine) {
 
   refreshReceipts();
 
+  if (typeof window !== 'undefined') {
+    let lastKeyTypeAt = 0;
+    window.addEventListener('keydown', e => {
+      if (typeof document !== 'undefined' && document.body?.classList?.contains('drawer-open')) return;
+      if (engine.activeScene?.root !== root || engine.activeScene?.id !== 'redmond') return;
+      if (state.subphase !== '2009_standing' || state.matlabChecked) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = e.target?.tagName;
+      if (tag && ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(tag)) return;
+      if ((e.key === 'Enter' || e.key === ' ') && engine.focusIndex >= 0) return;
+      const isTypingKey = e.key === 'Enter' || e.key === ' ' || e.key.length === 1;
+      if (!isTypingKey) return;
+      if (e.key === ' ') e.preventDefault();
+      const now = performance.now();
+      if (now - lastKeyTypeAt < 220) return;
+      lastKeyTypeAt = now;
+      engine.triggerAction('redmond.keyboard');
+    });
+  }
+
   return {
     id: 'redmond',
     era,
@@ -929,9 +958,13 @@ export function buildRedmondScene(engine) {
         l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 62–68、69 页。涵盖 Hinton 背伤不能开车或搭飞机与近三天火车、99 号楼登录密码、Hinton 主写至多 10 页 MATLAB 而邓力插手同敲、Acero/Hinton 约 1 万美元 GPU 卡（服务器另计）之争、Peter Lee 事后回忆（若早来一年恐不会发生）、Dahl 约 12 小时 Bing 语音突破，以及 Mohamed 赴 IBM、RIM 婉拒与加州打印机背后的 GPU（Google 数据中心无 GPU）。热载温度与排程数值为教学类比。'
       };
     },
-    getState: () => ({ ...state }),
+    getState: () => ({
+      ...state,
+      hintonHasArms: Boolean(standFig.userData.armLeft && standFig.userData.armRight)
+    }),
     update(dt) {
       state.typeTime += dt;
+      const syncTime = engine.hands?.time ?? state.typeTime;
       if (state.subphase === '2009_standing') {
         if (state.npcPendingReply) {
           if (engine.captureMode || engine.reducedMotion) {
@@ -945,9 +978,14 @@ export function buildRedmondScene(engine) {
             else if (state.coTypeTurn === 2) matlabVisibleCount = 9;
             state.authorTag = '✎ Hinton 接力补写';
             state.coTypePulse = 0.7;
+            state.hintonReplyAnim = 0.55;
+            state.kbPulse = Math.max(state.kbPulse, 0.65);
             engine.audio.playCue('key_clack');
             renderMatlabScreen();
           }
+        }
+        if (state.hintonReplyAnim > 0) {
+          state.hintonReplyAnim = Math.max(0, state.hintonReplyAnim - dt);
         }
         const breath = engine.reducedMotion ? 0 : Math.sin(state.typeTime * 1.8);
         standFig.position.y = standBaseY + breath * 0.003;
@@ -960,13 +998,39 @@ export function buildRedmondScene(engine) {
         if (standFig.userData.headGroup) {
           standFig.userData.headGroup.rotation.x = hintonHeadBaseX + headNod;
         }
+        const hintonIsTyping = !state.matlabChecked && (state.coTypeTurn === 0 || state.npcPendingReply || state.hintonReplyAnim > 0);
+        const armLeft = standFig.userData.armLeft;
+        const armRight = standFig.userData.armRight;
+        if (armLeft && armRight) {
+          if (hintonIsTyping && !engine.reducedMotion) {
+            armLeft.rotation.x = Math.sin(syncTime * 13.5) * 0.055;
+            armRight.rotation.x = Math.sin(syncTime * 13.5 + Math.PI) * 0.055;
+            armLeft.rotation.z = Math.sin(syncTime * 6.7) * 0.02;
+            armRight.rotation.z = -Math.sin(syncTime * 6.7) * 0.02;
+          } else {
+            const relax = engine.reducedMotion ? 1 : Math.min(1, dt * 8);
+            armLeft.rotation.x += (-0.08 - armLeft.rotation.x) * relax;
+            armRight.rotation.x += (-0.08 - armRight.rotation.x) * relax;
+            armLeft.rotation.z += (0 - armLeft.rotation.z) * relax;
+            armRight.rotation.z += (0 - armRight.rotation.z) * relax;
+          }
+        }
       }
       if (state.kbPulse > 0) {
         state.kbPulse = Math.max(0, state.kbPulse - dt * 0.95);
       }
-      const syncTime = engine.hands?.time ?? state.typeTime;
-      const kbIntensity = (state.subphase === '2009_standing' && !engine.reducedMotion) ? state.kbPulse : 0;
-      kbShell.userData.animateTyping?.(syncTime, kbIntensity, 'all');
+      const hintonIsTyping = !state.matlabChecked && (state.coTypeTurn === 0 || state.npcPendingReply || state.hintonReplyAnim > 0);
+      if (state.subphase === '2009_standing' && !engine.reducedMotion) {
+        if (state.kbPulse > 0.05) {
+          kbShell.userData.animateTyping?.(syncTime, Math.max(hintonIsTyping ? 0.85 : 0, state.kbPulse), 'all');
+        } else if (hintonIsTyping) {
+          kbShell.userData.animateTyping?.(syncTime, 0.85, 'left');
+        } else {
+          kbShell.userData.animateTyping?.(syncTime, 0, 'all');
+        }
+      } else {
+        kbShell.userData.animateTyping?.(syncTime, 0, 'all');
+      }
       if (state.mousePulse > 0) {
         state.mousePulse = Math.max(0, state.mousePulse - dt * 4.2);
         mouseShell.userData.animateClick?.(engine.reducedMotion ? 0 : state.mousePulse);

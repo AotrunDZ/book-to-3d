@@ -102,7 +102,7 @@ export function buildWhistlerScene(engine) {
   root.add(slipShell);
 
   const state = {
-    dictMode: 0, // 0 = idle, 1 = 2005 baseline, 2 = 2008 (+5% after 3 years)
+    dictMode: 0, // 0 = idle, 1 = 2005 close-up, 2 = 2008 close-up, 3 = table overview (2008 + Hinton)
     streamProgress: 1,
     streamStep: 6,
     talkedHinton: false,
@@ -143,7 +143,11 @@ export function buildWhistlerScene(engine) {
     const revealCount = state.dictMode > 0 && state.streamProgress < 1
       ? Math.max(1, Math.round(state.streamProgress * totalTokens))
       : undefined;
-    const tex = createDictationScreenTexture(THREE, lines, { mode: state.dictMode, pageLabel, revealCount });
+    const tex = createDictationScreenTexture(THREE, lines, {
+      mode: state.dictMode >= 2 ? 2 : state.dictMode,
+      pageLabel,
+      revealCount
+    });
     const prevTex = dictUnit.userData.screenMat.map;
     dictUnit.userData.screenMat.map = tex;
     dictUnit.userData.screenMat.emissiveMap = tex;
@@ -153,7 +157,7 @@ export function buildWhistlerScene(engine) {
   renderDictationScreen();
 
   function refreshCue() {
-    if (state.dictMode < 2) engine.setPrimaryCue(dictUnit);
+    if (state.dictMode < 3) engine.setPrimaryCue(dictUnit);
     else if (!state.talkedHinton) engine.setPrimaryCue(colleague);
     else engine.setPrimaryCue(slipShell);
   }
@@ -163,31 +167,45 @@ export function buildWhistlerScene(engine) {
     name: '2008 长颈桌面听写机',
     label: '试测 2005 与 2008 传统听写词准率对比',
     onActivate: () => {
-      state.dictMode = state.dictMode === 1 ? 2 : 1;
       const settleImmediate = Boolean(engine.captureMode || engine.reducedMotion);
-      state.streamProgress = settleImmediate ? 1 : 0.16;
-      state.streamStep = settleImmediate ? 6 : 0;
-      state.interactions++;
-      state.screenFlipPulse = 1.0;
-      state.shot = 'dictation_insert';
-      engine.audio.playCue(state.dictMode === 2 ? 'paper_flip' : 'switch_click');
-      renderDictationScreen();
-      engine.emit('whistler.dictation_tested', { mode: state.dictMode });
-      if (state.dictMode === 1) {
+      if (state.dictMode === 0 || state.dictMode === 3) {
+        state.dictMode = 1;
+        state.streamProgress = settleImmediate ? 1 : 0.16;
+        state.streamStep = settleImmediate ? 6 : 0;
+        state.screenFlipPulse = 1.0;
+        state.shot = 'dictation_insert';
+        engine.audio.playCue('switch_click');
+        renderDictationScreen();
         engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -39, distance_m: 0.85, roll_deg: 0 }, {
           pos: [-0.26, 1.30, 0.72],
           lookAt: [-0.28, deskY + 0.05, 0.10]
         });
+        state.subtitle = '2005旧版错词多过对词（45%）。再按听写机在特写下对比2008新版。';
+      } else if (state.dictMode === 1) {
+        state.dictMode = 2;
+        state.streamProgress = settleImmediate ? 1 : 0.16;
+        state.streamStep = settleImmediate ? 6 : 0;
+        state.screenFlipPulse = 1.0;
+        state.shot = 'dictation_insert';
+        engine.audio.playCue('paper_flip');
+        renderDictationScreen();
+        state.subtitle = '2008仅修对一词（原书载三年约5%进展）。再点听写机回到桌面看向Hinton。';
       } else {
-        // After 2008 comparison completes & subtitle points to Hinton across the table, pull cleanly back to medium-close framing showing BOTH enlarged 2005->2008 screen AND Hinton!
+        state.dictMode = 3;
+        state.streamProgress = 1;
+        state.streamStep = 6;
+        state.screenFlipPulse = 0;
+        state.shot = 'work';
+        engine.audio.playCue('slide_click');
+        renderDictationScreen();
         engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -14, distance_m: 1.56, roll_deg: 0 }, {
           pos: [-0.20, 1.44, 1.32],
           lookAt: [-0.08, deskY + 0.27, -0.18]
         });
+        state.subtitle = '三年停滞难破。点对面90年代旧识Hinton，听他的新主张。';
       }
-      state.subtitle = state.dictMode === 1
-        ? '2005旧版错词多过对词（45%）。再按听写机对比2008新版。'
-        : '演示仅升5个百分点（原书载三年约5%进展）。点对面90年代旧识Hinton。';
+      state.interactions++;
+      engine.emit('whistler.dictation_tested', { mode: state.dictMode });
       refreshCue();
     }
   });
@@ -246,6 +264,29 @@ export function buildWhistlerScene(engine) {
         engine.audio.playCue('switch_click');
         state.subtitle = on ? '咔哒——暖黄台灯重新亮起。' : '咔哒——关闭台灯，会场陷入微光。';
       }
+    });
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      if (typeof document !== 'undefined' && document.body?.classList?.contains('drawer-open')) return;
+      if (engine.activeScene?.root !== root || engine.activeScene?.id !== 'whistler') return;
+      if (state.dictMode !== 1 && state.dictMode !== 2) return;
+      state.dictMode = state.dictMode === 2 ? 3 : 0;
+      state.streamProgress = 1;
+      state.streamStep = 6;
+      state.shot = 'work';
+      renderDictationScreen();
+      engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -14, distance_m: 1.56, roll_deg: 0 }, {
+        pos: [-0.20, 1.44, 1.32],
+        lookAt: [-0.08, deskY + 0.27, -0.18]
+      });
+      state.subtitle = state.dictMode === 3
+        ? '三年停滞难破。点对面90年代旧识Hinton，听他的新主张。'
+        : '已退回桌面全景。先按听写机对比2005与2008表现。';
+      refreshCue();
+      engine.onHudUpdate?.();
     });
   }
 

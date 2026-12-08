@@ -238,6 +238,15 @@ export function buildMontrealScene(engine) {
   }
 
   function rebuildTilesAndTape() {
+    for (const child of tileGroup.children) {
+      if (child.isMesh) {
+        if (child.geometry && typeof child.geometry.dispose === 'function') child.geometry.dispose();
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        for (const mat of mats) {
+          if (mat?.map && typeof mat.map.dispose === 'function') mat.map.dispose();
+        }
+      }
+    }
     while (tileGroup.children.length) tileGroup.remove(tileGroup.children[0]);
     engine.interactables = engine.interactables.filter(x => !x.id.startsWith('tile.'));
 
@@ -266,8 +275,8 @@ export function buildMontrealScene(engine) {
 
       const rTex = createWorldTextTexture(THREE, [rw || '—'], {
         typeRole: 'type.typewriter', era, width: 240, height: 120,
-        bg: rw === '［空位］' ? '#E6D6B0' : '#EFEBE0',
-        fg: '#0A0806', accent: '#6E1E17', fontSize: 50, padding: 8, align: 'center'
+        bg: rw === '［空位］' ? '#F2DFA8' : '#EFEBE0',
+        fg: rw === '［空位］' ? '#6E1E17' : '#0A0806', accent: '#6E1E17', fontSize: 50, padding: 8, align: 'center'
       });
       const tileSideMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
       const rTopMat = createRoleMaterial(THREE, 'paper.card.matte', era, { map: rTex });
@@ -277,10 +286,11 @@ export function buildMontrealScene(engine) {
       rMesh.castShadow = true;
       tileGroup.add(rMesh);
 
+      const hBg = isGap ? '#F2DFA8' : (rw === hw ? '#D4E8D8' : '#F0D3CC');
+      const hFg = isGap ? '#6E1E17' : (rw === hw ? '#164F30' : '#7A1610');
       const hTex = createWorldTextTexture(THREE, [hw || '—'], {
         typeRole: 'type.typewriter', era, width: 240, height: 120,
-        bg: isGap ? '#E6D6B0' : (rw === hw ? '#F2ECE0' : '#E7DCD4'),
-        fg: isGap ? '#6E1E17' : '#0A0806', fontSize: 50, padding: 8, align: 'center'
+        bg: hBg, fg: hFg, fontSize: 50, padding: 8, align: 'center'
       });
       const hTopMat = createRoleMaterial(THREE, 'paper.card.matte', era, { map: hTex });
       hTopMat.roughness = 0.96;
@@ -327,8 +337,10 @@ export function buildMontrealScene(engine) {
       state.pairedVoice ? '✓ 语音档案归档' : '○ 语音档案待核',
       state.pairedVideo ? '✓ 视频档案归档' : '○ 视频档案待核'
     ], { typeRole: 'type.typewriter', era, width: 420, height: 390, bg: '#EFEBE0', fg: '#090705', accent: '#122E4D', fontSize: 30, padding: 20 });
+    const prevTapeTex = tapeMat.map;
     tapeMat.map = tapeTex;
     tapeMat.needsUpdate = true;
+    if (prevTapeTex && prevTapeTex !== tapeTex && typeof prevTapeTex.dispose === 'function') prevTapeTex.dispose();
   }
 
   function updateUnlock() {
@@ -548,6 +560,26 @@ export function buildMontrealScene(engine) {
   }
 
   rebuildTilesAndTape();
+
+  if (typeof window !== 'undefined') {
+    let lastKeyTypeAt = 0;
+    window.addEventListener('keydown', e => {
+      if (typeof document !== 'undefined' && document.body?.classList?.contains('drawer-open')) return;
+      if (engine.activeScene?.root !== root || engine.activeScene?.id !== 'montreal') return;
+      if (state.remoteStage >= 2) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = e.target?.tagName;
+      if (tag && ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(tag)) return;
+      if ((e.key === 'Enter' || e.key === ' ') && engine.focusIndex >= 0) return;
+      const isTypingKey = e.key === 'Enter' || e.key === ' ' || e.key.length === 1;
+      if (!isTypingKey) return;
+      if (e.key === ' ') e.preventDefault();
+      const now = performance.now();
+      if (now - lastKeyTypeAt < 250) return;
+      lastKeyTypeAt = now;
+      engine.triggerAction('montreal.keyboard');
+    });
+  }
 
   return {
     id: 'montreal',

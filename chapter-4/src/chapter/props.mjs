@@ -449,9 +449,10 @@ export function buildDispatchTrack(THREE, era = 'D') {
     pillar.castShadow = true;
     gateGroup.add(pillar);
   }
+  const headerMat = createRoleMaterial(THREE, 'plastic.colored.deadline_gate', era, { noProcedural: true }).clone();
   const headerBody = new THREE.Mesh(
     new THREE.BoxGeometry(0.242, 0.056, 0.030),
-    createRoleMaterial(THREE, 'plastic.colored.deadline_gate', era, { noProcedural: true })
+    headerMat
   );
   headerBody.position.set(0, 0.064, 0);
   headerBody.castShadow = true;
@@ -469,6 +470,7 @@ export function buildDispatchTrack(THREE, era = 'D') {
   group.add(gateGroup);
   group.add(createContactShadow(THREE, 0.24, 0.70, 0.48));
   group.userData.gateGroup = gateGroup;
+  group.userData.headerMat = headerMat;
 
   return group;
 }
@@ -1427,7 +1429,7 @@ export function createMatlabIdeTexture(THREE, opts = {}) {
   ctx.textAlign = 'left';
   ctx.fillText('MATLAB R2009b — bldg99_speech.m', 14, 22);
 
-  const pagesText = `Pages: ${pages} / 10`;
+  const pagesText = done ? `${pages} pages (≤10) ✓` : `Pages: ${pages} / 10`;
   ctx.font = '700 14px "Consolas", "Noto Sans SC", sans-serif';
   const pBadgeW = Math.ceil(ctx.measureText(pagesText).width) + 22;
   const pBadgeX = w - pBadgeW - 14;
@@ -2645,12 +2647,18 @@ export function buildHintonFigure(THREE, era = 'C', { outfit = 'suit', skinIndex
     const suitNode = glb.parts.outfit_suit || glb.root.getObjectByName('outfit_suit');
     const sweaterNode = glb.parts.outfit_sweater || glb.root.getObjectByName('outfit_sweater');
     const headNode = glb.parts.head_group || glb.root.getObjectByName('head_group');
+    const armLeft = glb.parts.sweater_arm_left || glb.root.getObjectByName('sweater_arm_left') || null;
+    const armRight = glb.parts.sweater_arm_right || glb.root.getObjectByName('sweater_arm_right') || null;
     const isSweater = outfit === 'sweater';
     if (suitNode) suitNode.visible = !isSweater;
     if (sweaterNode) sweaterNode.visible = isSweater;
+    if (armLeft) armLeft.visible = isSweater;
+    if (armRight) armRight.visible = isSweater;
     shell.userData.headGroup = headNode || null;
     shell.userData.suitNode = suitNode || null;
     shell.userData.sweaterNode = sweaterNode || null;
+    shell.userData.armLeft = armLeft;
+    shell.userData.armRight = armRight;
     shell.add(createContactShadow(THREE, 0.44, 0.44, 0.28));
     return shell;
   }

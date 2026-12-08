@@ -51,6 +51,7 @@ export function buildAndroidScene(engine) {
     phoneInspected: false,
     slipProgress: 0,
     slipTarget: 0,
+    gateFlashPulse: 0,
     ringTime: 0,
     interactions: 0,
     // ZERO D3/K-H SPOILER! Player arrives confident with 18% model + p.70 competitive race context (1st-person Vanhoucke!)
@@ -270,7 +271,16 @@ export function buildAndroidScene(engine) {
       const qKey = `${ev.timePass ? 'fast' : 'slow'}${ev.accuracyPass ? 'Acc' : 'Err'}`;
       state.quadrants[qKey] = true;
       if (ev.timePass && ev.accuracyPass) state.passedRun = run;
+      const gateColorHex = !ev.timePass ? '#B83226' : (ev.accuracyPass ? '#2E7D4F' : '#A86A28');
+      const headerMat = trackShell.userData.headerMat;
+      if (headerMat) {
+        headerMat.color.set(gateColorHex);
+        headerMat.emissive.set(gateColorHex);
+        headerMat.emissiveIntensity = 1.15;
+        state.gateFlashPulse = 1.0;
+      }
       engine.audio.playCue('lever_clack');
+      engine.audio.playCue(!ev.timePass ? 'mismatch_bump' : 'tile_snap');
       state.slipProgress = 0;
       state.slipTarget = ev.timePass ? 0.40 : 0.90;
 
@@ -423,7 +433,7 @@ export function buildAndroidScene(engine) {
       state.interactions++;
       state.epilogueStage = 'realized';
       state.shotStage = 'realized';
-      engine.audio.playCue('switch_click');
+      engine.audio.playCue(state.noiseChipOn ? 'switch_click' : 'rack_hum');
       refreshNoiseChipScreen();
       engine.emit('android.noise_chip_tested', { on: state.noiseChipOn });
       state.subtitle = !state.noiseChipOn
@@ -477,6 +487,13 @@ export function buildAndroidScene(engine) {
       }
       const p = dispatchShell.userData.pivot;
       if (p) p.rotation.x += (state.leverTarget - p.rotation.x) * Math.min(1, dt * 8);
+      if (state.gateFlashPulse > 0) {
+        state.gateFlashPulse = Math.max(0, state.gateFlashPulse - dt * 1.8);
+        const headerMat = trackShell.userData.headerMat;
+        if (headerMat) {
+          headerMat.emissiveIntensity = engine.reducedMotion ? 0.30 : (0.30 + state.gateFlashPulse * 0.85);
+        }
+      }
       if (state.epilogueStage === 'ringing') {
         state.ringTime += dt;
         const pulse = Math.sin(state.ringTime * 14) > 0 ? 1.9 : 0.35;
