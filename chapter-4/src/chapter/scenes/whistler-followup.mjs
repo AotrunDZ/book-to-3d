@@ -14,6 +14,7 @@ import {
   buildDictationUnit,
   buildHintonFigure,
   buildAcousticTesterUnit,
+  buildOfficeTelephone,
   createDictationScreenTexture,
   createContactCardTexture
 } from '../props.mjs';
@@ -392,25 +393,33 @@ export function buildFollowupScene(engine) {
   }
   refreshAcousticSlot();
 
-  // p.62 accurate: invited in summer 2009 (actual November arrival is revealed in Shot 3A!)
-  const ticketTex = createWorldTextTexture(THREE, [
-    '2009 夏 · 访问邀请',
-    '邀 Hinton 到访微软 99 号楼'
-  ], { typeRole: 'type.body_print', era, width: 420, height: 140, bg: '#E3D7BC', fg: '#100D0A', accent: '#1C3C61', fontSize: 27, padding: 16 });
-  const ticketShell = buildAngledCardStand(THREE, {
-    id: 's1.next_ticket_2009', era, width: 0.34, depth: 0.13, tilt: 0.34,
-    cardMat: createRoleMaterial(THREE, 'paper.card.envelope', era, { map: ticketTex }),
-    baseRole: 'wood.varnished'
-  });
-  ticketShell.position.set(0.49, deskY, 0.18);
-  ticketShell.visible = false;
-  root.add(ticketShell);
+  const invitePhone = buildOfficeTelephone(THREE, era);
+  invitePhone.position.set(0.56, deskY, 0.30);
+  invitePhone.rotation.y = -0.35;
+  invitePhone.scale.setScalar(0.86);
+  root.add(invitePhone);
+
+  function refreshInvitePhone() {
+    const ready = state.opened && state.flipped && state.acousticChecked;
+    if (invitePhone.userData.lcdMat) {
+      const lcdTex = createWorldTextTexture(
+        THREE,
+        ready ? ['TORONTO · HINTON', '2009 INVITE'] : ['STUDY LINE', 'STANDBY'],
+        { typeRole: 'type.typewriter', era, width: 240, height: 96, bg: '#95ABA0', fg: '#161C19', fontSize: 19, padding: 14, border: false }
+      );
+      invitePhone.userData.lcdMat.map = lcdTex;
+      invitePhone.userData.lcdMat.emissiveMap = lcdTex;
+      invitePhone.userData.lcdMat.needsUpdate = true;
+    }
+    invitePhone.userData.setRinging?.(ready, 1.4);
+  }
+  refreshInvitePhone();
 
   function refreshCue() {
     if (!state.opened) engine.setPrimaryCue(envShell);
     else if (!state.flipped) engine.setPrimaryCue(cardShell);
     else if (!state.acousticChecked) engine.setPrimaryCue(slotShell);
-    else engine.setPrimaryCue(ticketShell);
+    else engine.setPrimaryCue(invitePhone);
   }
 
   engine.registerInteractable(envShell, {
@@ -424,6 +433,7 @@ export function buildFollowupScene(engine) {
       engine.audio.playCue('paper_flip');
       engine.emit('followup.envelope_opened', {});
       state.subtitle = '正面对照显示实验室确已追平。点记录表翻面查采样边界。';
+      refreshInvitePhone();
       refreshCue();
     }
   });
@@ -439,7 +449,6 @@ export function buildFollowupScene(engine) {
       cardMat.map = backTex;
       cardMat.needsUpdate = true;
       slotShell.visible = true;
-      ticketShell.visible = true;
       engine.audio.playCue('tile_snap');
       engine.emit('followup.sampling_verified', { hours: 3, dailyEmpty: true });
       // Pull back slightly to frame right lamp shade cleanly & keep left envelope cleanly out of edge!
@@ -447,7 +456,8 @@ export function buildFollowupScene(engine) {
         pos: [0.24, 1.38, 0.88],
         lookAt: [0.24, deskY + 0.06, 0.04]
       });
-      state.subtitle = '点右侧空槽试测噪声影响，或点邀请笺邀他访问微软。';
+      state.subtitle = '点右侧声学仪对比噪声影响，测完后点右侧桌面电话致电邀请 Hinton。';
+      refreshInvitePhone();
       refreshCue();
     }
   });
@@ -464,20 +474,28 @@ export function buildFollowupScene(engine) {
       state.acousticNoisy = !state.acousticNoisy;
       state.interactions++;
       refreshAcousticSlot();
+      refreshInvitePhone();
       engine.audio.playCue(state.acousticNoisy ? 'rack_hum' : 'switch_click');
       state.subtitle = state.acousticNoisy
-        ? '合成声学噪声下模型命中下滑，实验室成绩仍待真实语音实测。点邀请笺。'
-        : '纯净合成样本表现优异，再点切至合成噪声对照。';
+        ? '合成声学噪声下模型命中下滑，实验室成绩仍待真实语音实测。点右侧桌面电话。'
+        : '纯净合成样本表现优异，可再切噪声对照，或点右侧桌面电话致电邀请。';
       refreshCue();
     }
   });
 
-  engine.registerInteractable(ticketShell, {
+  engine.registerInteractable(invitePhone, {
     id: 'followup.next_redmond',
-    name: '2009 夏访问邀请笺',
-    label: '夏季发出邀请，邀 Hinton 访问微软 99 号楼',
+    name: '书桌电话（致电邀 Hinton 赴 99 号楼）',
+    label: '拿起听筒致电多伦多，邀请 Hinton 赴微软 99 号楼',
+    gesture: 'pickup',
     onActivate: () => {
-      if (!state.flipped) return;
+      if (!state.opened || !state.flipped || !state.acousticChecked) {
+        state.subtitle = '先拆开多伦多封套、翻看对照表并测完声学仪，再致电邀请 Hinton。';
+        return;
+      }
+      invitePhone.userData.setOffHook?.(true);
+      invitePhone.userData.setRinging?.(false);
+      engine.audio.playCue('phone_pickup');
       engine.switchScene('redmond');
     }
   });

@@ -136,6 +136,17 @@ export class ArchivalAudio {
         osc.start(t0);
         osc.stop(t0 + 0.016);
       }
+    } else if (name === 'phone_pickup') {
+      // Crisp handset lift clack + brief soft dial-tone hint
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(440, now);
+      gain.gain.setValueAtTime(0.032, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
     } else if (name === 'pen_tap' || name === 'book_thump') {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();

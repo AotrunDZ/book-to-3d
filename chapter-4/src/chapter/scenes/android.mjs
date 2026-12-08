@@ -15,7 +15,8 @@ import {
   buildReceiptClipboard,
   buildOfficeTelephone,
   buildNoiseChipUnit,
-  buildAngledCardStand
+  buildModelCartridgeBay,
+  buildAndroidPhoneProp
 } from '../props.mjs';
 
 export function buildAndroidScene(engine) {
@@ -131,13 +132,10 @@ export function buildAndroidScene(engine) {
   latencyShell.position.set(-0.36, deskY + 0.004, 0.21);
   root.add(latencyShell);
 
-  const modelMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
-  const modelShell = buildAngledCardStand(THREE, {
-    id: 's4.model_slot', era, width: 0.24, depth: 0.11, tilt: 0.36,
-    cardMat: modelMat, baseRole: 'metal.painted_steel'
-  });
-  modelShell.position.set(-0.62, deskY, 0.19);
-  root.add(modelShell);
+  const modelBay = buildModelCartridgeBay(THREE, era);
+  modelBay.position.set(-0.62, deskY, 0.19);
+  modelBay.rotation.y = 0.18;
+  root.add(modelBay);
 
   const leftMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
   const leftClip = buildReceiptClipboard(THREE, { id: 's4.receipt_left', era, paperMat: leftMat });
@@ -152,17 +150,11 @@ export function buildAndroidScene(engine) {
   root.add(rightClip);
 
   // Hidden during 5A shock! Appears ONLY after player validates slow prototype + fast optimized launch!
-  const epTex = createWorldTextTexture(THREE, ['上线核验归档夹', '双约束达标 · 封存发布'], {
-    typeRole: 'type.body_print', era, width: 420, height: 140, bg: '#DFD2B6', fg: '#14110E', accent: '#6E1E17', fontSize: 27, padding: 16
-  });
-  const epilogueTray = buildAngledCardStand(THREE, {
-    id: 's4.epilogue_tray', era, width: 0.34, depth: 0.12, tilt: 0.34,
-    cardMat: createRoleMaterial(THREE, 'paper.card.envelope', era, { map: epTex }),
-    baseRole: 'metal.painted_steel'
-  });
-  epilogueTray.position.set(0.48, deskY, 0.22);
-  epilogueTray.visible = false;
-  root.add(epilogueTray);
+  const androidPhone = buildAndroidPhoneProp(THREE, era);
+  androidPhone.position.set(0.38, deskY, 0.30);
+  androidPhone.rotation.y = -0.22;
+  androidPhone.visible = false;
+  root.add(androidPhone);
 
   const phoneShell = buildOfficeTelephone(THREE, era);
   phoneShell.position.set(0.42, deskY, -0.06);
@@ -180,9 +172,11 @@ export function buildAndroidScene(engine) {
   function setPhoneLcd(line1, line2) {
     currentPhoneLcd = `${line1} | ${line2}`;
     if (!phoneShell.userData.lcdMat) return;
-    phoneShell.userData.lcdMat.map = createWorldTextTexture(THREE, [line1, line2], {
+    const lcdTex = createWorldTextTexture(THREE, [line1, line2], {
       typeRole: 'type.typewriter', era, width: 240, height: 96, bg: '#95ABA0', fg: '#161C19', fontSize: 19, padding: 14, border: false
     });
+    phoneShell.userData.lcdMat.map = lcdTex;
+    phoneShell.userData.lcdMat.emissiveMap = lcdTex;
     phoneShell.userData.lcdMat.needsUpdate = true;
   }
 
@@ -208,11 +202,11 @@ export function buildAndroidScene(engine) {
   refreshNoiseChipScreen();
 
   function refreshCards() {
-    modelMat.map = createWorldTextTexture(THREE, [
-      '声学模型卡槽',
-      state.lowErrorModel ? '当前：新模型 (18%)' : '当前：旧基线 (23%)'
-    ], { typeRole: 'type.typewriter', era, width: 340, height: 120, bg: '#F2EEE4', fg: '#1A1714', fontSize: 24 });
-    modelMat.needsUpdate = true;
+    const hasValidated = Boolean(state.quadrants.fastAcc || state.rightRun);
+    const cartridgeLabel = hasValidated
+      ? (state.lowErrorModel ? 'NEW DNN · 18%' : 'LEGACY GMM · 23%')
+      : (state.lowErrorModel ? 'CANDIDATE DNN' : 'LEGACY GMM');
+    modelBay.userData.setMode(state.lowErrorModel, cartridgeLabel);
 
     const drawReceipt = (run, label) => {
       const lines = run ? [
@@ -239,7 +233,7 @@ export function buildAndroidScene(engine) {
       qLeds[k].material.emissiveIntensity = active ? 1.45 : 0.02;
     }
     if (state.epilogueStage === 'optimize' && state.quadrants.slowAcc && state.quadrants.fastAcc) {
-      epilogueTray.visible = true;
+      androidPhone.visible = true;
     }
   }
 
@@ -249,7 +243,7 @@ export function buildAndroidScene(engine) {
     } else if (state.epilogueStage === 'optimize') {
       if (!state.quadrants.fastAcc && !state.optimized) engine.setPrimaryCue(latencyShell);
       else if (!state.quadrants.fastAcc && state.optimized) engine.setPrimaryCue(dispatchShell);
-      else engine.setPrimaryCue(epilogueTray);
+      else engine.setPrimaryCue(androidPhone);
     } else if (state.epilogueStage === 'ringing') {
       engine.setPrimaryCue(phoneShell);
     } else if (state.epilogueStage === 'answered') {
@@ -297,9 +291,9 @@ export function buildAndroidScene(engine) {
         const canLaunch = state.quadrants.slowAcc && state.quadrants.fastAcc;
         const thisPassedBoth = ev.timePass && ev.accuracyPass;
         if (thisPassedBoth) {
-          state.subtitle = `本轮准点且准确（模拟提速10倍，已测${doneCount}/4）！可继续换卡对比或点右侧归档夹。`;
+          state.subtitle = `本轮准点且准确（模拟提速10倍，已测${doneCount}/4）！可继续换卡对比或点右下Android测试机上线。`;
         } else if (canLaunch) {
-          state.subtitle = `本轮${ev.timePass ? '准点' : '迟到'}且${ev.accuracyPass ? '准确' : '词错超标'}（已测${doneCount}/4）；先前18%已达标，可归档。`;
+          state.subtitle = `本轮${ev.timePass ? '准点' : '迟到'}且${ev.accuracyPass ? '准确' : '词错超标'}（已测${doneCount}/4）；先前18%已达标，可点右下测试机上线。`;
         } else {
           state.subtitle = `本轮${ev.timePass ? '准点' : '迟到'}且${ev.accuracyPass ? '准确' : '词错超标'}（已测${doneCount}/4）。继续切换验证准点达标。`;
         }
@@ -331,9 +325,9 @@ export function buildAndroidScene(engine) {
     }
   });
 
-  engine.registerInteractable(modelShell, {
+  engine.registerInteractable(modelBay, {
     id: 'android.toggle_model',
-    name: '声学模型卡槽',
+    name: '声学模型卡匣插槽',
     label: '抽换 18% 新模型与 23% 旧基线',
     onActivate: () => {
       if (state.epilogueStage === 'shock') {
@@ -343,21 +337,22 @@ export function buildAndroidScene(engine) {
       if (state.epilogueStage !== 'optimize') return;
       state.shotStage = 'optimize';
       state.lowErrorModel = !state.lowErrorModel;
-      engine.audio.playCue('paper_flip');
+      engine.audio.playCue('slide_click');
       refreshCards();
       state.subtitle = `已换入${state.lowErrorModel ? '18%新模型' : '23%旧基线'}，拉发件杆验证四组合。`;
     }
   });
 
-  engine.registerInteractable(epilogueTray, {
+  engine.registerInteractable(androidPhone, {
     id: 'android.enter_epilogue',
-    name: '上线核验归档夹',
-    label: '封存达标核验记录',
+    name: '2012 Android 语音原型测试机',
+    label: '封存达标核验并上线 Android 语音',
+    gesture: 'pickup',
     onActivate: () => {
-      if (!epilogueTray.visible) return;
+      if (!androidPhone.visible) return;
       state.epilogueStage = 'ringing';
       state.shotStage = 'ringing';
-      epilogueTray.visible = false;
+      androidPhone.visible = false;
       // Keep noiseChipUnit hidden AND phone LCD neutral until player actually answers the phone!
       noiseChipUnit.visible = false;
       setPhoneLcd('INCOMING CALL', 'LINE 1 · RINGING');
@@ -386,7 +381,7 @@ export function buildAndroidScene(engine) {
       }
       if (state.epilogueStage === 'optimize') {
         engine.hands?.resetForScene();
-        state.subtitle = '请先完成实时与准确率核验并封存上线归档夹。';
+        state.subtitle = '请先完成实时与准确率核验，再点右下Android测试机上线。';
         return;
       }
       state.epilogueStage = 'answered';

@@ -13,7 +13,8 @@ import {
   buildArchivalFolder,
   buildMechanicalKeyboard,
   buildDesktopMouse,
-  buildAngledCardStand
+  buildToggleSwitch,
+  buildModelTransferDrive
 } from '../props.mjs';
 
 const SAMPLES = [
@@ -107,14 +108,14 @@ export function buildMontrealScene(engine) {
     });
     const hTopMat = createRoleMaterial(THREE, 'paper.card.matte', era, { map: hTex });
     hTopMat.roughness = 0.96;
-    const hdrMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.046, 0.011, 0.036),
-      [headerSideMat, headerSideMat, hTopMat, headerSideMat, headerSideMat, headerSideMat]
-    );
-    hdrMesh.position.set(-0.290, deskY + 0.0155, hdrZ);
-    hdrMesh.castShadow = true;
-    hdrMesh.receiveShadow = true;
-    root.add(hdrMesh);
+    const hdrBox = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.011, 0.036), headerSideMat);
+    hdrBox.position.set(-0.290, deskY + 0.0155, hdrZ);
+    hdrBox.castShadow = true;
+    hdrBox.receiveShadow = true;
+    const hdrLabel = new THREE.Mesh(new THREE.PlaneGeometry(0.044, 0.034), hTopMat);
+    hdrLabel.position.set(-0.290, deskY + 0.0212, hdrZ);
+    hdrLabel.rotation.x = -Math.PI / 2;
+    root.add(hdrBox, hdrLabel);
   }
 
   const tileGroup = new THREE.Group();
@@ -131,16 +132,16 @@ export function buildMontrealScene(engine) {
   tapeShell.position.set(0.255, deskY + 0.005, 0.00);
   root.add(tapeShell);
 
-  const sampleBtnTex = createWorldTextTexture(THREE, ['样本 A / B 切换'], {
-    typeRole: 'type.typewriter', era, width: 280, height: 68, bg: '#EAE3D0', fg: '#100D0A', fontSize: 24, padding: 8, align: 'center'
+  const sampleSwitch = buildToggleSwitch(THREE, {
+    id: 's3.sample_switch',
+    era,
+    labelTop: '样本 A',
+    labelBottom: '样本 B',
+    housingRole: 'metal.brushed.machined'
   });
-  const sampleBtnShell = buildAngledCardStand(THREE, {
-    id: 's3.sample_switch', era, width: 0.22, depth: 0.065, tilt: 0.42,
-    cardMat: createRoleMaterial(THREE, 'paper.card.matte', era, { map: sampleBtnTex }),
-    baseRole: 'wood.varnished'
-  });
-  sampleBtnShell.position.set(-0.08, deskY, -0.26);
-  root.add(sampleBtnShell);
+  sampleSwitch.position.set(-0.36, deskY, 0.26);
+  sampleSwitch.scale.setScalar(0.78);
+  root.add(sampleSwitch);
 
   // Non-spoiler initial spines: reveal exact scores progressively ONLY after respective task runs!
   const folderVoiceShell = buildArchivalFolder(THREE, {
@@ -183,18 +184,16 @@ export function buildMontrealScene(engine) {
   dockVideo.position.set(0.66, deskY + 0.006, 0.28);
   root.add(dockVideo);
 
-  const nextBagTex = createWorldTextTexture(THREE, [
-    'MODEL TRANSFER · 18%',
-    '寄往：山景城 Vanhoucke 团队'
-  ], { typeRole: 'type.body_print', era, width: 420, height: 150, bg: '#E3D7BC', fg: '#100D0A', accent: '#6E1E17', fontSize: 26, padding: 18 });
-  const nextBagShell = buildAngledCardStand(THREE, {
-    id: 's3.next_bag_android', era, width: 0.35, depth: 0.14, tilt: 0.34,
-    cardMat: createRoleMaterial(THREE, 'paper.card.envelope', era, { map: nextBagTex }),
-    baseRole: 'wood.varnished'
+  const nextTransferDrive = buildModelTransferDrive(THREE, {
+    id: 's3.next_bag_android',
+    era,
+    title: 'MODEL · 18%',
+    subtitle: 'TO VANHOUCKE'
   });
-  nextBagShell.position.set(-0.56, deskY, 0.19);
-  nextBagShell.visible = false;
-  root.add(nextBagShell);
+  nextTransferDrive.position.set(-0.62, deskY, 0.16);
+  nextTransferDrive.rotation.y = 0.24;
+  nextTransferDrive.visible = false;
+  root.add(nextTransferDrive);
 
   function setFolderSpine(shell, text) {
     if (!shell.userData.spineMat) return;
@@ -238,7 +237,7 @@ export function buildMontrealScene(engine) {
     else if (!state.alignedOnce) engine.setPrimaryCue(trayShell);
     else if (!state.pairedVoice) engine.setPrimaryCue(folderVoiceShell);
     else if (!state.pairedVideo) engine.setPrimaryCue(folderVideoShell);
-    else engine.setPrimaryCue(nextBagShell);
+    else engine.setPrimaryCue(nextTransferDrive);
   }
 
   function rebuildTilesAndTape() {
@@ -337,8 +336,8 @@ export function buildMontrealScene(engine) {
 
   function updateUnlock() {
     // Strictly require remote training completion + alignment + both independent boxes archived!
-    nextBagShell.visible = state.remoteStage >= 2 && state.alignedOnce && state.pairedVoice && state.pairedVideo;
-    if (nextBagShell.visible) renderMonitor();
+    nextTransferDrive.visible = state.remoteStage >= 2 && state.alignedOnce && state.pairedVoice && state.pairedVideo;
+    if (nextTransferDrive.visible) renderMonitor();
   }
 
   function stepRemoteTraining(source = 'keyboard') {
@@ -386,14 +385,15 @@ export function buildMontrealScene(engine) {
     onActivate: () => stepRemoteTraining('keyboard')
   });
 
-  engine.registerInteractable(sampleBtnShell, {
+  engine.registerInteractable(sampleSwitch, {
     id: 'montreal.switch_sample',
-    name: '词串样本 A / B 切换卡',
+    name: '词串样本 A / B 拨动开关',
     label: '切换漏词（A）与插入词（B）对齐练习',
     onActivate: () => {
       state.sampleIndex = (state.sampleIndex + 1) % SAMPLES.length;
       state.gapIndex = null;
-      engine.audio.playCue('paper_flip');
+      sampleSwitch.userData.setAlt(state.sampleIndex === 1);
+      engine.audio.playCue('lever_clack');
       const m = getMetrics();
       state.subtitle = `切至${m.sample.label}，机器最少编辑重算为${m.machine.edits}/${m.machine.words}。`;
       rebuildTilesAndTape();
@@ -446,7 +446,7 @@ export function buildMontrealScene(engine) {
       engine.audio.playCue('tile_snap');
       engine.emit('montreal.folder_paired', { task: 'video' });
       state.subtitle = state.alignedOnce
-        ? '暑期另训YouTube视频词检索：错率由53%降至48%（独立分母）。点左前18%封袋。'
+        ? '暑期另训YouTube视频词检索：错率由53%降至48%（独立分母）。点左前18%转运硬盘发往山景城。'
         : '暑期另训YouTube视频词检索：错率由53%降至48%（独立分母）。请先完成木盘对齐。';
       rebuildTilesAndTape();
       updateUnlock();
@@ -484,12 +484,13 @@ export function buildMontrealScene(engine) {
     }
   });
 
-  engine.registerInteractable(nextBagShell, {
+  engine.registerInteractable(nextTransferDrive, {
     id: 'montreal.next_android',
-    name: '18% 新模型转交封袋',
+    name: '18% 模型转运硬盘盒（寄山景城）',
     label: '寄往山景城交给负责人 Vanhoucke 团队',
+    gesture: 'pickup',
     onActivate: () => {
-      if (!nextBagShell.visible) return;
+      if (!nextTransferDrive.visible) return;
       engine.switchScene('android');
     }
   });

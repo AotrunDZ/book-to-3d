@@ -347,13 +347,19 @@ export function buildToggleSwitch(THREE, { id, era = 'D', labelTop = 'A', labelB
   face.rotation.x = -Math.PI / 2;
   face.position.y = 0.002;
   slopeGroup.add(face);
+  const screwGeo = new THREE.CylinderGeometry(0.0036, 0.0036, 0.003, 10);
+  const screwInst = new THREE.InstancedMesh(screwGeo, chromeMat, 4);
+  const sDummy = new THREE.Object3D();
+  let sIdx = 0;
   for (const sx of [-0.080, 0.080]) {
     for (const sz of [-0.054, 0.054]) {
-      const fScrew = new THREE.Mesh(new THREE.CylinderGeometry(0.0036, 0.0036, 0.003, 10), chromeMat);
-      fScrew.position.set(sx, 0.0032, sz);
-      slopeGroup.add(fScrew);
+      sDummy.position.set(sx, 0.0032, sz);
+      sDummy.updateMatrix();
+      screwInst.setMatrixAt(sIdx++, sDummy.matrix);
     }
   }
+  screwInst.instanceMatrix.needsUpdate = true;
+  slopeGroup.add(screwInst);
 
   const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.011, 6), chromeMat);
   nut.position.set(0.054, 0.006, 0);
@@ -380,11 +386,15 @@ export function buildToggleSwitch(THREE, { id, era = 'D', labelTop = 'A', labelB
   ledBMat.color.set('#2B3A2E');
   const ledB = new THREE.Mesh(new THREE.SphereGeometry(0.0052, 10, 10), ledBMat);
   ledB.position.set(0.076, 0.004, 0.038);
-  for (const lz of [-0.038, 0.038]) {
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.0078, 0.0084, 0.004, 14), bezelMat);
-    collar.position.set(0.076, 0.003, lz);
-    slopeGroup.add(collar);
-  }
+  const collarGeo = new THREE.CylinderGeometry(0.0078, 0.0084, 0.004, 14);
+  const collarInst = new THREE.InstancedMesh(collarGeo, bezelMat, 2);
+  [-0.038, 0.038].forEach((lz, i) => {
+    sDummy.position.set(0.076, 0.003, lz);
+    sDummy.updateMatrix();
+    collarInst.setMatrixAt(i, sDummy.matrix);
+  });
+  collarInst.instanceMatrix.needsUpdate = true;
+  slopeGroup.add(collarInst);
   slopeGroup.add(ledA, ledB);
   shell.add(slopeGroup);
   shell.add(createContactShadow(THREE, 0.24, 0.18, 0.48));
@@ -1029,7 +1039,7 @@ export function buildAngledCardStand(THREE, { id, era = 'D', width = 0.34, depth
 }
 
 function configureCanvasTexture(THREE, tex) {
-  if (!tex) return tex;
+  if (!tex || !tex.isTexture) return tex;
   tex.anisotropy = 16;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
@@ -2360,5 +2370,435 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
   };
 
   shell.userData.setAcousticMode('idle', 100, 60);
+  return shell;
+}
+
+/**
+ * Grounded 2010 discrete GPU card resting on an anti-static tray with dual-fan shroud, PCIe brass edge & silkscreen label.
+ */
+export function buildGpuCardSample(THREE, era = 'D') {
+  const shell = createSemanticShell(THREE, 's2.year_card_2010', { era });
+  const trayMat = createRoleMaterial(THREE, 'metal.painted_steel', era, { noProcedural: true });
+  const pcbMat = createRoleMaterial(THREE, 'plastic.matte_black.phone_handset', era, { noProcedural: true });
+  const shroudMat = createRoleMaterial(THREE, 'metal.brushed.machined', era);
+  const chromeMat = createRoleMaterial(THREE, 'metal.chrome', era);
+  const brassMat = createRoleMaterial(THREE, 'metal.brass', era);
+
+  const tray = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.007, 0.145), trayMat);
+  tray.position.set(0, 0.0035, 0);
+  tray.castShadow = true;
+  tray.receiveShadow = true;
+  shell.add(tray);
+
+  const cardGroup = new THREE.Group();
+  cardGroup.position.set(0, 0.011, 0);
+  cardGroup.rotation.x = 0.06;
+
+  const pcb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.004, 0.112), pcbMat);
+  pcb.castShadow = true;
+  cardGroup.add(pcb);
+
+  const shroud = new THREE.Mesh(new THREE.BoxGeometry(0.195, 0.014, 0.094), shroudMat);
+  shroud.position.set(0.012, 0.009, -0.002);
+  shroud.castShadow = true;
+  cardGroup.add(shroud);
+
+  // Two recessed fan wells & outer shroud rings (InstancedMesh keeps total mesh count <= 9!)
+  const dummy = new THREE.Object3D();
+  const fanWellInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.027, 0.027, 0.003, 20), pcbMat, 2);
+  const fanRingInst = new THREE.InstancedMesh(new THREE.TorusGeometry(0.028, 0.004, 8, 22), shroudMat, 2);
+  [-0.036, 0.050].forEach((fx, i) => {
+    dummy.position.set(fx, 0.0165, -0.014);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+    fanWellInst.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(fx, 0.0175, -0.014);
+    dummy.rotation.set(-Math.PI / 2, 0, 0);
+    dummy.updateMatrix();
+    fanRingInst.setMatrixAt(i, dummy.matrix);
+  });
+  fanWellInst.instanceMatrix.needsUpdate = true;
+  fanRingInst.instanceMatrix.needsUpdate = true;
+  cardGroup.add(fanWellInst, fanRingInst);
+
+  const pcie = new THREE.Mesh(new THREE.BoxGeometry(0.094, 0.003, 0.014), brassMat);
+  pcie.position.set(-0.02, -0.0005, 0.060);
+  cardGroup.add(pcie);
+
+  const ioBracket = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.022, 0.122), chromeMat);
+  ioBracket.position.set(-0.122, 0.004, 0);
+  ioBracket.castShadow = true;
+  cardGroup.add(ioBracket);
+
+  const labelTex = configureCanvasTexture(THREE, createWorldTextTexture(THREE, ['DEDICATED GPU · 2010'], {
+    typeRole: 'type.modern_sans', era, width: 320, height: 60, bg: '#202428', fg: '#ECEAE2', fontSize: 22, padding: 6, align: 'center', border: false
+  }));
+  const silkscreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.164, 0.024),
+    createRoleMaterial(THREE, 'plastic.matte_black.phone_body', era, { map: labelTex })
+  );
+  silkscreen.position.set(0.012, 0.0168, 0.030);
+  silkscreen.rotation.x = -Math.PI / 2;
+  cardGroup.add(silkscreen);
+
+  shell.add(cardGroup);
+  shell.add(createContactShadow(THREE, 0.30, 0.18, 0.44));
+  shell.userData.handAnchorLocal = new THREE.Vector3(0, 0.024, 0);
+  return shell;
+}
+
+/**
+ * 2010 Microsoft Bldg 99 visitor ID badge on a metallic clip with a folded dark-blue lanyard loop beside it.
+ */
+export function buildLabBadgeProp(THREE, era = 'D') {
+  const shell = createSemanticShell(THREE, 's2.enter_dahl_card', { era });
+  const chromeMat = createRoleMaterial(THREE, 'metal.chrome', era);
+  const lanyardMat = createRoleMaterial(THREE, 'fabric.cable_braid', era, { paletteIndex: 2, noProcedural: true });
+  const cardEdgeMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
+
+  // Folded dark-blue lanyard strap resting flat beside/behind the badge
+  const lanyardCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.006, 0.005, -0.072),
+    new THREE.Vector3(-0.055, 0.004, -0.105),
+    new THREE.Vector3(-0.092, 0.004, -0.040),
+    new THREE.Vector3(-0.086, 0.004, 0.048),
+    new THREE.Vector3(-0.056, 0.004, 0.068),
+    new THREE.Vector3(-0.042, 0.004, -0.040),
+    new THREE.Vector3(0.006, 0.005, -0.072)
+  ]);
+  const lanyard = new THREE.Mesh(new THREE.TubeGeometry(lanyardCurve, 32, 0.0045, 8, false), lanyardMat);
+  lanyard.scale.y = 0.55;
+  lanyard.castShadow = true;
+  shell.add(lanyard);
+
+  const clip = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.008, 0.016), chromeMat);
+  clip.position.set(0, 0.007, -0.068);
+  clip.castShadow = true;
+  shell.add(clip);
+
+  const badgeGroup = new THREE.Group();
+  badgeGroup.position.set(0.008, 0.007, 0.006);
+  badgeGroup.rotation.x = 0.05;
+
+  const badgeBody = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.004, 0.142), cardEdgeMat);
+  badgeBody.castShadow = true;
+  badgeBody.receiveShadow = true;
+  badgeGroup.add(badgeBody);
+
+  const faceTex = configureCanvasTexture(THREE, createWorldTextTexture(THREE, [
+    'BLDG 99 · VISITOR',
+    'GEORGE DAHL',
+    'SPEECH GPU LAB'
+  ], {
+    typeRole: 'type.modern_sans', era, width: 220, height: 320, bg: '#F4F1E8', fg: '#121417', accent: '#1E467A', fontSize: 22, padding: 14, align: 'center'
+  }));
+  const face = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.092, 0.134),
+    createRoleMaterial(THREE, 'paper.card.matte', era, { map: faceTex })
+  );
+  face.position.y = 0.0025;
+  face.rotation.x = -Math.PI / 2;
+  badgeGroup.add(face);
+
+  const headerBar = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.0015, 0.008), lanyardMat);
+  headerBar.position.set(0, 0.0026, -0.065);
+  badgeGroup.add(headerBar);
+
+  shell.add(badgeGroup);
+  shell.add(createContactShadow(THREE, 0.22, 0.22, 0.38));
+  shell.userData.handAnchorLocal = new THREE.Vector3(0.008, 0.012, 0.02);
+  return shell;
+}
+
+/**
+ * Bound 2010 academic preprint paper stack with top-left binder clip & airline boarding pass peeking out on right.
+ */
+export function buildConferencePreprintProp(THREE, era = 'D') {
+  const shell = createSemanticShell(THREE, 's2.next_folder_ca', { era });
+  const paperMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
+  const clipMat = createRoleMaterial(THREE, 'plastic.matte_black.phone_handset', era, { noProcedural: true });
+  const chromeMat = createRoleMaterial(THREE, 'metal.chrome', era);
+
+  const stack = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.022, 0.30), paperMat);
+  stack.position.set(0, 0.011, 0);
+  stack.castShadow = true;
+  stack.receiveShadow = true;
+  shell.add(stack);
+
+  const coverTex = configureCanvasTexture(THREE, createWorldTextTexture(THREE, [
+    'DBN SPEECH PREPRINT',
+    '2010 · PUBLIC RELEASE',
+    '──────────────────',
+    'Hinton · Deng · Dahl'
+  ], {
+    typeRole: 'type.body_print', era, width: 340, height: 420, bg: '#F5F2EA', fg: '#14110E', accent: '#1C3C61', fontSize: 24, padding: 24, align: 'left'
+  }));
+  const cover = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.226, 0.286),
+    createRoleMaterial(THREE, 'paper.card.matte', era, { map: coverTex })
+  );
+  cover.position.set(0, 0.0226, 0);
+  cover.rotation.x = -Math.PI / 2;
+  shell.add(cover);
+
+  const binderClip = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.026, 0.018), clipMat);
+  binderClip.position.set(-0.088, 0.015, -0.144);
+  binderClip.castShadow = true;
+  shell.add(binderClip);
+
+  const clipWire = new THREE.Mesh(new THREE.TorusGeometry(0.013, 0.0022, 8, 16, Math.PI), chromeMat);
+  clipWire.position.set(-0.088, 0.027, -0.148);
+  shell.add(clipWire);
+
+  const passTex = configureCanvasTexture(THREE, createWorldTextTexture(THREE, [
+    'BOARDING PASS',
+    'YYZ → SFO',
+    '2011 · GATE B4'
+  ], {
+    typeRole: 'type.modern_sans', era, width: 180, height: 320, bg: '#D6E2EC', fg: '#101A24', accent: '#7A2018', fontSize: 21, padding: 14, align: 'left'
+  }));
+  const boardingPass = new THREE.Mesh(
+    new THREE.BoxGeometry(0.108, 0.0025, 0.205),
+    createRoleMaterial(THREE, 'paper.card.matte', era, { map: passTex })
+  );
+  boardingPass.position.set(0.088, 0.014, 0.016);
+  boardingPass.rotation.y = -0.18;
+  boardingPass.castShadow = true;
+  shell.add(boardingPass);
+
+  shell.add(createContactShadow(THREE, 0.32, 0.34, 0.44));
+  shell.userData.handAnchorLocal = new THREE.Vector3(0.04, 0.024, 0.02);
+  return shell;
+}
+
+/**
+ * 2011 brushed-aluminum portable model transfer drive with rubberized bumper corners, glowing LED & adhesive label.
+ */
+export function buildModelTransferDrive(THREE, { id = 's2.corridor_drive', era = 'D', title = 'MODEL DRIVE', subtitle = '18% SPEECH' } = {}) {
+  const shell = createSemanticShell(THREE, id, { era });
+  const caseMat = createRoleMaterial(THREE, 'metal.brushed.machined', era);
+  const bumperMat = createRoleMaterial(THREE, 'rubber.black', era, { noProcedural: true });
+  const portMat = createRoleMaterial(THREE, 'plastic.matte_black.phone_handset', era, { noProcedural: true });
+  const ledMat = createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 2, emissiveIntensity: 1.2 }).clone();
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.152, 0.032, 0.212), caseMat);
+  body.position.set(0, 0.018, 0);
+  body.castShadow = true;
+  body.receiveShadow = true;
+  shell.add(body);
+
+  // 4 rubberized corner bumper guards batched in 1 InstancedMesh (keeps draw calls ultra-low!)
+  const bumperInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.030, 0.036, 0.030), bumperMat, 4);
+  const dummy = new THREE.Object3D();
+  let bIdx = 0;
+  for (const bx of [-0.066, 0.066]) {
+    for (const bz of [-0.096, 0.096]) {
+      dummy.position.set(bx, 0.018, bz);
+      dummy.updateMatrix();
+      bumperInst.setMatrixAt(bIdx++, dummy.matrix);
+    }
+  }
+  bumperInst.instanceMatrix.needsUpdate = true;
+  bumperInst.castShadow = true;
+  shell.add(bumperInst);
+
+  const portTrim = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.010, 0.008), portMat);
+  portTrim.position.set(0, 0.014, 0.106);
+  shell.add(portTrim);
+
+  const statusLed = new THREE.Mesh(new THREE.SphereGeometry(0.0048, 10, 10), ledMat);
+  statusLed.position.set(0.052, 0.0345, 0.080);
+  shell.add(statusLed);
+
+  const labelTex = configureCanvasTexture(THREE, createWorldTextTexture(THREE, [title, subtitle], {
+    typeRole: 'type.modern_sans', era, width: 280, height: 220, bg: '#EFECE2', fg: '#12100E', accent: '#1C3C61', fontSize: 27, padding: 18, align: 'center'
+  }));
+  const labelMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.128, 0.118),
+    createRoleMaterial(THREE, 'paper.card.matte', era, { map: labelTex })
+  );
+  labelMesh.position.set(0, 0.0346, -0.012);
+  labelMesh.rotation.x = -Math.PI / 2;
+  shell.add(labelMesh);
+
+  shell.add(createContactShadow(THREE, 0.20, 0.26, 0.44));
+  shell.userData.statusLed = statusLed;
+  shell.userData.handAnchorLocal = new THREE.Vector3(0, 0.036, 0.02);
+  return shell;
+}
+
+/**
+ * Hardware acoustic-model cartridge bay with movable cartridge, dual-color status LED & crisp nameplate.
+ */
+export function buildModelCartridgeBay(THREE, era = 'D') {
+  const shell = createSemanticShell(THREE, 's4.model_slot', { era });
+  const baseMat = createRoleMaterial(THREE, 'metal.painted_steel', era);
+  const slotMat = createRoleMaterial(THREE, 'plastic.matte_black.phone_handset', era, { noProcedural: true });
+  const cartMat = createRoleMaterial(THREE, 'metal.brushed.machined', era);
+  const ledMat = createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 2, emissiveIntensity: 1.2 }).clone();
+  const labelMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
+
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.030, 0.16), baseMat);
+  base.position.set(0, 0.015, 0);
+  base.castShadow = true;
+  base.receiveShadow = true;
+  shell.add(base);
+
+  const slot = new THREE.Mesh(new THREE.BoxGeometry(0.182, 0.010, 0.056), slotMat);
+  slot.position.set(0, 0.028, -0.022);
+  shell.add(slot);
+
+  const cartridgeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.166, 0.038, 0.044), cartMat);
+  cartridgeMesh.position.set(0, 0.038, -0.022);
+  cartridgeMesh.castShadow = true;
+  shell.add(cartridgeMesh);
+
+  const frontLip = new THREE.Mesh(new THREE.BoxGeometry(0.210, 0.016, 0.046), baseMat);
+  frontLip.position.set(0, 0.022, 0.044);
+  frontLip.rotation.x = 0.45;
+  shell.add(frontLip);
+
+  const labelMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.194, 0.038), labelMat);
+  labelMesh.position.set(0, 0.032, 0.046);
+  labelMesh.rotation.x = -Math.PI / 2 + 0.45;
+  shell.add(labelMesh);
+
+  const statusLed = new THREE.Mesh(new THREE.SphereGeometry(0.0056, 10, 10), ledMat);
+  statusLed.position.set(0.102, 0.032, -0.022);
+  shell.add(statusLed);
+
+  shell.add(createContactShadow(THREE, 0.29, 0.20, 0.46));
+  shell.userData.cartridgeMesh = cartridgeMesh;
+  shell.userData.labelMat = labelMat;
+  shell.userData.ledMat = ledMat;
+  shell.userData.handAnchorLocal = new THREE.Vector3(0, 0.052, -0.022);
+
+  shell.userData.setMode = (isNew, labelOverride = null) => {
+    const active = Boolean(isNew);
+    cartridgeMesh.position.y = active ? 0.038 : 0.054;
+    const ledHex = active ? '#6BE08A' : '#D4A44C';
+    ledMat.color.set(ledHex);
+    ledMat.emissive.set(ledHex);
+    ledMat.emissiveIntensity = active ? 1.35 : 0.85;
+    const text = labelOverride || (active ? 'NEW DNN' : 'LEGACY GMM');
+    const tex = configureCanvasTexture(THREE, createWorldTextTexture(THREE, [text], {
+      typeRole: 'type.modern_sans', era, width: 320, height: 76, bg: '#EFEBE0', fg: '#14110E', accent: active ? '#1D5E3A' : '#6E4A17', fontSize: 28, padding: 8, align: 'center', border: false
+    }));
+    labelMat.map = tex;
+    labelMat.needsUpdate = true;
+  };
+  shell.userData.setMode(true);
+  return shell;
+}
+
+/**
+ * 2012 black rounded-bar Android smartphone prototype resting on a compact angled desk dock.
+ */
+export function buildAndroidPhoneProp(THREE, era = 'D') {
+  const shell = createSemanticShell(THREE, 's4.epilogue_tray', { era });
+  const dockMat = createRoleMaterial(THREE, 'metal.painted_steel', era);
+  const bodyMat = createRoleMaterial(THREE, 'plastic.matte_black.phone_handset', era, { noProcedural: true });
+  const earpieceMat = createRoleMaterial(THREE, 'metal.chrome', era);
+  const homeMat = createRoleMaterial(THREE, 'metal.brushed', era);
+
+  const dock = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.016, 0.074), dockMat);
+  dock.position.set(0, 0.008, 0.004);
+  dock.castShadow = true;
+  dock.receiveShadow = true;
+  shell.add(dock);
+
+  const phoneGroup = new THREE.Group();
+  phoneGroup.position.set(0, 0.086, 0.0);
+  phoneGroup.rotation.x = -0.35;
+
+  const pw = 0.094;
+  const ph = 0.164;
+  const pr = 0.012;
+  const pShape = new THREE.Shape();
+  pShape.moveTo(-pw * 0.5 + pr, -ph * 0.5);
+  pShape.lineTo(pw * 0.5 - pr, -ph * 0.5);
+  pShape.quadraticCurveTo(pw * 0.5, -ph * 0.5, pw * 0.5, -ph * 0.5 + pr);
+  pShape.lineTo(pw * 0.5, ph * 0.5 - pr);
+  pShape.quadraticCurveTo(pw * 0.5, ph * 0.5, pw * 0.5 - pr, ph * 0.5);
+  pShape.lineTo(-pw * 0.5 + pr, ph * 0.5);
+  pShape.quadraticCurveTo(-pw * 0.5, ph * 0.5, -pw * 0.5, ph * 0.5 - pr);
+  pShape.lineTo(-pw * 0.5, -ph * 0.5 + pr);
+  pShape.quadraticCurveTo(-pw * 0.5, -ph * 0.5, -pw * 0.5 + pr, -ph * 0.5);
+  const bezelGeo = new THREE.ExtrudeGeometry(pShape, {
+    depth: 0.010, bevelEnabled: true, bevelThickness: 0.0025, bevelSize: 0.0025, bevelSegments: 2
+  });
+  bezelGeo.translate(0, 0, -0.005);
+  const bezel = new THREE.Mesh(bezelGeo, bodyMat);
+  bezel.castShadow = true;
+  phoneGroup.add(bezel);
+
+  const earpiece = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.0025, 0.002), earpieceMat);
+  earpiece.position.set(0, 0.074, 0.0082);
+  phoneGroup.add(earpiece);
+
+  const homeBar = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.0032, 0.002), homeMat);
+  homeBar.position.set(0, -0.074, 0.0082);
+  phoneGroup.add(homeBar);
+
+  let screenTex = null;
+  if (typeof document !== 'undefined') {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 384;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#12181C';
+    ctx.fillRect(0, 0, 256, 384);
+
+    ctx.fillStyle = '#E8F2EE';
+    ctx.font = '700 22px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('ANDROID VOICE', 128, 56);
+
+    // Clean green microphone emblem in center
+    ctx.fillStyle = '#2B6E46';
+    ctx.beginPath();
+    ctx.arc(128, 192, 54, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#7CE6A2';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Stylized microphone capsule & stand inside emblem
+    ctx.fillStyle = '#F2F8F4';
+    ctx.beginPath();
+    ctx.roundRect(114, 158, 28, 44, 14);
+    ctx.fill();
+    ctx.strokeStyle = '#F2F8F4';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(128, 192, 24, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(128, 216);
+    ctx.lineTo(128, 232);
+    ctx.moveTo(114, 232);
+    ctx.lineTo(142, 232);
+    ctx.stroke();
+
+    ctx.fillStyle = '#7CE6A2';
+    ctx.font = '700 22px system-ui, sans-serif';
+    ctx.fillText('LIVE · READY', 128, 330);
+
+    screenTex = configureCanvasTexture(THREE, new THREE.CanvasTexture(c));
+  }
+
+  const screenMat = createRoleMaterial(THREE, 'screen.lcd', era, {
+    map: screenTex || undefined,
+    emissiveIntensity: screenTex ? 0.45 : 0.15
+  });
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.082, 0.126), screenMat);
+  screen.position.set(0, 0.002, 0.0085);
+  phoneGroup.add(screen);
+
+  shell.add(phoneGroup);
+  shell.add(createContactShadow(THREE, 0.14, 0.12, 0.42));
+  shell.userData.screenMat = screenMat;
+  shell.userData.handAnchorLocal = new THREE.Vector3(0, 0.088, 0.02);
   return shell;
 }

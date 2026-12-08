@@ -19,6 +19,10 @@ import {
   buildReceiptClipboard,
   buildCaliforniaPrinterAndGpu,
   buildHintonFigure,
+  buildGpuCardSample,
+  buildLabBadgeProp,
+  buildConferencePreprintProp,
+  buildModelTransferDrive,
   createTimelineRulerTexture
 } from '../props.mjs';
 
@@ -127,18 +131,11 @@ export function buildRedmondScene(engine) {
   mouseShell.rotation.y = kbShell.rotation.y;
   phase2009.add(mouseShell);
 
-  const yearTex = createWorldTextTexture(THREE, [
-    '2010 · GPU 预算采购单',
-    '上司 Acero / Hinton 分歧待审'
-  ], { typeRole: 'type.body_print', era: 'D', width: 420, height: 150, bg: '#E3D7BC', fg: '#0E0B09', accent: '#1C3C61', fontSize: 26, padding: 18 });
-  const yearCardShell = buildAngledCardStand(THREE, {
-    id: 's2.year_card_2010', era: 'D', width: 0.34, depth: 0.14, tilt: 0.36,
-    cardMat: createRoleMaterial(THREE, 'paper.card.envelope', 'D', { map: yearTex }),
-    baseRole: 'metal.painted_steel'
-  });
-  yearCardShell.position.set(0.38, deskY, 0.06);
-  yearCardShell.visible = false;
-  phase2009.add(yearCardShell);
+  const gpuCardSample = buildGpuCardSample(THREE, 'D');
+  gpuCardSample.position.set(0.42, deskY, 0.08);
+  gpuCardSample.rotation.y = -0.28;
+  gpuCardSample.visible = false;
+  phase2009.add(gpuCardSample);
 
   // =========================================================================
   // SHOT 3B: 2010 GPU Budget & Thermal Simulation Bench (Mainline S11!)
@@ -171,18 +168,11 @@ export function buildRedmondScene(engine) {
   budgetBriefCard.position.set(0.42, deskY, -0.15);
   phaseBudget.add(budgetBriefCard);
 
-  const enterDahlTex = createWorldTextTexture(THREE, [
-    'SUMMER 2010 · BLDG 99',
-    '进入博士生 Dahl GPU 工位'
-  ], { typeRole: 'type.body_print', era, width: 420, height: 140, bg: '#E3D7BC', fg: '#0E0B09', accent: '#1C3C61', fontSize: 26, padding: 16 });
-  const enterDahlCard = buildAngledCardStand(THREE, {
-    id: 's2.enter_dahl_card', era, width: 0.36, depth: 0.13, tilt: 0.36,
-    cardMat: createRoleMaterial(THREE, 'paper.card.envelope', era, { map: enterDahlTex }),
-    baseRole: 'metal.painted_steel'
-  });
-  enterDahlCard.position.set(0.42, deskY, 0.22);
-  enterDahlCard.visible = false;
-  phaseBudget.add(enterDahlCard);
+  const dahlBadgeProp = buildLabBadgeProp(THREE, 'D');
+  dahlBadgeProp.position.set(0.44, deskY, 0.24);
+  dahlBadgeProp.rotation.y = -0.22;
+  dahlBadgeProp.visible = false;
+  phaseBudget.add(dahlBadgeProp);
 
   function refreshBudgetDisplays() {
     const isDed = state.budgetOption === 'dedicated';
@@ -273,18 +263,11 @@ export function buildRedmondScene(engine) {
   rulerShell.add(ruler);
   phase2010.add(rulerShell);
 
-  const nextFolderTex = createWorldTextTexture(THREE, [
-    '2010 秋 · 跨机构扩散',
-    '论文公开 · 赴加州走廊'
-  ], { typeRole: 'type.body_print', era, width: 420, height: 140, bg: '#E3D7BC', fg: '#0E0B09', accent: '#6E1E17', fontSize: 27, padding: 16 });
-  const nextFolderShell = buildAngledCardStand(THREE, {
-    id: 's2.next_folder_ca', era, width: 0.30, depth: 0.12, tilt: 0.36,
-    cardMat: createRoleMaterial(THREE, 'paper.card.envelope', era, { map: nextFolderTex }),
-    baseRole: 'metal.painted_steel'
-  });
-  nextFolderShell.position.set(0.45, deskY, 0.16);
-  nextFolderShell.visible = false;
-  phase2010.add(nextFolderShell);
+  const preprintProp = buildConferencePreprintProp(THREE, 'D');
+  preprintProp.position.set(0.39, deskY, 0.19);
+  preprintProp.rotation.y = -0.22;
+  preprintProp.visible = false;
+  phase2010.add(preprintProp);
 
   // =========================================================================
   // SHOT 3D: Enclosed Mountain View Corridor + Copier + Hidden Roaring GPU + Authentic Memo!
@@ -370,37 +353,26 @@ export function buildRedmondScene(engine) {
   printerRig.position.set(-0.08, 0, -0.35);
   phasePrinter.add(printerRig);
 
-  // Authentic in-world corridor dispatch memo pinned right atop Printer #4 (unified with p.68 'printer' wording!)
-  const memoMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
-  function refreshCorridorMemo() {
-    const lines = state.printerConfigured
-      ? [
-          '● 装机回执 · 加州走廊',
-          '我已短访调通本机（SPEECH GPU）',
-          '因签证原因将赴蒙特利尔远程工作',
-          '再点主机建立跨城连线'
-        ]
-      : [
-          'Google 语音组实验主机',
-          '勿拔电源！风扇常转属正常',
-          '紧贴打印机后运行',
-          '待实习生 Jaitly 短访调通'
-        ];
-    memoMat.map = createWorldTextTexture(THREE, lines, {
-      typeRole: 'type.body_print', era, width: 560, height: 256, bg: '#EFEBE0', fg: '#100D0A', accent: '#1C3C61', fontSize: 28, padding: 18
-    });
-    memoMat.needsUpdate = true;
-  }
-  refreshCorridorMemo();
-
-  const memoBoard = buildAngledCardStand(THREE, {
-    id: 's2.corridor_memo', era, width: 0.48, depth: 0.24, tilt: 0.72,
-    cardMat: memoMat, baseRole: 'metal.painted_steel'
+  // 2011 external transfer drive resting solidly on Copier #4 flat top pad (y = 0.864m!)
+  const corridorDrive = buildModelTransferDrive(THREE, {
+    id: 's2.corridor_drive',
+    era,
+    title: 'CA → MONTREAL',
+    subtitle: '2011 · SPEECH'
   });
-  // Steeper tilt facing corridor camera on copier lid for razor-sharp 3D legibility!
-  memoBoard.position.set(-0.40, 0.87, -0.14);
-  memoBoard.rotation.y = 0.28;
-  phasePrinter.add(memoBoard);
+  corridorDrive.position.set(-0.54, 0.864, -0.14);
+  corridorDrive.rotation.y = 0.22;
+  phasePrinter.add(corridorDrive);
+
+  function refreshCorridorDrive() {
+    const led = corridorDrive.userData.statusLed;
+    if (!led?.material) return;
+    const hex = state.printerConfigured ? '#4E8C57' : '#F5A431';
+    led.material.color.set(hex);
+    led.material.emissive.set(hex);
+    led.material.emissiveIntensity = state.printerConfigured ? 1.35 : 0.75;
+  }
+  refreshCorridorDrive();
 
   function countInWindow(run, cutoff = 9) {
     return run.assignments.filter(a => a.end <= cutoff).length;
@@ -473,19 +445,19 @@ export function buildRedmondScene(engine) {
 
   function refreshCue() {
     if (state.subphase === '2009_standing') {
-      engine.setPrimaryCue(!state.matlabChecked ? kbShell : yearCardShell);
+      engine.setPrimaryCue(!state.matlabChecked ? kbShell : gpuCardSample);
     } else if (state.subphase === '2010_budget') {
       if (!state.budgetTestedGeneric) engine.setPrimaryCue(thermalBtn);
       else if (state.budgetOption === 'generic') engine.setPrimaryCue(hwSwitch);
       else if (!state.budgetPassedDedicated) engine.setPrimaryCue(thermalBtn);
-      else engine.setPrimaryCue(enterDahlCard);
+      else engine.setPrimaryCue(dahlBadgeProp);
     } else if (state.subphase === '2010_gpu') {
       if (!state.leftRun) engine.setPrimaryCue(feedConsole);
       else if (state.lanes === state.leftRun.lanes) engine.setPrimaryCue(switchShell);
       else if (!state.rightRun || state.rightRun.lanes === state.leftRun.lanes) engine.setPrimaryCue(feedConsole);
-      else engine.setPrimaryCue(nextFolderShell);
+      else engine.setPrimaryCue(preprintProp);
     } else if (state.subphase === '2011_printer') {
-      engine.setPrimaryCue(printerRig);
+      engine.setPrimaryCue(!state.printerConfigured ? printerRig : corridorDrive);
     }
   }
 
@@ -500,12 +472,12 @@ export function buildRedmondScene(engine) {
       state.mousePulse = 1.0;
       engine.audio.playCue('mouse_click');
     }
-    yearCardShell.visible = true;
+    gpuCardSample.visible = true;
     matlabMon.userData.screenMat.map = matlabScreenTexDone;
     matlabMon.userData.screenMat.emissiveMap = matlabScreenTexDone;
     matlabMon.userData.screenMat.needsUpdate = true;
     engine.emit('redmond.matlab_checked', {});
-    state.subtitle = '我忍不住插手同敲，Hinton主写的至多10页原型跑通，但未追平商软。点预算单。';
+    state.subtitle = '我忍不住插手同敲，Hinton主写的至多10页原型跑通，但未追平商软。点右侧GPU显卡样本审理硬件分歧。';
     refreshCue();
   }
 
@@ -555,10 +527,11 @@ export function buildRedmondScene(engine) {
       state.subtitle = 'Hinton因背伤无法开车或搭飞机，坐近三天火车赴约，又闯过99号楼登录密码。';
     }
   });
-  engine.registerInteractable(yearCardShell, {
+  engine.registerInteractable(gpuCardSample, {
     id: 'redmond.enter_budget',
-    name: '2010 GPU 预算采购单',
+    name: '2010 专用 GPU 显卡样本',
     label: '审理上司 Acero 与 Hinton 的硬件分歧',
+    gesture: 'pickup',
     onActivate: () => {
       if (!state.matlabChecked) return;
       engine.audio.playCue('slide_click');
@@ -597,16 +570,16 @@ export function buildRedmondScene(engine) {
       if (state.budgetOption === 'generic') {
         state.budgetTestedGeneric = true;
         engine.emit('redmond.budget_generic_failed', {});
-        if (state.budgetPassedDedicated) enterDahlCard.visible = true;
+        if (state.budgetPassedDedicated) dahlBadgeProp.visible = true;
         state.subtitle = state.budgetPassedDedicated
-          ? '教学模拟对照完成；我听取风险判断拍板购入专用GPU，右侧留存事后档案。点右下Dahl工位卡。'
+          ? '教学模拟对照完成；我听取风险判断拍板购入专用GPU，右侧留存事后档案。点右下Dahl访客工牌进入GPU工位。'
           : '模拟告警：通用卡连跑数日可能烧毁！拨左杆换专用GPU卡再测。';
       } else {
         state.budgetPassedDedicated = true;
         engine.emit('redmond.budget_dedicated_passed', {});
         if (state.budgetTestedGeneric) {
-          enterDahlCard.visible = true;
-          state.subtitle = '教学模拟稳跑；我听取风险判断拍板购入专用GPU，右侧留存事后档案。点右下Dahl工位卡。';
+          dahlBadgeProp.visible = true;
+          state.subtitle = '教学模拟稳跑；我听取风险判断拍板购入专用GPU，右侧留存事后档案。点右下Dahl访客工牌进入GPU工位。';
         } else {
           state.subtitle = '专用GPU模拟稳跑！请再切回廉价通用卡试测对比其过热风险。';
         }
@@ -615,10 +588,11 @@ export function buildRedmondScene(engine) {
       refreshCue();
     }
   });
-  engine.registerInteractable(enterDahlCard, {
+  engine.registerInteractable(dahlBadgeProp, {
     id: 'redmond.enter_2010',
-    name: '进入博士生 Dahl GPU 工位',
+    name: '99 号楼访客工牌（George Dahl）',
     label: '切至 2010 夏 GPU 并行训练工位',
+    gesture: 'pickup',
     onActivate: () => {
       if (state.subphase !== '2010_budget' || !state.budgetTestedGeneric || !state.budgetPassedDedicated) return;
       engine.audio.playCue('slide_click');
@@ -651,10 +625,10 @@ export function buildRedmondScene(engine) {
         state.rightRun = res;
         const hasBoth = Boolean(state.run1x && state.run4x);
         if (hasBoth) {
-          nextFolderShell.visible = true;
+          preprintProp.visible = true;
           const fastInWin = countInWindow(state.run4x, 9);
           engine.emit('redmond.parallel_compared', { left: state.run1x.total, right: state.run4x.total });
-          state.subtitle = `并行在窗内完成${fastInWin}/8条（耗时${state.run4x.total} vs ${state.run1x.total}）！我用约12小时Bing语音超越微软系统，点扩散封袋。`;
+          state.subtitle = `并行在窗内完成${fastInWin}/8条（耗时${state.run4x.total} vs ${state.run1x.total}）！我用约12小时Bing语音超越微软系统，点右下论文册与登机牌赴加州走廊。`;
         } else {
           engine.emit('redmond.same_channel_rerun', { lanes: res.lanes });
           state.subtitle = '通道未变，产出仍与左夹相同。拨动1x/4x切换后再按红键。';
@@ -692,12 +666,13 @@ export function buildRedmondScene(engine) {
         : '四槽GPU机柜待命。请先按左侧红键与1x/4x拨杆完成单路与并行对照。';
     }
   });
-  engine.registerInteractable(nextFolderShell, {
+  engine.registerInteractable(preprintProp, {
     id: 'redmond.enter_printer',
-    name: '2010 秋跨机构扩散封袋',
+    name: '公开论文打印册与加州登机牌',
     label: '切入加州走廊，查看 Google 藏匿的 GPU',
+    gesture: 'pickup',
     onActivate: () => {
-      if (!nextFolderShell.visible) return;
+      if (!preprintProp.visible) return;
       engine.audio.playCue('rack_hum');
       engine.emit('redmond.entered_printer_cutscene', {});
       setSubphase('2011_printer');
@@ -715,11 +690,30 @@ export function buildRedmondScene(engine) {
       engine.audio.playCue('rack_hum');
       if (!state.printerConfigured) {
         state.printerConfigured = true;
-        refreshCorridorMemo();
+        refreshCorridorDrive();
+        refreshCue();
         engine.emit('redmond.printer_gpu_configured', {});
-        state.subtitle = '我短访加州调通本机，因无法取得赴美工作签证将赴蒙特利尔远程工作。再点主机连线。';
+        state.subtitle = '我短访加州调通本机，因无法取得赴美工作签证将赴蒙特利尔远程工作。点打印机顶硬盘盒赴蒙特利尔。';
         return;
       }
+      state.printerInspected = true;
+      engine.emit('redmond.printer_gpu_linked', {});
+      engine.switchScene('montreal');
+    }
+  });
+
+  engine.registerInteractable(corridorDrive, {
+    id: 'redmond.to_montreal',
+    name: '跨机构模型转运硬盘盒（赴蒙特利尔）',
+    label: '携带调通的跨机构语音模型赴蒙特利尔',
+    gesture: 'pickup',
+    onActivate: () => {
+      if (state.subphase !== '2011_printer') return;
+      if (!state.printerConfigured) {
+        state.subtitle = 'Mohamed赴IBM、RIM（黑莓）婉拒；先点击打印机后方的GPU主机完成调通，再携硬盘赴蒙特利尔。';
+        return;
+      }
+      engine.audio.playCue('rack_hum');
       state.printerInspected = true;
       engine.emit('redmond.printer_gpu_linked', {});
       engine.switchScene('montreal');
