@@ -3,14 +3,14 @@ import {
   createLightRig,
   createRoleMaterial,
   createSemanticShell,
-  createWorldTextTexture,
-  createArchivalFigure
+  createWorldTextTexture
 } from '../../../vendor/book-style-kit/index.mjs';
 import { schedule } from '../../sim/gates.mjs';
 import { samples, train } from '../../sim/acoustics.mjs';
 import { buildRoomShell } from './room-shell.mjs';
 import {
   buildMechanicalKeyboard,
+  buildDesktopMouse,
   buildLcdMonitor,
   buildGpuRack,
   buildBatchConsole,
@@ -18,6 +18,7 @@ import {
   buildAngledCardStand,
   buildReceiptClipboard,
   buildCaliforniaPrinterAndGpu,
+  buildHintonFigure,
   createTimelineRulerTexture
 } from '../props.mjs';
 
@@ -58,8 +59,11 @@ export function buildRedmondScene(engine) {
     printerInspected: false,
     coTypePulse: 0,
     idleTypeTime: 0,
+    typeTime: 0,
     kbPulse: 0,
-    btnPulse: 0,
+    mousePulse: 0,
+    thermalBtnPulse: 0,
+    feedBtnPulse: 0,
     rackPulse: 0,
     interactions: 0,
     // p.63-64 mandatory L0: back injury prevents driving/flying + ~3-day train + Bldg 99 login password + Hinton already typing MATLAB!
@@ -72,102 +76,17 @@ export function buildRedmondScene(engine) {
   const phase2009 = new THREE.Group();
   root.add(phase2009);
 
-  const standFig = createArchivalFigure(THREE, {
-    id: 's2.visiting_figure',
-    era: 'C',
-    skinIndex: 0,
-    hairIndex: 3,
-    clothesRole: 'fabric.casual',
-    glasses: true,
-    expression: 'slight_smile',
-    posture: 'stand_desk',
-    hairStyle: 'swept'
-  });
-  // C14-compliant instance silhouette polish: hide suit lapels/collar tabs on casual crewneck sweater & bridge wrists seamlessly into knitted ribbed cuffs!
-  const hiddenCuffPoses = [];
-  for (const ch of standFig.children) {
-    if (ch.isMesh && ch.geometry?.type === 'ExtrudeGeometry') {
-      ch.visible = false;
-    } else if (ch.isMesh && ch.geometry?.type === 'CylinderGeometry' && ch.position.z > 0.06) {
-      ch.visible = false;
-      if (ch.position.z > 0.15 && Math.abs(ch.position.x) > 0.08) {
-        hiddenCuffPoses.push({ pos: ch.position.clone(), quat: ch.quaternion.clone() });
-      }
-    } else if (ch.isMesh && ch.geometry?.type === 'BoxGeometry' && ch.position.y > 1.25 && ch.position.z > 0.04) {
-      ch.visible = false;
-    }
-  }
-  const sweaterCuffMat = createRoleMaterial(THREE, 'fabric.casual.dahl_cuff', 'C', { noProcedural: true });
-  for (const cp of hiddenCuffPoses) {
-    const cuffGroup = new THREE.Group();
-    cuffGroup.position.copy(cp.pos);
-    cuffGroup.quaternion.copy(cp.quat);
-    const ribTube = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.0365, 0.022, 20), sweaterCuffMat);
-    ribTube.castShadow = true;
-    cuffGroup.add(ribTube);
-    const ribBead = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.0042, 10, 22), sweaterCuffMat);
-    ribBead.rotation.x = Math.PI / 2;
-    ribBead.position.y = 0.010;
-    cuffGroup.add(ribBead);
-    standFig.add(cuffGroup);
-  }
-  const hintonWristMat = createRoleMaterial(THREE, 'figure.skin', 'C', { paletteIndex: 0, noProcedural: true });
-  for (const hg of [standFig.userData.leftHandGroup, standFig.userData.rightHandGroup]) {
-    if (!hg) continue;
-    const isNearLeft = hg === standFig.userData.leftHandGroup;
-    // Lift hands cleanly above the keyboard bezel (y > 1.055m) and lengthen wrist + articulated typing fingers onto left keys
-    hg.position.z += 0.012;
-    hg.position.y += isNearLeft ? 0.018 : 0.012;
-    hg.rotateX(isNearLeft ? -0.05 : -0.04);
-
-    const bridgeGeo = new THREE.CylinderGeometry(0.0185, 0.0235, 0.068, 16);
-    bridgeGeo.rotateX(Math.PI / 2);
-    const bridge = new THREE.Mesh(bridgeGeo, hintonWristMat);
-    bridge.scale.set(0.98, 0.64, 1.0);
-    bridge.position.set(0, -0.004, -0.028);
-    bridge.rotation.x = -0.22;
-    bridge.castShadow = true;
-    hg.add(bridge);
-
-    const [palmMesh, mittMesh, thumbMesh] = hg.children;
-    if (palmMesh) {
-      palmMesh.scale.set(1.06, 0.46, 1.54);
-      palmMesh.position.set(0, 0.002, 0.018);
-    }
-    if (mittMesh) mittMesh.visible = false;
-    if (thumbMesh) thumbMesh.visible = false;
-
-    const thumbSide = isNearLeft ? 1 : -1;
-    const fingerSpecs = [
-      { x: -0.0160, len: 0.038, r: 0.0047, z: 0.056, droop: 0.14 },
-      { x: -0.0054, len: 0.043, r: 0.0049, z: 0.060, droop: 0.12 },
-      { x: 0.0054, len: 0.040, r: 0.0047, z: 0.058, droop: 0.14 },
-      { x: 0.0155, len: 0.033, r: 0.0043, z: 0.053, droop: 0.16 }
-    ];
-    for (const f of fingerSpecs) {
-      const fg = new THREE.Mesh(new THREE.CapsuleGeometry(f.r, f.len, 6, 10), hintonWristMat);
-      fg.rotation.x = Math.PI / 2 + f.droop;
-      fg.position.set(f.x, -0.001, f.z);
-      fg.castShadow = true;
-      hg.add(fg);
-    }
-    const extThumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0058, 0.028, 6, 10), hintonWristMat);
-    extThumb.rotation.set(Math.PI / 2 + 0.10, 0, thumbSide * 0.46);
-    extThumb.position.set(thumbSide * 0.026, -0.002, 0.028);
-    extThumb.castShadow = true;
-    hg.add(extThumb);
-  }
-  // TRUE p.63-64 side-by-side standing desk: Hinton stands cleanly outside front-left edge with BOTH hands near left keys & clear of Li Deng's right-half hands!
-  standFig.position.set(-0.47, -0.05, 0.40);
-  standFig.rotation.y = 2.34;
+  const standFig = buildHintonFigure(THREE, 'C', { outfit: 'sweater' });
+  const standBaseY = -0.04;
+  const hintonHeadBaseX = 0.08;
+  // TRUE p.63-64 side-by-side standing desk: desk front edge z=+0.48 -> z=+0.68 gives >=8cm clean clearance (zero clipping!)
+  standFig.position.set(-0.48, standBaseY, 0.68);
+  standFig.rotation.y = 2.48;
   if (standFig.userData.headGroup) {
-    standFig.userData.headGroup.rotation.y = -0.66;
-    standFig.userData.headGroup.rotation.x = 0.06;
+    standFig.userData.headGroup.rotation.y = 0.11;
+    standFig.userData.headGroup.rotation.x = hintonHeadBaseX;
   }
   phase2009.add(standFig);
-  const rhBaseY = standFig.userData.rightHandGroup?.position.y ?? 1.112;
-  const rhBaseZ = standFig.userData.rightHandGroup?.position.z ?? 0.278;
-  const lhBaseY = standFig.userData.leftHandGroup?.position.y ?? 1.098;
 
   const matlabScreenTexIdle = createWorldTextTexture(THREE, [
     'MATLAB · bldg99_speech.m',
@@ -175,27 +94,38 @@ export function buildRedmondScene(engine) {
     'author: Hinton（主写，至多10页）',
     'status: TYPING · 等待运行',
     'data: MS Speech Prototype'
-  ], { typeRole: 'type.typewriter', era: 'C', width: 460, height: 310, bg: '#1D2428', fg: '#DCEAE0', accent: '#EED096', fontSize: 22, padding: 26 });
+  ], { typeRole: 'type.typewriter', era: 'C', width: 640, height: 430, bg: '#1D2428', fg: '#DCEAE0', accent: '#EED096', fontSize: 30, padding: 36 });
   const matlabScreenTexDone = createWorldTextTexture(THREE, [
     'MATLAB · RUN COMPLETE',
     '────────────────────────',
     '✓ 原型跑通（Hinton主写，至多10页）',
     '○ 尚不及当前领先商业系统',
     '→ 需扩大数据与并行算力'
-  ], { typeRole: 'type.typewriter', era: 'C', width: 460, height: 310, bg: '#1D2428', fg: '#DCEAE0', accent: '#6BE08A', fontSize: 21, padding: 26 });
+  ], { typeRole: 'type.typewriter', era: 'C', width: 640, height: 430, bg: '#1D2428', fg: '#DCEAE0', accent: '#6BE08A', fontSize: 29, padding: 36 });
 
   const matlabMon = buildLcdMonitor(THREE, 'C', matlabScreenTexIdle);
   matlabMon.position.set(-0.02, deskY, -0.22);
   matlabMon.rotation.y = -0.06;
   phase2009.add(matlabMon);
 
-  const kbShell = buildMechanicalKeyboard(THREE, 'C', { withMouse: true });
+  const kbShell = buildMechanicalKeyboard(THREE, 'C', { withMouse: false });
   kbShell.scale.setScalar(0.94);
-  kbShell.position.set(-0.07, deskY, 0.24);
-  kbShell.rotation.y = -0.20;
-  // Anchor Li Deng's co-typing hands cleanly onto the RIGHT half of the keyboard, completely clear of Hinton's hands on the left keys!
-  kbShell.userData.handAnchorLocal = new THREE.Vector3(0.118, 0.026, 0.012);
+  kbShell.position.set(-0.08, deskY, 0.32);
+  kbShell.rotation.y = -0.22;
   phase2009.add(kbShell);
+
+  const mouseShell = buildDesktopMouse(THREE, 'C');
+  const mouseOffset = new THREE.Vector3(0.32, 0, 0.01)
+    .multiplyScalar(0.94)
+    .applyAxisAngle(new THREE.Vector3(0, 1, 0), kbShell.rotation.y);
+  mouseShell.scale.setScalar(0.94);
+  mouseShell.position.set(
+    kbShell.position.x + mouseOffset.x,
+    deskY,
+    kbShell.position.z + mouseOffset.z
+  );
+  mouseShell.rotation.y = kbShell.rotation.y;
+  phase2009.add(mouseShell);
 
   const yearTex = createWorldTextTexture(THREE, [
     '2010 · GPU 预算采购单',
@@ -262,7 +192,7 @@ export function buildRedmondScene(engine) {
           '多日连续热载模拟（教学演示）',
           `当前方案：${isDed ? '专用 GPU 卡 + 服务器' : 'Fry’s 廉价通用卡'}`,
           '报价：GPU卡约 $10,000（服务器另计）',
-          '按下方红键运行连续多日负载模拟'
+          '状态：待执行连续多日负载检验'
         ]
       : isDed
         ? [
@@ -275,10 +205,10 @@ export function buildRedmondScene(engine) {
             '✕ 热载告警：过热风险（教学演示）',
             '模拟核心温：98°C（可能烧毁）',
             '通用游戏卡难扛连续数日高负载',
-            '请拨左杆换装专用 GPU 卡再试'
+            '结论：通用游戏卡过热告警，建议换装专用 GPU'
           ];
     const monTex = createWorldTextTexture(THREE, monLines, {
-      typeRole: 'type.typewriter', era, width: 460, height: 310, bg: '#1D2225', fg: '#DCEAE0', accent: currentTested ? (isDed ? '#6BE08A' : '#E87C68') : '#EED096', fontSize: 21, padding: 24
+      typeRole: 'type.typewriter', era, width: 640, height: 430, bg: '#1D2225', fg: '#DCEAE0', accent: currentTested ? (isDed ? '#6BE08A' : '#E87C68') : '#EED096', fontSize: 29, padding: 36
     });
     thermalScreen.userData.screenMat.map = monTex;
     thermalScreen.userData.screenMat.emissiveMap = monTex;
@@ -518,8 +448,8 @@ export function buildRedmondScene(engine) {
 
     if (next === '2009_standing') {
       engine.setProtagonist('deng');
-      engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -15, distance_m: 1.56, roll_deg: 0 }, {
-        pos: [0.22, 1.50, 1.24], lookAt: [-0.14, deskY + 0.16, -0.02]
+      engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -15, distance_m: 1.66, roll_deg: 0 }, {
+        pos: [0.34, 1.56, 1.52], lookAt: [-0.22, deskY + 0.24, 0.04]
       });
     } else if (next === '2010_budget') {
       engine.setProtagonist('deng');
@@ -559,16 +489,21 @@ export function buildRedmondScene(engine) {
     }
   }
 
-  function runMatlabPrototype() {
+  function runMatlabPrototype(source = 'keyboard') {
     state.matlabChecked = true;
     state.keyBursts++;
     state.coTypePulse = 1.0;
-    state.kbPulse = 1.0;
+    if (source === 'keyboard') {
+      state.kbPulse = 1.0;
+      engine.audio.playCue('key_clack');
+    } else if (source === 'monitor' || source === 'mouse') {
+      state.mousePulse = 1.0;
+      engine.audio.playCue('mouse_click');
+    }
     yearCardShell.visible = true;
     matlabMon.userData.screenMat.map = matlabScreenTexDone;
     matlabMon.userData.screenMat.emissiveMap = matlabScreenTexDone;
     matlabMon.userData.screenMat.needsUpdate = true;
-    engine.audio.playCue('key_clack');
     engine.emit('redmond.matlab_checked', {});
     state.subtitle = '我忍不住插手同敲，Hinton主写的至多10页原型跑通，但未追平商软。点预算单。';
     refreshCue();
@@ -579,20 +514,33 @@ export function buildRedmondScene(engine) {
     id: 'redmond.keyboard',
     name: '站立桌共用键盘',
     label: '在 Hinton 敲代码时插手同敲并运行原型',
-    gesture: 'cotype',
+    gesture: 'type',
     onActivate: () => {
       if (state.subphase !== '2009_standing') return;
-      runMatlabPrototype();
+      runMatlabPrototype('keyboard');
+    }
+  });
+  engine.registerInteractable(mouseShell, {
+    id: 'redmond.mouse',
+    name: '站立桌鼠标',
+    label: '点击运行 2009 MATLAB 原型',
+    gesture: 'mouse_click',
+    handSide: 'right',
+    onActivate: () => {
+      if (state.subphase !== '2009_standing') return;
+      runMatlabPrototype('mouse');
     }
   });
   engine.registerInteractable(matlabMon, {
     id: 'redmond.check_matlab',
     name: '2009 MATLAB 原型显示器',
     label: '运行并查看至多 10 页原型结果',
-    gesture: 'cotype',
+    gesture: 'mouse_click',
+    handSide: 'right',
+    handTarget: mouseShell,
     onActivate: () => {
       if (state.subphase !== '2009_standing') return;
-      runMatlabPrototype();
+      runMatlabPrototype('monitor');
     }
   });
   engine.registerInteractable(standFig, {
@@ -644,7 +592,7 @@ export function buildRedmondScene(engine) {
     handSide: 'right',
     onActivate: () => {
       if (state.subphase !== '2010_budget') return;
-      state.btnPulse = 1.0;
+      state.thermalBtnPulse = 1.0;
       engine.audio.playCue('rack_hum');
       if (state.budgetOption === 'generic') {
         state.budgetTestedGeneric = true;
@@ -688,7 +636,7 @@ export function buildRedmondScene(engine) {
     label: '按当前通道运行 8 条排程模拟任务',
     onActivate: () => {
       if (state.subphase !== '2010_gpu') return;
-      state.btnPulse = 1.0;
+      state.feedBtnPulse = 1.0;
       state.rackPulse = 1.0;
       const res = { lanes: state.lanes, ...schedule(state.lanes) };
       if (res.lanes === 1) state.run1x = res;
@@ -733,6 +681,7 @@ export function buildRedmondScene(engine) {
     id: 'redmond.gpu_rack',
     name: '2010 多卡 GPU 工作站机柜',
     label: '巡检 8 颗指示灯状态',
+    gesture: 'inspect',
     onActivate: () => {
       if (state.subphase !== '2010_gpu') return;
       state.rackPulse = 1.0;
@@ -761,6 +710,7 @@ export function buildRedmondScene(engine) {
     id: 'redmond.next_montreal',
     name: '藏在打印机后的多卡 GPU 主机',
     label: '先短访加州调通主机，再赴蒙特利尔远程接入',
+    gesture: 'inspect',
     onActivate: () => {
       engine.audio.playCue('rack_hum');
       if (!state.printerConfigured) {
@@ -807,8 +757,8 @@ export function buildRedmondScene(engine) {
     enter({ immediate = false } = {}) {
       setSubphase('2009_standing');
       if (immediate) {
-        engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -15, distance_m: 1.56, roll_deg: 0 }, {
-          pos: [0.22, 1.50, 1.24], lookAt: [-0.14, deskY + 0.16, -0.02], immediate: true
+        engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -15, distance_m: 1.66, roll_deg: 0 }, {
+          pos: [0.34, 1.56, 1.52], lookAt: [-0.22, deskY + 0.24, 0.04], immediate: true
         });
       }
     },
@@ -832,35 +782,39 @@ export function buildRedmondScene(engine) {
     },
     getState: () => ({ ...state }),
     update(dt) {
-      if (state.subphase === '2009_standing' && !engine.reducedMotion) {
-        state.idleTypeTime += dt;
-        const idleTap = Math.sin(state.idleTypeTime * 8.5) * 0.005;
-        if (standFig.userData.leftHandGroup) {
-          standFig.userData.leftHandGroup.position.y = lhBaseY + idleTap;
+      state.typeTime += dt;
+      if (state.subphase === '2009_standing') {
+        const breath = engine.reducedMotion ? 0 : Math.sin(state.typeTime * 1.8);
+        standFig.position.y = standBaseY + breath * 0.003;
+        let headNod = breath * 0.015;
+        if (state.coTypePulse > 0) {
+          state.coTypePulse = Math.max(0, state.coTypePulse - dt * 1.4);
+          const nodWave = engine.reducedMotion ? 0 : Math.sin(state.coTypePulse * Math.PI * 2);
+          headNod += Math.abs(nodWave) * 0.13;
         }
-        if (standFig.userData.rightHandGroup && state.coTypePulse <= 0) {
-          standFig.userData.rightHandGroup.position.y = rhBaseY - idleTap;
-          standFig.userData.rightHandGroup.position.z = rhBaseZ;
-        }
-      }
-      if (state.coTypePulse > 0) {
-        state.coTypePulse = Math.max(0, state.coTypePulse - dt * 1.4);
-        const tap = engine.reducedMotion ? 0 : Math.sin(state.coTypePulse * Math.PI * 6) * 0.008;
-        if (standFig.userData.rightHandGroup) {
-          standFig.userData.rightHandGroup.position.y = rhBaseY + tap;
-          standFig.userData.rightHandGroup.position.z = rhBaseZ;
+        if (standFig.userData.headGroup) {
+          standFig.userData.headGroup.rotation.x = hintonHeadBaseX + headNod;
         }
       }
       if (state.kbPulse > 0) {
-        state.kbPulse = Math.max(0, state.kbPulse - dt * 4.0);
-        const dip = engine.reducedMotion ? 0 : Math.sin(state.kbPulse * Math.PI * 3) * 0.0025;
-        if (kbShell.userData.keysInst) kbShell.userData.keysInst.position.y = dip;
+        state.kbPulse = Math.max(0, state.kbPulse - dt * 0.95);
       }
-      if (state.btnPulse > 0) {
-        state.btnPulse = Math.max(0, state.btnPulse - dt * 4.5);
-        const press = engine.reducedMotion ? 0 : Math.sin(state.btnPulse * Math.PI) * 0.007;
-        if (feedConsole.userData.buttonCap) feedConsole.userData.buttonCap.position.y = 0.052 - press;
+      const syncTime = engine.hands?.time ?? state.typeTime;
+      const kbIntensity = (state.subphase === '2009_standing' && !engine.reducedMotion) ? state.kbPulse : 0;
+      kbShell.userData.animateTyping?.(syncTime, kbIntensity, 'all');
+      if (state.mousePulse > 0) {
+        state.mousePulse = Math.max(0, state.mousePulse - dt * 4.2);
+        mouseShell.userData.animateClick?.(engine.reducedMotion ? 0 : state.mousePulse);
+      }
+      if (state.thermalBtnPulse > 0) {
+        state.thermalBtnPulse = Math.max(0, state.thermalBtnPulse - dt * 4.5);
+        const press = engine.reducedMotion ? 0 : Math.sin(state.thermalBtnPulse * Math.PI) * 0.007;
         if (thermalBtn.userData.buttonCap) thermalBtn.userData.buttonCap.position.y = 0.052 - press;
+      }
+      if (state.feedBtnPulse > 0) {
+        state.feedBtnPulse = Math.max(0, state.feedBtnPulse - dt * 4.5);
+        const press = engine.reducedMotion ? 0 : Math.sin(state.feedBtnPulse * Math.PI) * 0.007;
+        if (feedConsole.userData.buttonCap) feedConsole.userData.buttonCap.position.y = 0.052 - press;
       }
       if (state.rackPulse > 0 && rackShell.userData.leds) {
         state.rackPulse = Math.max(0, state.rackPulse - dt * 1.4);

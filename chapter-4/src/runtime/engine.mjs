@@ -8,12 +8,19 @@ import {
 import { ArchivalAudio } from './audio.mjs';
 import { FirstPersonHandsRig } from './first-person-hands.mjs';
 
-function inferGestureFromId(id = '') {
+export function inferGestureFromId(id = '') {
   const s = String(id).toLowerCase();
   if (s.includes('keyboard')) return 'type';
-  if (s.includes('monitor')) return 'type';
+  if (
+    s.includes('monitor') ||
+    s.includes('rack') ||
+    s.includes('printer') ||
+    s.includes('bookshelf') ||
+    s.includes('calendar') ||
+    s.includes('window')
+  ) return 'inspect';
   if (s.includes('lever') || s.includes('pull') || s.includes('dispatch')) return 'pull';
-  if (s.includes('toggle') || s.includes('switch') || s.includes('chip')) return 'press';
+  if (s.includes('toggle') || s.includes('switch') || s.includes('chip') || s.includes('lamp')) return 'press';
   if (s.includes('phone')) return 'pickup';
   if (s.startsWith('tile.') || s.includes('pair_') || s.includes('dock_')) return 'place';
   if (s.includes('envelope') || s.includes('flip') || s.includes('slip') || s.includes('card') || s.includes('next_') || s.includes('enter_') || s.includes('epilogue')) return 'flip';
@@ -41,6 +48,7 @@ export function registerChapter4DerivedRoles() {
   registerDerivedRole('fabric.casual.dahl_cuff', { parent: 'fabric.casual', color: '#333F4F', roughOffset: 0.14 });
   registerDerivedRole('fabric.casual.jaitly_olive', { parent: 'fabric.casual', color: '#5A5848', roughOffset: 0.08 });
   registerDerivedRole('fabric.casual.vanhoucke_slate', { parent: 'fabric.casual', color: '#7D8790', roughOffset: 0.04 });
+  registerDerivedRole('plastic.keycap_ivory', { parent: 'paper.card', color: '#DBD5C8', roughOffset: -0.18 });
 }
 
 function collectUniqueMaterials(obj) {
@@ -118,8 +126,14 @@ export class ExperienceEngine {
 
     registerChapter4DerivedRoles();
 
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: captureMode || testMode });
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: captureMode || testMode
+    });
     configureRenderer(THREE, this.renderer);
+    this.maxAnisotropy = Math.min(16, this.renderer.capabilities?.getMaxAnisotropy?.() || 8);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
 
@@ -138,6 +152,9 @@ export class ExperienceEngine {
 
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
+    this._pendingPointer = null;
+    this._pointerDirty = false;
+    this._tmpBox = new THREE.Box3();
     this.clock = new THREE.Clock();
 
     this.bindInputs();
@@ -153,14 +170,86 @@ export class ExperienceEngine {
     this.sceneRegistry.set(id, builderFn);
   }
 
+  _boostSceneTextures(rootObj) {
+    if (!rootObj || typeof rootObj.traverse !== 'function') return;
+    const maxAniso = this.maxAnisotropy || 8;
+    rootObj.traverse(obj => {
+      if (!obj.isMesh || !obj.material) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const mat of mats) {
+        if (!mat) continue;
+        for (const slot of ['map', 'emissiveMap']) {
+          const tex = mat[slot];
+          if (tex && (tex.isCanvasTexture || tex instanceof THREE.CanvasTexture)) {
+            tex.anisotropy = maxAniso;
+          }
+        }
+      }
+    });
+  }
+
+  _disposeSceneResources(rootObj) {
+    if (!rootObj) return;
+    const disposedTextures = new Set();
+    const disposedGeometries = new Set();
+    const walk = (obj, insideGltf = false) => {
+      if (!obj) return;
+      const isGltfNode = insideGltf || Boolean(obj.userData?.gltfRoleModel);
+      if (obj.isMesh) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        let hasBlenderMat = false;
+        for (const mat of mats) {
+          if (!mat) continue;
+          if (mat.userData?.blenderModel) hasBlenderMat = true;
+          for (const slot of ['map', 'emissiveMap']) {
+            const tex = mat[slot];
+            if (tex && (tex.isCanvasTexture || tex instanceof THREE.CanvasTexture) && !disposedTextures.has(tex)) {
+              // Keep globally cached book-style-kit procedural grain textures intact across scene switches
+              const isSharedKitGrain =
+                tex.wrapS === THREE.RepeatWrapping &&
+                tex.wrapT === THREE.RepeatWrapping &&
+                mat.userData?.role &&
+                !mat.userData?.slot;
+              if (!isSharedKitGrain) {
+                disposedTextures.add(tex);
+                if (typeof tex.dispose === 'function') tex.dispose();
+              }
+            }
+          }
+        }
+        if (
+          !isGltfNode &&
+          !hasBlenderMat &&
+          obj.geometry &&
+          !disposedGeometries.has(obj.geometry) &&
+          typeof obj.geometry.dispose === 'function'
+        ) {
+          disposedGeometries.add(obj.geometry);
+          obj.geometry.dispose();
+        }
+      }
+      if (Array.isArray(obj.children)) {
+        for (const child of obj.children) {
+          walk(child, isGltfNode);
+        }
+      }
+    };
+    walk(rootObj, false);
+  }
+
   switchScene(id, { immediate = false } = {}) {
     const builder = this.sceneRegistry.get(id);
     if (!builder) throw new Error(`Unknown scene: ${id}`);
 
     const doSwap = () => {
-      if (this.activeScene?.root) this.scene.remove(this.activeScene.root);
+      if (this.activeScene?.root) {
+        this.scene.remove(this.activeScene.root);
+        this._disposeSceneResources(this.activeScene.root);
+      }
       this.interactables = [];
       this.focusIndex = -1;
+      this._pointerDirty = false;
+      this._pendingPointer = null;
       if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
       this.hovered = null;
       this.renderInspectorTip(null);
@@ -170,6 +259,7 @@ export class ExperienceEngine {
       this.hands?.resetForScene();
       this.activeScene = builder(this);
       this.scene.add(this.activeScene.root);
+      this._boostSceneTextures(this.activeScene.root);
       this.activeScene.enter({ immediate: true });
       this.emit('scene.entered', { scene: id });
       if (this.onHudUpdate) this.onHudUpdate();
@@ -201,21 +291,21 @@ export class ExperienceEngine {
     this.hands?.setSurfaceMode(mode);
   }
 
-  registerInteractable(meshOrGroup, { id, name = null, label, gesture = 'auto', handSide = 'auto', onActivate }) {
+  registerInteractable(meshOrGroup, { id, name = null, label, gesture = 'auto', handSide = 'auto', handTarget = null, onActivate }) {
     const resolvedGesture = gesture === 'auto' ? inferGestureFromId(id) : gesture;
     meshOrGroup.userData.interactableId = id;
     meshOrGroup.userData.interactableName = name;
     meshOrGroup.userData.interactableLabel = label;
     meshOrGroup.userData.interactableGesture = resolvedGesture;
     meshOrGroup.userData.onActivate = onActivate;
-    this.interactables.push({ id, name, label, gesture: resolvedGesture, handSide, object: meshOrGroup, onActivate });
+    this.interactables.push({ id, name, label, gesture: resolvedGesture, handSide, handTarget, object: meshOrGroup, onActivate });
   }
 
   triggerAction(id) {
     const item = this.interactables.find(x => x.id === id);
     if (!item) return false;
     if (item.object && !id.includes('train_backprop')) {
-      this.hands?.triggerAction(item.object, item.gesture || inferGestureFromId(id), { side: item.handSide || 'auto' });
+      this.hands?.triggerAction(item.handTarget || item.object, item.gesture || inferGestureFromId(id), { side: item.handSide || 'auto' });
     }
     item.onActivate();
     if (this.onHudUpdate) this.onHudUpdate();
@@ -226,28 +316,19 @@ export class ExperienceEngine {
     window.addEventListener('resize', () => {
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     });
 
     this.canvas.addEventListener('pointermove', e => {
       if (document.body.classList.contains('drawer-open')) return;
-      this.focusIndex = -1;
-      const rect = this.canvas.getBoundingClientRect();
-      this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      this.director.setPointerNormalized(this.pointer.x, this.pointer.y);
-      const hit = this.pickInteractable();
-      if (hit !== this.hovered) {
-        if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
-        this.hovered = hit;
-        if (this.hovered) this.applyHoverHighlight(this.hovered.object, true);
-        this.hands?.setHoverTarget(this.hovered?.object || null, this.hovered?.gesture || 'press', { side: this.hovered?.handSide || 'auto' });
-      }
-      this.canvas.style.cursor = hit ? 'pointer' : 'default';
-      this.renderInspectorTip(hit, 'pointer');
+      this._pendingPointer = { clientX: e.clientX, clientY: e.clientY };
+      this._pointerDirty = true;
     });
 
     this.canvas.addEventListener('pointerleave', () => {
+      this._pointerDirty = false;
+      this._pendingPointer = null;
       if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
       this.hovered = null;
       this.hands?.setHoverTarget(null);
@@ -257,13 +338,14 @@ export class ExperienceEngine {
 
     this.canvas.addEventListener('click', e => {
       if (document.body.classList.contains('drawer-open')) return;
+      this._pointerDirty = false;
       this.focusIndex = -1;
       const rect = this.canvas.getBoundingClientRect();
       this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       const hit = this.pickInteractable();
       if (hit) {
-        this.hands?.triggerAction(hit.object, hit.gesture || inferGestureFromId(hit.id), { side: hit.handSide || 'auto' });
+        this.hands?.triggerAction(hit.handTarget || hit.object, hit.gesture || inferGestureFromId(hit.id), { side: hit.handSide || 'auto' });
         hit.onActivate();
         if (this.onHudUpdate) this.onHudUpdate();
         const postHit = this.pickInteractable();
@@ -271,7 +353,7 @@ export class ExperienceEngine {
           if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
           this.hovered = postHit;
           if (this.hovered) this.applyHoverHighlight(this.hovered.object, true);
-          this.hands?.setHoverTarget(this.hovered?.object || null, this.hovered?.gesture || 'press', { side: this.hovered?.handSide || 'auto' });
+          this.hands?.setHoverTarget(this.hovered ? (this.hovered.handTarget || this.hovered.object) : null, this.hovered?.gesture || 'press', { side: this.hovered?.handSide || 'auto' });
         }
         this.canvas.style.cursor = postHit ? 'pointer' : 'default';
         this.renderInspectorTip(postHit, 'pointer');
@@ -350,7 +432,7 @@ export class ExperienceEngine {
         const item = visibleItems[this.focusIndex];
         if (!item || this.hovered !== item) return;
         e.preventDefault();
-        this.hands?.triggerAction(item.object, item.gesture || inferGestureFromId(item.id), { side: item.handSide || 'auto' });
+        this.hands?.triggerAction(item.handTarget || item.object, item.gesture || inferGestureFromId(item.id), { side: item.handSide || 'auto' });
         item.onActivate();
         if (this.onHudUpdate) this.onHudUpdate();
         const nextVisible = this.getVisibleInteractables();
@@ -438,16 +520,54 @@ export class ExperienceEngine {
       if (this.hovered && this.hovered !== item) this.applyHoverHighlight(this.hovered.object, false);
       this.hovered = item;
       this.applyHoverHighlight(item.object, true);
-      this.hands?.setHoverTarget(item.object, item.gesture || 'press', { side: item.handSide || 'auto' });
+      this.hands?.setHoverTarget(item.handTarget || item.object, item.gesture || 'press', { side: item.handSide || 'auto' });
       this.renderInspectorTip(item, 'keyboard');
     }
   }
 
+  _processPendingPointerHover() {
+    if (!this._pointerDirty || !this._pendingPointer) return;
+    this._pointerDirty = false;
+    if (document.body.classList.contains('drawer-open')) return;
+    const { clientX, clientY } = this._pendingPointer;
+    this.focusIndex = -1;
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    this.director.setPointerNormalized(this.pointer.x, this.pointer.y);
+    const hit = this.pickInteractable();
+    if (hit !== this.hovered) {
+      if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
+      this.hovered = hit;
+      if (this.hovered) this.applyHoverHighlight(this.hovered.object, true);
+      this.hands?.setHoverTarget(
+        this.hovered ? (this.hovered.handTarget || this.hovered.object) : null,
+        this.hovered?.gesture || 'press',
+        { side: this.hovered?.handSide || 'auto' }
+      );
+    }
+    this.canvas.style.cursor = hit ? 'pointer' : 'default';
+    this.renderInspectorTip(hit, 'pointer');
+  }
+
   pickInteractable() {
+    this.camera.updateMatrixWorld();
     this.raycaster.setFromCamera(this.pointer, this.camera);
-    // Filter out hidden interactables (e.g. phase2009 vs phase2010 or unlocked cards!)
-    const targets = this.interactables.filter(i => this._isObjectVisible(i.object)).map(i => i.object);
-    const hits = this.raycaster.intersectObjects(targets, true);
+    // Filter out hidden interactables and run broad-phase Box3 culling before triangle raycasts
+    const broadHits = [];
+    for (const item of this.interactables) {
+      const obj = item.object;
+      if (!this._isObjectVisible(obj)) continue;
+      this._tmpBox.setFromObject(obj);
+      if (this._tmpBox.isEmpty()) continue;
+      this._tmpBox.expandByScalar(0.01);
+      if (this.raycaster.ray.intersectsBox(this._tmpBox)) {
+        broadHits.push(obj);
+      }
+    }
+    if (!broadHits.length) return null;
+    const hits = this.raycaster.intersectObjects(broadHits, true);
     if (!hits.length) return null;
     let obj = hits[0].object;
     while (obj) {
@@ -479,6 +599,7 @@ export class ExperienceEngine {
   startLoop() {
     const tick = () => {
       const dt = Math.min(this.clock.getDelta(), 0.05);
+      this._processPendingPointerHover();
       this.director.update(dt);
       this.applyCuePulse(dt);
       if (this.activeScene?.update) this.activeScene.update(dt);

@@ -1,5 +1,6 @@
 // app/src/chapter/props.mjs — High-craft archival props (3mm paper, real handles, printed keycaps, coiled desk cord)
 import {
+  createArchivalFigure,
   createRoleMaterial,
   createSemanticShell,
   createWorldTextTexture,
@@ -162,6 +163,7 @@ export function buildArticulatedDeskLamp(THREE, era = 'C', { shadeRole = 'metal.
     warmGlow.intensity = on ? 3.4 : 0.0;
     return on;
   };
+  lamp.userData.handAnchorLocal = new THREE.Vector3(0.048, 0.030, 0.030);
   return lamp;
 }
 
@@ -719,12 +721,64 @@ export function buildOfficeTelephone(THREE, era = 'D') {
 }
 
 /**
+ * Standalone Era C/D desktop optical/scroll mouse with independent shell highlighting & subtle click/glide animation.
+ */
+export function buildDesktopMouse(THREE, era = 'C') {
+  const shell = createSemanticShell(THREE, 'prop.desktop_mouse', { era });
+  const bodyMat = createRoleMaterial(THREE, 'plastic.matte_black.phone_handset', era);
+  const wheelMat = createRoleMaterial(THREE, 'metal.chrome', era);
+  const seamMat = createRoleMaterial(THREE, 'plastic.matte_black.phone_handset', era);
+
+  const glideGroup = new THREE.Group();
+  const clickGroup = new THREE.Group();
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.044, 20, 16), bodyMat);
+  body.scale.set(0.76, 0.44, 1.32);
+  body.position.y = 0.014;
+  body.castShadow = true;
+  clickGroup.add(body);
+
+  const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.006, 14), wheelMat);
+  wheel.rotation.z = Math.PI / 2;
+  wheel.position.set(0, 0.029, -0.020);
+  clickGroup.add(wheel);
+
+  const seamCenter = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.0025, 0.024), seamMat);
+  seamCenter.position.set(0, 0.0305, -0.018);
+  clickGroup.add(seamCenter);
+
+  const seamAcross = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.0022, 0.0022), seamMat);
+  seamAcross.position.set(0, 0.031, -0.004);
+  clickGroup.add(seamAcross);
+
+  glideGroup.add(clickGroup);
+  glideGroup.add(createContactShadow(THREE, 0.10, 0.14, 0.54));
+  shell.add(glideGroup);
+
+  shell.userData.handAnchorLocal = new THREE.Vector3(-0.012, 0.022, -0.015);
+  shell.userData.animateClick = (pulse) => {
+    const p = Math.max(0, Math.min(1, Number(pulse) || 0));
+    if (p > 0.01) {
+      const glide = Math.sin(p * Math.PI) * 0.004;
+      const settle = Math.sin(p * Math.PI * 2) * 0.0015;
+      glideGroup.position.set(glide * 0.5, 0, -glide);
+      clickGroup.position.y = -Math.max(0, settle);
+    } else {
+      glideGroup.position.set(0, 0, 0);
+      clickGroup.position.y = 0;
+    }
+  };
+  return shell;
+}
+
+/**
  * Full-proportion Era C/D charcoal mechanical keyboard with sculpted 3D keycaps & rear-edge draped USB cord.
  */
 export function buildMechanicalKeyboard(THREE, era = 'C', { withMouse = false, noCord = false, sideCord = false } = {}) {
   const shell = createSemanticShell(THREE, 's2.shared_keyboard', { era });
   const bodyMat = createRoleMaterial(THREE, 'plastic.matte_black.phone_handset', era);
-  const keyMat = createRoleMaterial(THREE, 'metal.painted_steel', era, { noProcedural: true });
+  const ivoryKeyMat = createRoleMaterial(THREE, 'plastic.keycap_ivory', era, { noProcedural: true });
+  const modKeyMat = createRoleMaterial(THREE, 'metal.painted_steel', era, { noProcedural: true });
   const cordMat = createRoleMaterial(THREE, 'rubber.black', era);
 
   const wedge = new THREE.Shape();
@@ -743,14 +797,17 @@ export function buildMechanicalKeyboard(THREE, era = 'C', { withMouse = false, n
 
   // InstancedMesh for all 56 sculpted 3D keycaps (1 draw call instead of 56, per LOOP.md §11!)
   const capGeo = new THREE.BoxGeometry(0.022, 0.009, 0.020);
-  const keysInst = new THREE.InstancedMesh(capGeo, keyMat, 56);
+  const keysInst = new THREE.InstancedMesh(capGeo, ivoryKeyMat, 56);
   const dummy = new THREE.Object3D();
+  const keySpecs = [];
   let idx = 0;
   for (let r = 0; r < 4; r++) {
     const z = -0.058 + r * 0.028;
     const y = 0.029 - r * 0.0024;
     for (let k = 0; k < 14; k++) {
-      dummy.position.set(-0.194 + k * 0.0298, y, z);
+      const x = -0.194 + k * 0.0298;
+      keySpecs.push({ x, y, z, col: k, row: r });
+      dummy.position.set(x, y, z);
       dummy.rotation.set(0.085, 0, 0);
       dummy.updateMatrix();
       keysInst.setMatrixAt(idx++, dummy.matrix);
@@ -758,13 +815,20 @@ export function buildMechanicalKeyboard(THREE, era = 'C', { withMouse = false, n
   }
   keysInst.castShadow = true;
   keysInst.instanceMatrix.needsUpdate = true;
+  const baseKeyColor = new THREE.Color('#FFFFFF');
+  const pressedKeyColor = new THREE.Color('#666057');
+  const tmpColor = new THREE.Color();
+  for (let i = 0; i < 56; i++) {
+    keysInst.setColorAt(i, baseKeyColor);
+  }
+  keysInst.instanceColor.needsUpdate = true;
   shell.add(keysInst);
-  const space = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.009, 0.020), keyMat);
+  const space = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.009, 0.020), ivoryKeyMat);
   space.position.set(-0.02, 0.0195, 0.054);
   space.rotation.x = 0.085;
   shell.add(space);
   for (const sx of [-0.162, 0.120, 0.184]) {
-    const mod = new THREE.Mesh(new THREE.BoxGeometry(0.050, 0.009, 0.020), keyMat);
+    const mod = new THREE.Mesh(new THREE.BoxGeometry(0.050, 0.009, 0.020), modKeyMat);
     mod.position.set(sx, 0.0195, 0.054);
     mod.rotation.x = 0.085;
     shell.add(mod);
@@ -804,30 +868,131 @@ export function buildMechanicalKeyboard(THREE, era = 'C', { withMouse = false, n
   }
 
   if (withMouse) {
-    const mouseGroup = new THREE.Group();
+    const mouseGroup = buildDesktopMouse(THREE, era);
     mouseGroup.position.set(0.32, 0, 0.01);
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.044, 20, 16), bodyMat);
-    body.scale.set(0.76, 0.44, 1.32);
-    body.position.y = 0.014;
-    body.castShadow = true;
-    mouseGroup.add(body);
-    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.006, 14), createRoleMaterial(THREE, 'metal.chrome', era));
-    wheel.rotation.z = Math.PI / 2;
-    wheel.position.set(0, 0.029, -0.020);
-    mouseGroup.add(wheel);
-    const seamCenter = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.0025, 0.024), createRoleMaterial(THREE, 'plastic.matte_black.phone_handset', era));
-    seamCenter.position.set(0, 0.0305, -0.018);
-    mouseGroup.add(seamCenter);
-    const seamAcross = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.0022, 0.0022), createRoleMaterial(THREE, 'plastic.matte_black.phone_handset', era));
-    seamAcross.position.set(0, 0.031, -0.004);
-    mouseGroup.add(seamAcross);
-    mouseGroup.add(createContactShadow(THREE, 0.10, 0.14, 0.54));
     shell.add(mouseGroup);
     shell.userData.mouseGroup = mouseGroup;
   }
+
+  const TYPING_SEQUENCES = {
+    left: {
+      left: [15, 29, 16, 30],
+      right: [17, 31, 18, 32]
+    },
+    right: {
+      left: [21, 35, 22, 36],
+      right: [24, 38, 25, 37]
+    },
+    all: {
+      left: [16, 30, 17, 31, 18],
+      right: [22, 36, 23, 37, 21]
+    }
+  };
+  const SPACE_BASE_Y = 0.0195;
+  let wasActive = false;
+  const depressions = new Float32Array(56);
+  const pitches = new Float32Array(56);
+  const pressFactors = new Float32Array(56);
+  let spaceDrop = 0;
+
+  const sampleTypingCadence = (time, region = 'all') => {
+    const seqs = TYPING_SEQUENCES[region] || TYPING_SEQUENCES.all;
+    const phase = Math.max(0, time) * 7.5;
+    const beat = Math.floor(phase);
+    const frac = phase - beat;
+    const press = Math.sin(frac * Math.PI);
+    const leftTurn = beat % 2 === 0;
+    const leftStep = Math.floor((beat + 1) / 2);
+    const rightStep = Math.floor(beat / 2);
+    const leftIdx = seqs.left[leftStep % seqs.left.length];
+    const rightIdx = seqs.right[rightStep % seqs.right.length];
+    const leftPress = leftTurn ? press : 0;
+    const rightPress = leftTurn ? 0 : press;
+    return { beat, press, leftIdx, rightIdx, leftPress, rightPress };
+  };
+
+  const applyLayerDepressions = (layerTime, layerIntensity, layerRegion) => {
+    if (layerIntensity <= 0.01) return;
+    const scale = Math.min(1, layerIntensity);
+    const { beat, press, leftIdx, rightIdx, leftPress, rightPress } = sampleTypingCadence(layerTime, layerRegion);
+
+    if (leftPress > 0) {
+      const lp = leftPress * scale;
+      depressions[leftIdx] = Math.max(depressions[leftIdx], 0.0055 * lp);
+      pitches[leftIdx] = Math.max(pitches[leftIdx], 0.05 * lp);
+      pressFactors[leftIdx] = Math.max(pressFactors[leftIdx], lp);
+    }
+    if (rightPress > 0) {
+      const rp = rightPress * scale;
+      depressions[rightIdx] = Math.max(depressions[rightIdx], 0.0055 * rp);
+      pitches[rightIdx] = Math.max(pitches[rightIdx], 0.05 * rp);
+      pressFactors[rightIdx] = Math.max(pressFactors[rightIdx], rp);
+    }
+
+    if (beat % 5 === 4 && layerIntensity > 0.35) {
+      spaceDrop = Math.max(spaceDrop, 0.0045 * press * scale);
+    }
+  };
+
   shell.add(createContactShadow(THREE, 0.51, 0.23, 0.54));
   shell.userData.keysInst = keysInst;
+  shell.userData.keySpecs = keySpecs;
+  shell.userData.spaceMesh = space;
   shell.userData.handAnchorLocal = new THREE.Vector3(0.0, 0.036, 0.012);
+  shell.userData.getTypingTargets = (time, region = 'all') => {
+    const { leftIdx, rightIdx, leftPress, rightPress } = sampleTypingCadence(time, region);
+    const ls = keySpecs[leftIdx];
+    const rs = keySpecs[rightIdx];
+    shell.updateMatrixWorld?.();
+    const leftWorld = shell.localToWorld(new THREE.Vector3(ls.x, ls.y + 0.005, ls.z));
+    const rightWorld = shell.localToWorld(new THREE.Vector3(rs.x, rs.y + 0.005, rs.z));
+    return { leftIdx, rightIdx, leftPress, rightPress, leftWorld, rightWorld };
+  };
+  shell.userData.animateTyping = (time, intensity, region = 'all', extraLayer = null) => {
+    const hasPrimary = intensity > 0.01;
+    const hasExtra = Boolean(extraLayer && extraLayer.intensity > 0.01);
+    if (!hasPrimary && !hasExtra) {
+      if (!wasActive) return;
+      for (let i = 0; i < 56; i++) {
+        const spec = keySpecs[i];
+        dummy.position.set(spec.x, spec.y, spec.z);
+        dummy.rotation.set(0.085, 0, 0);
+        dummy.updateMatrix();
+        keysInst.setMatrixAt(i, dummy.matrix);
+        keysInst.setColorAt(i, baseKeyColor);
+      }
+      keysInst.instanceMatrix.needsUpdate = true;
+      keysInst.instanceColor.needsUpdate = true;
+      space.position.y = SPACE_BASE_Y;
+      wasActive = false;
+      return;
+    }
+
+    depressions.fill(0);
+    pitches.fill(0);
+    pressFactors.fill(0);
+    spaceDrop = 0;
+    if (hasPrimary) applyLayerDepressions(time, intensity, region);
+    if (hasExtra) applyLayerDepressions(extraLayer.time, extraLayer.intensity, extraLayer.region || 'all');
+
+    for (let i = 0; i < 56; i++) {
+      const spec = keySpecs[i];
+      dummy.position.set(spec.x, spec.y - depressions[i], spec.z);
+      dummy.rotation.set(0.085 + pitches[i], 0, 0);
+      dummy.updateMatrix();
+      keysInst.setMatrixAt(i, dummy.matrix);
+      if (pressFactors[i] > 0) {
+        tmpColor.copy(baseKeyColor).lerp(pressedKeyColor, pressFactors[i]);
+        keysInst.setColorAt(i, tmpColor);
+      } else {
+        keysInst.setColorAt(i, baseKeyColor);
+      }
+    }
+    keysInst.instanceMatrix.needsUpdate = true;
+    keysInst.instanceColor.needsUpdate = true;
+    space.position.y = SPACE_BASE_Y - spaceDrop;
+    wasActive = true;
+  };
   return shell;
 }
 
@@ -861,6 +1026,16 @@ export function buildAngledCardStand(THREE, { id, era = 'D', width = 0.34, depth
   shell.add(createContactShadow(THREE, width * 1.08, depth * 1.06, 0.46));
   shell.userData.cardMesh = card;
   return shell;
+}
+
+function configureCanvasTexture(THREE, tex) {
+  if (!tex) return tex;
+  tex.anisotropy = 16;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
 }
 
 /**
@@ -935,11 +1110,7 @@ export function createTimelineRulerTexture(THREE, era = 'D', { run1xTotal = null
   ctx.textAlign = 'center';
   ctx.fillText('多日训练时间窗刻线 · 截止线 t = 9（模拟）', w * 0.5, 142, w - 32);
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.anisotropy = 16;
-  if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
+  return configureCanvasTexture(THREE, new THREE.CanvasTexture(c));
 }
 
 /**
@@ -1012,13 +1183,7 @@ export function createDictationScreenTexture(THREE, lines) {
     y += Math.round(fontSize * 1.56);
   });
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.anisotropy = 16;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
+  return configureCanvasTexture(THREE, new THREE.CanvasTexture(c));
 }
 
 /**
@@ -1063,13 +1228,7 @@ export function createContactCardTexture(THREE, lines, { accent = '#1E3C5E' } = 
     y += Math.round(fontSize * 1.44);
   });
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.anisotropy = 16;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
+  return configureCanvasTexture(THREE, new THREE.CanvasTexture(c));
 }
 
 /**
@@ -1784,5 +1943,422 @@ export function buildNoiseChipUnit(THREE, era = 'D') {
     setChipLed(isOn);
     shell.userData.handAnchorLocal.set(0.082 + (isOn ? -0.012 : 0.012), 0.078, 0.056);
   };
+  return shell;
+}
+
+/**
+ * Blender 5.3 sculpted archival Geoffrey Hinton figurine with articulated headGroup and Act I suit / Act III sweater outfits.
+ */
+export function buildHintonFigure(THREE, era = 'C', { outfit = 'suit', skinIndex = 0 } = {}) {
+  const shell = createSemanticShell(THREE, 'figure.hinton', { era });
+  const roleOverrides = skinIndex !== 0
+    ? { 'figure.skin': { opts: { paletteIndex: skinIndex, noProcedural: true } } }
+    : {};
+  const glb = instantiateRoleModel(THREE, 'hinton-figure', era, { roleOverrides });
+
+  if (glb) {
+    shell.add(glb.root);
+    const suitNode = glb.parts.outfit_suit || glb.root.getObjectByName('outfit_suit');
+    const sweaterNode = glb.parts.outfit_sweater || glb.root.getObjectByName('outfit_sweater');
+    const headNode = glb.parts.head_group || glb.root.getObjectByName('head_group');
+    const isSweater = outfit === 'sweater';
+    if (suitNode) suitNode.visible = !isSweater;
+    if (sweaterNode) sweaterNode.visible = isSweater;
+    shell.userData.headGroup = headNode || null;
+    shell.userData.suitNode = suitNode || null;
+    shell.userData.sweaterNode = sweaterNode || null;
+    shell.add(createContactShadow(THREE, 0.44, 0.44, 0.28));
+    return shell;
+  }
+
+  // Safe fallback when .glb models are not preloaded (e.g., headless Node unit tests)
+  const fallback = createArchivalFigure(THREE, {
+    id: 'figure.hinton.fallback',
+    era,
+    height: 1.76,
+    skinIndex,
+    hairIndex: 3,
+    clothesRole: outfit === 'sweater' ? 'fabric.casual' : 'fabric.suit',
+    glasses: true,
+    expression: 'attentive',
+    posture: 'stand',
+    hairStyle: 'swept',
+    nameTag: 'G. Hinton'
+  });
+  shell.add(fallback);
+  shell.userData.headGroup = fallback.userData.headGroup;
+  return shell;
+}
+
+/**
+ * Act II brushed-aluminum synthetic acoustic comparator desktop unit (~0.32m W x 0.085m H x 0.17m D).
+ */
+export function buildAcousticTesterUnit(THREE, era = 'C') {
+  const shell = createSemanticShell(THREE, 's1.empty_slot', { era });
+  const alumMat = createRoleMaterial(THREE, 'metal.brushed.machined', era);
+  const cheekMat = createRoleMaterial(THREE, 'plastic.matte_black.phone_body', era);
+  const bezelMat = createRoleMaterial(THREE, 'plastic.matte_black.phone_handset', era, { noProcedural: true });
+  const steelMat = createRoleMaterial(THREE, 'metal.painted_steel', era, { noProcedural: true });
+  const chromeMat = createRoleMaterial(THREE, 'metal.chrome', era);
+  const rubberMat = createRoleMaterial(THREE, 'rubber.black', era, { noProcedural: true });
+
+  // Grounded rubber feet
+  for (const fx of [-0.125, 0.125]) {
+    for (const fz of [-0.066, 0.066]) {
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.011, 0.004, 12), rubberMat);
+      foot.position.set(fx, 0.002, fz);
+      shell.add(foot);
+    }
+  }
+
+  // Angled machined aluminum housing (~0.296m W between side cheeks, 0.168m D, 0.028m..0.084m H)
+  const slopeRise = 0.056;
+  const bodyDepth = 0.168;
+  const slopeAngle = Math.atan2(slopeRise, bodyDepth);
+  const slopeY = z => 0.056 - z * (slopeRise / bodyDepth);
+
+  const wedgeShape = new THREE.Shape();
+  wedgeShape.moveTo(-0.084, 0.003);
+  wedgeShape.lineTo(0.084, 0.003);
+  wedgeShape.lineTo(0.084, 0.028);
+  wedgeShape.lineTo(-0.084, 0.084);
+  wedgeShape.closePath();
+  const wedgeGeo = new THREE.ExtrudeGeometry(wedgeShape, {
+    depth: 0.296,
+    bevelEnabled: true,
+    bevelThickness: 0.0025,
+    bevelSize: 0.0025,
+    bevelSegments: 2
+  });
+  wedgeGeo.rotateY(-Math.PI / 2);
+  wedgeGeo.translate(0.148, 0, 0);
+  const housing = new THREE.Mesh(wedgeGeo, alumMat);
+  housing.castShadow = true;
+  housing.receiveShadow = true;
+  shell.add(housing);
+
+  // Dark matte side cheeks flanking machined body (total width ~0.320m)
+  const cheekShape = new THREE.Shape();
+  cheekShape.moveTo(-0.085, 0.002);
+  cheekShape.lineTo(0.085, 0.002);
+  cheekShape.lineTo(0.085, 0.029);
+  cheekShape.lineTo(-0.085, 0.085);
+  cheekShape.closePath();
+  const cheekGeo = new THREE.ExtrudeGeometry(cheekShape, {
+    depth: 0.012,
+    bevelEnabled: true,
+    bevelThickness: 0.0018,
+    bevelSize: 0.0018,
+    bevelSegments: 2
+  });
+  cheekGeo.rotateY(-Math.PI / 2);
+  for (const sx of [-1, 1]) {
+    const cheek = new THREE.Mesh(cheekGeo, cheekMat);
+    cheek.position.x = sx === -1 ? -0.148 : 0.160;
+    cheek.castShadow = true;
+    cheek.receiveShadow = true;
+    shell.add(cheek);
+  }
+
+  // Corner bezel screws
+  for (const sx of [-0.136, 0.136]) {
+    for (const sz of [-0.070, 0.070]) {
+      const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.003, 10), chromeMat);
+      screw.position.set(sx, slopeY(sz) + 0.002, sz);
+      screw.rotation.x = slopeAngle;
+      shell.add(screw);
+    }
+  }
+
+  // Sloped top surface frame for recessed display + right control deck
+  const deckGroup = new THREE.Group();
+  deckGroup.position.set(0, 0.056, 0);
+  deckGroup.rotation.x = slopeAngle;
+  shell.add(deckGroup);
+
+  const displayBezel = new THREE.Mesh(new THREE.BoxGeometry(0.204, 0.008, 0.114), bezelMat);
+  displayBezel.position.set(-0.036, 0.002, 0.002);
+  deckGroup.add(displayBezel);
+
+  // Dynamic 640x320 high-DPI Canvas instrument screen
+  let canvas = null;
+  let ctx = null;
+  let screenTex = null;
+  if (typeof document !== 'undefined') {
+    canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 320;
+    ctx = canvas.getContext('2d');
+    screenTex = new THREE.CanvasTexture(canvas);
+    screenTex.anisotropy = 16;
+    screenTex.minFilter = THREE.LinearMipmapLinearFilter;
+    screenTex.magFilter = THREE.LinearFilter;
+    if ('colorSpace' in screenTex && THREE.SRGBColorSpace) {
+      screenTex.colorSpace = THREE.SRGBColorSpace;
+    }
+  }
+
+  const screenMat = createRoleMaterial(THREE, 'screen.lcd', era, {
+    map: screenTex || undefined,
+    emissiveIntensity: screenTex ? 0.24 : 0.08
+  });
+  const screenPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.192, 0.096), screenMat);
+  screenPlane.position.set(-0.036, 0.0068, 0.002);
+  screenPlane.rotation.x = -Math.PI / 2;
+  deckGroup.add(screenPlane);
+
+  // Right-side control deck: dual status LEDs + physical toggle/rocker switch (at world-local ~0.11, 0.045, 0.055)
+  const switchPlate = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.004, 0.118), steelMat);
+  switchPlate.position.set(0.110, 0.0025, 0.006);
+  deckGroup.add(switchPlate);
+
+  const ledCleanMat = createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 2, emissiveIntensity: 0.04 }).clone();
+  const ledClean = new THREE.Mesh(new THREE.SphereGeometry(0.0056, 12, 10), ledCleanMat);
+  ledClean.position.set(0.095, 0.006, -0.022);
+
+  const ledNoisyMat = createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 1, emissiveIntensity: 0.04 }).clone();
+  const ledNoisy = new THREE.Mesh(new THREE.SphereGeometry(0.0056, 12, 10), ledNoisyMat);
+  ledNoisy.position.set(0.125, 0.006, -0.022);
+
+  for (const lx of [0.095, 0.125]) {
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.0080, 0.0086, 0.004, 14), bezelMat);
+    collar.position.set(lx, 0.0045, -0.022);
+    deckGroup.add(collar);
+  }
+  deckGroup.add(ledClean, ledNoisy);
+
+  // Physical toggle/rocker switch placed so handAnchorLocal (0.11, 0.045, 0.055) lands squarely on the switch knob
+  const switchWell = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.005, 0.044), bezelMat);
+  switchWell.position.set(0.110, 0.004, 0.048);
+  deckGroup.add(switchWell);
+
+  const switchNut = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0095, 0.005, 6), chromeMat);
+  switchNut.position.set(0.110, 0.007, 0.048);
+  deckGroup.add(switchNut);
+
+  const switchKnob = new THREE.Group();
+  switchKnob.position.set(0.110, 0.008, 0.048);
+  const rockerStem = new THREE.Mesh(new THREE.CylinderGeometry(0.0038, 0.0032, 0.018, 12), chromeMat);
+  rockerStem.position.y = 0.009;
+  rockerStem.castShadow = true;
+  switchKnob.add(rockerStem);
+  const rockerCap = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.008, 0.022), alumMat);
+  rockerCap.position.y = 0.017;
+  rockerCap.castShadow = true;
+  switchKnob.add(rockerCap);
+  deckGroup.add(switchKnob);
+
+  shell.add(createContactShadow(THREE, 0.36, 0.21, 0.46));
+
+  function drawDisplay(mode, cleanPct = 100, noisyPct = 60) {
+    if (!ctx || !screenTex) return;
+    const w = 640;
+    const h = 320;
+    ctx.fillStyle = '#E6ECE8';
+    ctx.fillRect(0, 0, w, h);
+
+    // Top instrument header band
+    ctx.fillStyle = '#20272C';
+    ctx.fillRect(0, 0, w, 54);
+    ctx.fillStyle = '#F2EFE6';
+    ctx.font = '700 24px "Noto Sans SC", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+
+    if (mode === 'clean') {
+      ctx.fillText('合成声学对照 · 纯净样本（模拟）', 22, 36);
+    } else if (mode === 'noisy') {
+      ctx.fillText('合成声学对照 · 加噪扰动（模拟）', 22, 36);
+    } else {
+      ctx.fillText('声学对照仪 · 日常口语槽', 22, 36);
+    }
+
+    // Waveform viewport box
+    const wx = 22;
+    const wy = 70;
+    const ww = 596;
+    const wh = 122;
+    ctx.fillStyle = '#F5F8F6';
+    ctx.fillRect(wx, wy, ww, wh);
+    ctx.strokeStyle = '#9BA7A1';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(wx, wy, ww, wh);
+
+    // Subtle oscilloscope grid
+    ctx.strokeStyle = 'rgba(40, 56, 62, 0.14)';
+    ctx.lineWidth = 1;
+    for (let gx = wx + 74; gx < wx + ww; gx += 74) {
+      ctx.beginPath();
+      ctx.moveTo(gx, wy);
+      ctx.lineTo(gx, wy + wh);
+      ctx.stroke();
+    }
+    const midY = wy + wh * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(wx, midY);
+    ctx.lineTo(wx + ww, midY);
+    ctx.stroke();
+
+    if (mode === 'idle') {
+      // Empty baseline waveform track + explicit status
+      ctx.save();
+      ctx.setLineDash([8, 6]);
+      ctx.strokeStyle = '#6A7672';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(wx + 14, midY);
+      ctx.lineTo(wx + ww - 14, midY);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#2A3337';
+      ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('状态：尚无真实口语样本（空槽）', wx + ww * 0.5, midY - 16);
+
+      // Two empty baseline meter tracks
+      const tracks = [
+        ['纯净基准: --%', 214],
+        ['加噪扰动: --%', 262]
+      ];
+      for (const [label, ty] of tracks) {
+        ctx.fillStyle = '#2B3338';
+        ctx.font = '700 20px "Noto Sans SC", system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(label, 22, ty + 24);
+        ctx.fillStyle = '#D0D8D4';
+        ctx.fillRect(216, ty + 4, 402, 24);
+        ctx.strokeStyle = '#8E9994';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(216, ty + 4, 402, 24);
+      }
+    } else if (mode === 'clean') {
+      // Smooth clean sine-like blue acoustic waveform
+      ctx.strokeStyle = '#225F9E';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      for (let i = 0; i <= 240; i++) {
+        const t = i / 240;
+        const env = Math.sin(t * Math.PI);
+        const y = midY - Math.sin(t * Math.PI * 10) * 38 * env;
+        const x = wx + 12 + t * (ww - 24);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Crisp green progress bar at cleanPct%
+      const barX = 216;
+      const barY = 216;
+      const barW = 402;
+      const barH = 30;
+      const pct = Math.max(0, Math.min(100, Number(cleanPct) || 0));
+      ctx.fillStyle = '#18241E';
+      ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`纯净基准: ${pct}%`, 22, barY + 23);
+
+      ctx.fillStyle = '#D5DFD9';
+      ctx.fillRect(barX, barY, barW, barH);
+      ctx.fillStyle = '#227A46';
+      ctx.fillRect(barX, barY, (barW * pct) / 100, barH);
+      ctx.strokeStyle = '#1B5E36';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(barX, barY, barW, barH);
+
+      ctx.fillStyle = '#4B5754';
+      ctx.font = '600 19px "Noto Sans SC", system-ui, sans-serif';
+      ctx.fillText('加噪扰动: 待切至扰动对比', 22, 286);
+    } else {
+      // Jagged high-frequency red-brown noisy waveform
+      ctx.strokeStyle = '#8F2D22';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      for (let i = 0; i <= 320; i++) {
+        const t = i / 320;
+        const env = 0.65 + 0.35 * Math.sin(t * Math.PI * 3);
+        const jag = Math.sin(t * Math.PI * 46) * 26 + Math.cos(t * Math.PI * 83) * 18;
+        const y = midY + jag * env;
+        const x = wx + 12 + t * (ww - 24);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Sharp drop bar comparing noisyPct% (red) vs cleanPct% (dashed baseline)
+      const cPct = Math.max(0, Math.min(100, Number(cleanPct) || 0));
+      const nPct = Math.max(0, Math.min(100, Number(noisyPct) || 0));
+      const barX = 216;
+      const barY = 216;
+      const barW = 402;
+      const barH = 32;
+
+      ctx.fillStyle = '#6E1E17';
+      ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`加噪扰动: ${nPct}%`, 22, barY + 24);
+
+      ctx.fillStyle = '#E2D8D5';
+      ctx.fillRect(barX, barY, barW, barH);
+      ctx.fillStyle = '#A83327';
+      ctx.fillRect(barX, barY, (barW * nPct) / 100, barH);
+      ctx.strokeStyle = '#752119';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(barX, barY, barW, barH);
+
+      // Dashed clean baseline marker at cPct%
+      const baseX = barX + (barW * cPct) / 100;
+      ctx.save();
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = '#1E693D';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(baseX, barY - 6);
+      ctx.lineTo(baseX, barY + barH + 6);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#263034';
+      ctx.font = '700 19px "Noto Sans SC", system-ui, sans-serif';
+      ctx.fillText(`纯净基准线: ${cPct}%  |  抗噪落差: -${Math.max(0, cPct - nPct)}%`, 22, 286);
+    }
+
+    screenTex.needsUpdate = true;
+  }
+
+  shell.userData.switchKnob = switchKnob;
+  shell.userData.ledClean = ledClean;
+  shell.userData.ledNoisy = ledNoisy;
+  shell.userData.screenMat = screenMat;
+  shell.userData.handAnchorLocal = new THREE.Vector3(0.11, 0.045, 0.055);
+  shell.userData.setAcousticMode = (mode = 'idle', cleanPct = 100, noisyPct = 60) => {
+    drawDisplay(mode, cleanPct, noisyPct);
+    if (mode === 'clean') {
+      ledClean.material.color.set('#4E8C57');
+      ledClean.material.emissive.set('#4E8C57');
+      ledClean.material.emissiveIntensity = 1.35;
+      ledNoisy.material.color.set('#3A2521');
+      ledNoisy.material.emissive.set('#3A2521');
+      ledNoisy.material.emissiveIntensity = 0.04;
+      switchKnob.rotation.z = 0.36;
+    } else if (mode === 'noisy') {
+      ledClean.material.color.set('#223328');
+      ledClean.material.emissive.set('#223328');
+      ledClean.material.emissiveIntensity = 0.04;
+      ledNoisy.material.color.set('#E0523C');
+      ledNoisy.material.emissive.set('#E0523C');
+      ledNoisy.material.emissiveIntensity = 1.45;
+      switchKnob.rotation.z = -0.36;
+    } else {
+      ledClean.material.color.set('#223328');
+      ledClean.material.emissive.set('#223328');
+      ledClean.material.emissiveIntensity = 0.04;
+      ledNoisy.material.color.set('#3A2521');
+      ledNoisy.material.emissive.set('#3A2521');
+      ledNoisy.material.emissiveIntensity = 0.04;
+      switchKnob.rotation.z = 0;
+    }
+  };
+
+  shell.userData.setAcousticMode('idle', 100, 60);
   return shell;
 }

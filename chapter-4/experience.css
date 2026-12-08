@@ -31,6 +31,8 @@ html, body {
   color: #F0E5CE;
   border: 1px solid rgba(240, 229, 206, 0.22);
   border-radius: 4px;
+}
+.scene-badge, .hud-actions, .hover-tip, .info-drawer {
   backdrop-filter: blur(5px);
 }
 .scene-badge { padding: 7px 13px; pointer-events: auto; }
@@ -60,7 +62,7 @@ html, body {
 }
 
 .hover-tip {
-  display: none; position: fixed; top: 68px; left: 50%; transform: translateX(-50%);
+  display: none; position: fixed; bottom: 14px; top: auto; left: 50%; transform: translateX(-50%);
   max-width: min(640px, calc(100vw - 40px));
   padding: 8px 16px; pointer-events: none; z-index: 22;
   background: rgba(22, 19, 16, 0.90);
@@ -80,19 +82,22 @@ body.drawer-open .hover-tip { display: none !important; }
 body.drawer-open .hud-bottom { display: none !important; opacity: 0; visibility: hidden; pointer-events: none; transition: none; }
 
 .hud-bottom {
-  position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
-  width: min(860px, calc(100vw - 32px)); pointer-events: none; z-index: 20;
+  position: fixed; top: 64px; bottom: auto; left: 14px; transform: none;
+  width: min(410px, calc(100vw - 28px)); pointer-events: none; z-index: 20;
   transition: opacity 0.16s ease;
 }
+@media (max-width: 900px) {
+  .hud-bottom { top: 64px; left: 14px; width: calc(100vw - 28px); }
+}
 .subtitle-box {
-  padding: 9px 16px 10px; text-align: left;
-  background: rgba(22, 19, 16, 0.88);
+  padding: 6px 13px 7px; text-align: left;
+  background: rgba(22, 19, 16, 0.80);
   border: 1px solid rgba(240, 229, 206, 0.28);
   pointer-events: auto;
 }
 .subtitle-meta {
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 .subtitle-act-tag {
   font-size: 12px; color: #EED096; letter-spacing: 0.02em; font-weight: 600;
@@ -101,7 +106,7 @@ body.drawer-open .hud-bottom { display: none !important; opacity: 0; visibility:
   font-size: 11.5px; color: #C6B99F;
 }
 .subtitle-text {
-  font-size: 15px; line-height: 1.55; color: #F6ECD8;
+  font-size: 14px; line-height: 1.42; color: #F6ECD8;
 }
 
 /* Clean Optional L1/L2 + Extended Chronicle Drawer */

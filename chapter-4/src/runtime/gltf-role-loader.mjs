@@ -6,7 +6,8 @@ export const CHAPTER_MODEL_MANIFEST = [
   { name: 'dictation-unit', url: './assets/models/dictation-unit.glb' },
   { name: 'architect-desk-lamp', url: './assets/models/architect-desk-lamp.glb' },
   { name: 'california-printer', url: './assets/models/california-printer.glb' },
-  { name: 'speech-gpu-tower', url: './assets/models/speech-gpu-tower.glb' }
+  { name: 'speech-gpu-tower', url: './assets/models/speech-gpu-tower.glb' },
+  { name: 'hinton-figure', url: './assets/models/hinton-figure.glb' }
 ];
 
 const loadedModels = new Map();

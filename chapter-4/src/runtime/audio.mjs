@@ -121,6 +121,21 @@ export class ArchivalAudio {
       osc.connect(gain).connect(ctx.destination);
       osc.start(now);
       osc.stop(now + 0.24);
+    } else if (name === 'mouse_click') {
+      // Crisp micro-switch double tick (~18ms apart: press + release click)
+      for (let i = 0; i < 2; i++) {
+        const t0 = now + i * 0.018;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(i === 0 ? 1850 : 2250, t0);
+        osc.frequency.exponentialRampToValueAtTime(420, t0 + 0.012);
+        gain.gain.setValueAtTime(i === 0 ? 0.045 : 0.032, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.014);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.016);
+      }
     } else if (name === 'pen_tap' || name === 'book_thump') {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();

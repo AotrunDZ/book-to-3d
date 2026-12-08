@@ -3,8 +3,7 @@ import {
   createLightRig,
   createRoleMaterial,
   createSemanticShell,
-  createWorldTextTexture,
-  createArchivalFigure
+  createWorldTextTexture
 } from '../../../vendor/book-style-kit/index.mjs';
 import { compare } from '../../sim/transcript.mjs';
 import { samples, train } from '../../sim/acoustics.mjs';
@@ -13,6 +12,8 @@ import {
   buildCoffeeCup,
   buildAngledCardStand,
   buildDictationUnit,
+  buildHintonFigure,
+  buildAcousticTesterUnit,
   createDictationScreenTexture,
   createContactCardTexture
 } from '../props.mjs';
@@ -41,20 +42,10 @@ export function buildWhistlerScene(engine) {
   });
   root.add(room);
 
-  // Standing Geoffrey Hinton beside an empty banquet chair (consistent grey-brown swept hair; zero 2008 back-injury spoiler!)
-  const colleague = createArchivalFigure(THREE, {
-    id: 's0.colleague_figure',
-    era,
-    skinIndex: 0,
-    hairIndex: 3,
-    clothesRole: 'fabric.suit',
-    glasses: true,
-    expression: 'attentive',
-    posture: 'stand_desk',
-    hairStyle: 'swept'
-  });
-  colleague.position.set(0.08, 0, -0.96);
-  colleague.rotation.y = -0.10;
+  // Standing Geoffrey Hinton cleanly behind the conference table (desk rear edge z=-0.67 -> z=-0.88 gives >=9cm clearance!)
+  const colleague = buildHintonFigure(THREE, era, { outfit: 'suit' });
+  colleague.position.set(0.08, 0, -0.88);
+  colleague.rotation.y = 0;
   root.add(colleague);
 
   const chairGroup = new THREE.Group();
@@ -223,6 +214,8 @@ export function buildWhistlerScene(engine) {
       id: 'whistler.toggle_lamp',
       name: '研讨桌台灯',
       label: '切换桌面暖光照明',
+      gesture: 'press',
+      handSide: 'left',
       onActivate: () => {
         const on = refs.lamp.userData.toggle();
         state.lampOn = on;
@@ -387,26 +380,15 @@ export function buildFollowupScene(engine) {
   const cleanAccPct = evalTrainedModel(false);
   const noisyAccPct = evalTrainedModel(true);
 
-  const slotMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
-  const slotShell = buildAngledCardStand(THREE, {
-    id: 's1.empty_daily_slot', era, width: 0.32, depth: 0.14, tilt: 0.36,
-    cardMat: slotMat, baseRole: 'metal.painted_steel'
-  });
+  const slotShell = buildAcousticTesterUnit(THREE, era);
   slotShell.position.set(0.49, deskY, -0.06);
-  slotShell.userData.handAnchorLocal = new THREE.Vector3(0.128, 0.032, 0.042);
+  slotShell.rotation.y = -0.18;
   slotShell.visible = false;
   root.add(slotShell);
 
   function refreshAcousticSlot() {
-    const lines = !state.acousticChecked
-      ? ['日常口语空槽', '［ 尚无真实样本 ］', '点此跑合成声学对照']
-      : state.acousticNoisy
-        ? ['合成噪声（教学模拟）', `模型命中：${noisyAccPct}%（vs纯净${cleanAccPct}%）`, '噪声扰动下显著下滑']
-        : ['纯净样本（教学模拟）', `模型命中：${cleanAccPct}%`, '纯净环境表现优异'];
-    slotMat.map = createWorldTextTexture(THREE, lines, {
-      typeRole: 'type.typewriter', era, width: 350, height: 165, bg: '#D8DBDD', fg: '#100D0A', accent: state.acousticNoisy ? '#6E1E17' : '#1C3C61', fontSize: 24, padding: 14
-    });
-    slotMat.needsUpdate = true;
+    const mode = !state.acousticChecked ? 'idle' : (state.acousticNoisy ? 'noisy' : 'clean');
+    slotShell.userData.setAcousticMode(mode, cleanAccPct, noisyAccPct);
   }
   refreshAcousticSlot();
 
@@ -472,15 +454,17 @@ export function buildFollowupScene(engine) {
 
   engine.registerInteractable(slotShell, {
     id: 'followup.empty_slot',
-    name: '日常口语空槽样本卡',
+    name: '日常口语声学对照仪',
     label: '切换安静与嘈杂样本对比',
+    gesture: 'press',
+    handSide: 'right',
     onActivate: () => {
       if (!state.flipped) return;
       state.acousticChecked = true;
       state.acousticNoisy = !state.acousticNoisy;
       state.interactions++;
       refreshAcousticSlot();
-      engine.audio.playCue('switch_click');
+      engine.audio.playCue(state.acousticNoisy ? 'rack_hum' : 'switch_click');
       state.subtitle = state.acousticNoisy
         ? '合成声学噪声下模型命中下滑，实验室成绩仍待真实语音实测。点邀请笺。'
         : '纯净合成样本表现优异，再点切至合成噪声对照。';
@@ -503,6 +487,8 @@ export function buildFollowupScene(engine) {
       id: 'followup.toggle_lamp',
       name: '书桌摇臂台灯',
       label: '切换书桌暖光照明',
+      gesture: 'press',
+      handSide: 'right',
       onActivate: () => {
         const on = refs.lamp.userData.toggle();
         state.lampOn = on;

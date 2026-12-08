@@ -12,6 +12,7 @@ import {
   buildRecessedTray,
   buildArchivalFolder,
   buildMechanicalKeyboard,
+  buildDesktopMouse,
   buildAngledCardStand
 } from '../props.mjs';
 
@@ -22,15 +23,15 @@ const SAMPLES = [
 
 const REMOTE_STAGES = [
   {
-    lines: ['● SSH: CA-PRINTER-GPU', '目标：建更大网络扩大自主学习', '会上问能否训2000h；Hinton回信鼓励', '点终端/键盘启动首周训练'],
+    lines: ['● SSH: CA-PRINTER-GPU', '目标：建更大网络扩大自主学习', '会上问能否训2000h；Hinton回信鼓励', 'STATUS: READY · WAITING FOR JOB'],
     note: '我想建更大网络扩大自主学习，面对2000小时追问写信获Hinton鼓励。点终端开工。'
   },
   {
-    lines: ['● TRAINING · WEEK 1', '既有 Android 线上基线：23%', '新网络首周测试：21%', '再点一次：继续两周迭代'],
+    lines: ['● TRAINING · WEEK 1', '既有 Android 线上基线：23%', '新网络首周测试：21%', 'STATUS: WEEK 1 PASS · QUEUE WEEK 2–3'],
     note: '不到一周新网测得21%，打破既有Android 23%线上基线！再敲键盘继续迭代。'
   },
   {
-    lines: ['● ANDROID · WEEK 3', 'Android 语音：23%→21%→18%', '震撼山景城 Vanhoucke 团队', '木盘练习词错率，再归档双盒'],
+    lines: ['● ANDROID · WEEK 3', 'Android 语音：23%→21%→18%', '震撼山景城 Vanhoucke 团队', 'STATUS: 18% CHECKPOINT SAVED'],
     note: '再过两周压至18%震撼山景城！点木盘词块练习词错率对齐，再归档双盒。'
   }
 ];
@@ -56,10 +57,15 @@ export function buildMontrealScene(engine) {
   });
   root.add(room);
 
-  const fgKb = buildMechanicalKeyboard(THREE, era, { withMouse: true, sideCord: true });
+  const fgKb = buildMechanicalKeyboard(THREE, era, { withMouse: false, sideCord: true });
   fgKb.position.set(-0.04, deskY, 0.37);
   fgKb.scale.setScalar(0.90);
   root.add(fgKb);
+
+  const fgMouse = buildDesktopMouse(THREE, era);
+  fgMouse.position.set(fgKb.position.x + 0.32 * 0.90, deskY, fgKb.position.z + 0.01 * 0.90);
+  fgMouse.scale.setScalar(0.90);
+  root.add(fgMouse);
 
   const state = {
     remoteStage: 0, // 0 -> 1 (21%) -> 2 (18%)
@@ -74,14 +80,17 @@ export function buildMontrealScene(engine) {
     lampOn: true,
     monPulse: 0,
     kbPulse: 0,
+    mousePulse: 0,
+    typeTime: 0,
     interactions: 0,
     subtitle: REMOTE_STAGES[0].note
   };
   const baseDeskPoolIntensity = rig.deskPool.intensity;
 
-  const monShell = buildLcdMonitor(THREE, era, createWorldTextTexture(THREE, REMOTE_STAGES[0].lines, {
-    typeRole: 'type.typewriter', era, width: 460, height: 310, bg: '#1D2225', fg: '#DCEAE0', accent: '#6BE08A', fontSize: 21, padding: 28
-  }));
+  const monitorTexOpts = {
+    typeRole: 'type.typewriter', era, width: 640, height: 430, bg: '#1D2225', fg: '#DCEAE0', accent: '#6BE08A', fontSize: 29, padding: 36
+  };
+  const monShell = buildLcdMonitor(THREE, era, createWorldTextTexture(THREE, REMOTE_STAGES[0].lines, monitorTexOpts));
   monShell.position.set(-0.44, deskY, -0.20);
   monShell.rotation.y = 0.20;
   root.add(monShell);
@@ -218,9 +227,7 @@ export function buildMontrealScene(engine) {
     if (state.remoteStage >= 2 && state.pairedVoice && state.pairedVideo && state.alignedOnce) {
       lines[3] = '✓ 双盒已归档 · 18% 待寄山景城';
     }
-    const tex = createWorldTextTexture(THREE, lines, {
-      typeRole: 'type.typewriter', era, width: 460, height: 310, bg: '#1D2225', fg: '#DCEAE0', accent: '#6BE08A', fontSize: 21, padding: 28
-    });
+    const tex = createWorldTextTexture(THREE, lines, monitorTexOpts);
     monShell.userData.screenMat.map = tex;
     monShell.userData.screenMat.emissiveMap = tex;
     monShell.userData.screenMat.needsUpdate = true;
@@ -262,9 +269,9 @@ export function buildMontrealScene(engine) {
       const isGap = rw === '［空位］' || hw === '［空位］';
 
       const rTex = createWorldTextTexture(THREE, [rw || '—'], {
-        typeRole: 'type.typewriter', era, width: 170, height: 84,
+        typeRole: 'type.typewriter', era, width: 240, height: 120,
         bg: rw === '［空位］' ? '#E6D6B0' : '#EFEBE0',
-        fg: '#0A0806', accent: '#6E1E17', fontSize: 36, padding: 6, align: 'center'
+        fg: '#0A0806', accent: '#6E1E17', fontSize: 50, padding: 8, align: 'center'
       });
       const tileSideMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
       const rTopMat = createRoleMaterial(THREE, 'paper.card.matte', era, { map: rTex });
@@ -275,9 +282,9 @@ export function buildMontrealScene(engine) {
       tileGroup.add(rMesh);
 
       const hTex = createWorldTextTexture(THREE, [hw || '—'], {
-        typeRole: 'type.typewriter', era, width: 170, height: 84,
+        typeRole: 'type.typewriter', era, width: 240, height: 120,
         bg: isGap ? '#E6D6B0' : (rw === hw ? '#F2ECE0' : '#E7DCD4'),
-        fg: isGap ? '#6E1E17' : '#0A0806', fontSize: 36, padding: 6, align: 'center'
+        fg: isGap ? '#6E1E17' : '#0A0806', fontSize: 50, padding: 8, align: 'center'
       });
       const hTopMat = createRoleMaterial(THREE, 'paper.card.matte', era, { map: hTex });
       hTopMat.roughness = 0.96;
@@ -334,11 +341,16 @@ export function buildMontrealScene(engine) {
     if (nextBagShell.visible) renderMonitor();
   }
 
-  function stepRemoteTraining() {
+  function stepRemoteTraining(source = 'keyboard') {
     state.monPulse = 1.0;
-    state.kbPulse = 1.0;
+    if (source === 'keyboard') {
+      state.kbPulse = 1.0;
+      engine.audio.playCue('key_clack');
+    } else if (source === 'monitor' || source === 'mouse') {
+      state.mousePulse = 1.0;
+      engine.audio.playCue('mouse_click');
+    }
     state.interactions++;
-    engine.audio.playCue('key_clack');
     if (state.remoteStage < 2) state.remoteStage++;
     renderMonitor();
     if (state.remoteStage === 1) setFolderSpine(folderVoiceShell, 'VOICE: 23%→21%');
@@ -353,13 +365,25 @@ export function buildMontrealScene(engine) {
     id: 'montreal.monitor',
     name: '远端加州 GPU 终端',
     label: '发送远程训练批次，推进 Android 词错率',
-    onActivate: stepRemoteTraining
+    gesture: 'mouse_click',
+    handSide: 'right',
+    handTarget: fgMouse,
+    onActivate: () => stepRemoteTraining('monitor')
+  });
+  engine.registerInteractable(fgMouse, {
+    id: 'montreal.mouse',
+    name: '蒙特利尔工位鼠标',
+    label: '点击提交远端 GPU 训练批次',
+    gesture: 'mouse_click',
+    handSide: 'right',
+    onActivate: () => stepRemoteTraining('mouse')
   });
   engine.registerInteractable(fgKb, {
     id: 'montreal.keyboard',
     name: '深夜蒙特利尔工位键盘',
     label: '提交远程训练指令',
-    onActivate: stepRemoteTraining
+    gesture: 'type',
+    onActivate: () => stepRemoteTraining('keyboard')
   });
 
   engine.registerInteractable(sampleBtnShell, {
@@ -487,6 +511,7 @@ export function buildMontrealScene(engine) {
       id: 'montreal.toggle_lamp',
       name: '深夜建筑师台灯',
       label: '切换深夜桌面暖光',
+      gesture: 'inspect',
       onActivate: () => {
         const on = refs.lamp.userData.toggle();
         state.lampOn = on;
@@ -543,15 +568,19 @@ export function buildMontrealScene(engine) {
     },
     getState: () => ({ ...state, metrics: getMetrics() }),
     update(dt) {
+      state.typeTime += dt;
       if (state.monPulse > 0) {
         state.monPulse = Math.max(0, state.monPulse - dt * 2.5);
         const blink = engine.reducedMotion ? 0 : Math.sin(state.monPulse * Math.PI * 3);
         if (monShell.userData.led) monShell.userData.led.material.emissiveIntensity = 0.95 + Math.max(0, blink) * 1.4;
       }
       if (state.kbPulse > 0) {
-        state.kbPulse = Math.max(0, state.kbPulse - dt * 4.5);
-        const dip = engine.reducedMotion ? 0 : Math.sin(state.kbPulse * Math.PI * 2) * 0.002;
-        if (fgKb.userData.keysInst) fgKb.userData.keysInst.position.y = dip;
+        state.kbPulse = Math.max(0, state.kbPulse - dt * 1.15);
+      }
+      fgKb.userData.animateTyping?.(engine.hands?.time ?? state.typeTime, engine.reducedMotion ? 0 : state.kbPulse, 'all');
+      if (state.mousePulse > 0) {
+        state.mousePulse = Math.max(0, state.mousePulse - dt * 4.5);
+        fgMouse.userData.animateClick?.(engine.reducedMotion ? 0 : state.mousePulse);
       }
     }
   };
