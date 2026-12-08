@@ -63,22 +63,25 @@ export function applyMaterialHighlight(obj, { colorHex, intensity }) {
   if (!obj) return;
   for (const mat of collectUniqueMaterials(obj)) {
     if (!mat || !mat.emissive || typeof mat.emissive.getHex !== 'function') continue;
-    mat.userData = mat.userData || {};
-    if (mat.userData.__origEmissive === undefined) {
-      mat.userData.__origEmissive = mat.emissive.getHex();
-      mat.userData.__origEmissiveIntensity = mat.emissiveIntensity;
-    }
     const isEmissiveRole =
-      mat.userData.emissive_level === 1 ||
-      mat.userData.emissive_level === 2 ||
+      mat.userData?.emissive_level === 1 ||
+      mat.userData?.emissive_level === 2 ||
       Boolean(mat.emissiveMap);
+    const hasOrig = mat.userData?.__origEmissive !== undefined;
+    const baseEmissive = hasOrig ? mat.userData.__origEmissive : mat.emissive.getHex();
+    const baseIntensity = hasOrig ? mat.userData.__origEmissiveIntensity : mat.emissiveIntensity;
     const eligible =
       !isEmissiveRole &&
-      (mat.userData.__origEmissive === 0 || mat.userData.__origEmissiveIntensity <= 0.1);
-    if (eligible) {
-      mat.emissive.set(colorHex);
-      mat.emissiveIntensity = intensity;
+      (baseEmissive === 0 || baseIntensity <= 0.1);
+    if (!eligible) continue;
+
+    mat.userData = mat.userData || {};
+    if (!hasOrig) {
+      mat.userData.__origEmissive = baseEmissive;
+      mat.userData.__origEmissiveIntensity = baseIntensity;
     }
+    mat.emissive.set(colorHex);
+    mat.emissiveIntensity = intensity;
   }
 }
 
@@ -228,6 +231,7 @@ export class ExperienceEngine {
 
     this.canvas.addEventListener('pointermove', e => {
       if (document.body.classList.contains('drawer-open')) return;
+      this.focusIndex = -1;
       const rect = this.canvas.getBoundingClientRect();
       this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -284,11 +288,7 @@ export class ExperienceEngine {
       if (document.body.classList.contains('drawer-open')) return;
       if (e.key === 'Escape') {
         if (this.focusIndex >= 0 || this.hovered) {
-          this.focusIndex = -1;
-          if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
-          this.hovered = null;
-          this.hands?.setHoverTarget(null);
-          this.renderInspectorTip(null, 'keyboard');
+          this._clearFocusAndHover('keyboard');
         }
         return;
       }
@@ -318,25 +318,17 @@ export class ExperienceEngine {
         // Cycle cleanly through 3D interactables, then release Tab at the ends so keyboard-only users can always reach top HUD buttons!
         if (e.shiftKey) {
           if (this.focusIndex === 0) {
-            this.focusIndex = -1;
-            if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
-            this.hovered = null;
-            this.hands?.setHoverTarget(null);
-            this.renderInspectorTip(null, 'keyboard');
+            this._clearFocusAndHover('keyboard');
             return;
           }
           e.preventDefault();
           this.focusIndex = this.focusIndex < 0
             ? visibleItems.length - 1
-            : (this.focusIndex - 1) % visibleItems.length;
+            : Math.max(0, Math.min(this.focusIndex - 1, visibleItems.length - 1));
           this.announceFocus(visibleItems);
         } else {
           if (this.focusIndex >= visibleItems.length - 1) {
-            this.focusIndex = -1;
-            if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
-            this.hovered = null;
-            this.hands?.setHoverTarget(null);
-            this.renderInspectorTip(null, 'keyboard');
+            this._clearFocusAndHover('keyboard');
             return;
           }
           e.preventDefault();
@@ -351,30 +343,34 @@ export class ExperienceEngine {
       } else if (e.key === 'ArrowLeft') {
         if (onInteractiveDom) return;
         e.preventDefault();
-        this.focusIndex = this.focusIndex <= 0 ? visibleItems.length - 1 : (this.focusIndex - 1) % visibleItems.length;
+        this.focusIndex = this.focusIndex <= 0 ? visibleItems.length - 1 : Math.min(this.focusIndex - 1, visibleItems.length - 1);
         this.announceFocus(visibleItems);
       } else if (e.key === 'Enter' || e.key === ' ') {
-        if (onInteractiveDom || this.focusIndex < 0) return;
+        if (onInteractiveDom || this.focusIndex < 0 || this.focusIndex >= visibleItems.length) return;
+        const item = visibleItems[this.focusIndex];
+        if (!item || this.hovered !== item) return;
         e.preventDefault();
-        const item = visibleItems[this.focusIndex % visibleItems.length];
-        if (item) {
-          this.hands?.triggerAction(item.object, item.gesture || inferGestureFromId(item.id), { side: item.handSide || 'auto' });
-          item.onActivate();
-          if (this.onHudUpdate) this.onHudUpdate();
-          const nextVisible = this.getVisibleInteractables();
-          if (nextVisible.includes(item)) {
-            this.focusIndex = nextVisible.indexOf(item);
-            this.renderInspectorTip(item, 'keyboard');
-          } else {
-            this.focusIndex = -1;
-            if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
-            this.hovered = null;
-            this.hands?.setHoverTarget(null);
-            this.renderInspectorTip(null, 'keyboard');
-          }
+        this.hands?.triggerAction(item.object, item.gesture || inferGestureFromId(item.id), { side: item.handSide || 'auto' });
+        item.onActivate();
+        if (this.onHudUpdate) this.onHudUpdate();
+        const nextVisible = this.getVisibleInteractables();
+        if (nextVisible.includes(item)) {
+          this.focusIndex = nextVisible.indexOf(item);
+          this.renderInspectorTip(item, 'keyboard');
+        } else {
+          this._clearFocusAndHover('keyboard');
         }
       }
     });
+  }
+
+  _clearFocusAndHover(mode = 'keyboard') {
+    this.focusIndex = -1;
+    if (this.hovered) this.applyHoverHighlight(this.hovered.object, false);
+    this.hovered = null;
+    this.hands?.setHoverTarget(null);
+    if (this.renderer?.domElement) this.renderer.domElement.style.cursor = 'default';
+    this.renderInspectorTip(null, mode);
   }
 
   _isObjectVisible(obj) {

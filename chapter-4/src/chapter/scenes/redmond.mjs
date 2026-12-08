@@ -114,19 +114,51 @@ export function buildRedmondScene(engine) {
   const hintonWristMat = createRoleMaterial(THREE, 'figure.skin', 'C', { paletteIndex: 0, noProcedural: true });
   for (const hg of [standFig.userData.leftHandGroup, standFig.userData.rightHandGroup]) {
     if (!hg) continue;
-    // Seat hand snugly against knitted cuff with relaxed downward typing palm tilt & continuous matte wrist bridge!
-    hg.position.z -= 0.004;
-    hg.rotateX(0.22);
-    const bridgeGeo = new THREE.CylinderGeometry(0.020, 0.023, 0.048, 16);
+    const isNearLeft = hg === standFig.userData.leftHandGroup;
+    // Lift hands cleanly above the keyboard bezel (y > 1.055m) and lengthen wrist + articulated typing fingers onto left keys
+    hg.position.z += 0.012;
+    hg.position.y += isNearLeft ? 0.018 : 0.012;
+    hg.rotateX(isNearLeft ? -0.05 : -0.04);
+
+    const bridgeGeo = new THREE.CylinderGeometry(0.0185, 0.0235, 0.068, 16);
     bridgeGeo.rotateX(Math.PI / 2);
     const bridge = new THREE.Mesh(bridgeGeo, hintonWristMat);
-    bridge.scale.set(0.96, 0.62, 1.0);
-    bridge.position.set(0, 0.002, -0.022);
+    bridge.scale.set(0.98, 0.64, 1.0);
+    bridge.position.set(0, -0.004, -0.028);
+    bridge.rotation.x = -0.22;
     bridge.castShadow = true;
     hg.add(bridge);
+
+    const [palmMesh, mittMesh, thumbMesh] = hg.children;
+    if (palmMesh) {
+      palmMesh.scale.set(1.06, 0.46, 1.54);
+      palmMesh.position.set(0, 0.002, 0.018);
+    }
+    if (mittMesh) mittMesh.visible = false;
+    if (thumbMesh) thumbMesh.visible = false;
+
+    const thumbSide = isNearLeft ? 1 : -1;
+    const fingerSpecs = [
+      { x: -0.0160, len: 0.038, r: 0.0047, z: 0.056, droop: 0.14 },
+      { x: -0.0054, len: 0.043, r: 0.0049, z: 0.060, droop: 0.12 },
+      { x: 0.0054, len: 0.040, r: 0.0047, z: 0.058, droop: 0.14 },
+      { x: 0.0155, len: 0.033, r: 0.0043, z: 0.053, droop: 0.16 }
+    ];
+    for (const f of fingerSpecs) {
+      const fg = new THREE.Mesh(new THREE.CapsuleGeometry(f.r, f.len, 6, 10), hintonWristMat);
+      fg.rotation.x = Math.PI / 2 + f.droop;
+      fg.position.set(f.x, -0.001, f.z);
+      fg.castShadow = true;
+      hg.add(fg);
+    }
+    const extThumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0058, 0.028, 6, 10), hintonWristMat);
+    extThumb.rotation.set(Math.PI / 2 + 0.10, 0, thumbSide * 0.46);
+    extThumb.position.set(thumbSide * 0.026, -0.002, 0.028);
+    extThumb.castShadow = true;
+    hg.add(extThumb);
   }
   // TRUE p.63-64 side-by-side standing desk: Hinton stands cleanly outside front-left edge with BOTH hands near left keys & clear of Li Deng's right-half hands!
-  standFig.position.set(-0.46, -0.05, 0.39);
+  standFig.position.set(-0.47, -0.05, 0.40);
   standFig.rotation.y = 2.34;
   if (standFig.userData.headGroup) {
     standFig.userData.headGroup.rotation.y = -0.66;
@@ -720,7 +752,7 @@ export function buildRedmondScene(engine) {
       engine.audio.playCue('rack_hum');
       engine.emit('redmond.entered_printer_cutscene', {});
       setSubphase('2011_printer');
-      state.subtitle = '论文后Mohamed赴IBM、RIM婉拒；Google数据中心无GPU藏打印机后。我（Jaitly）点主机调机。';
+      state.subtitle = 'Mohamed赴IBM、RIM（黑莓）婉拒；Google数据中心无GPU（图形芯片），机器藏打印机旁借噪音掩护。点主机。';
     }
   });
 

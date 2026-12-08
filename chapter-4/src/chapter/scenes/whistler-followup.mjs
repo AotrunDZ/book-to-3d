@@ -9,7 +9,13 @@ import {
 import { compare } from '../../sim/transcript.mjs';
 import { samples, train } from '../../sim/acoustics.mjs';
 import { buildRoomShell } from './room-shell.mjs';
-import { buildCoffeeCup, buildAngledCardStand, buildDictationUnit } from '../props.mjs';
+import {
+  buildCoffeeCup,
+  buildAngledCardStand,
+  buildDictationUnit,
+  createDictationScreenTexture,
+  createContactCardTexture
+} from '../props.mjs';
 
 export function buildWhistlerScene(engine) {
   const { THREE } = engine;
@@ -82,18 +88,18 @@ export function buildWhistlerScene(engine) {
   root.add(mug);
 
   // Contact slip starts near Hinton and physically slides forward to desk center when Hinton talks!
-  const blankSlipTex = createWorldTextTexture(THREE, [
+  const blankSlipTex = createContactCardTexture(THREE, [
     'G. HINTON · TORONTO',
     '多伦多大学 · 联络便笺',
     '──────────────────',
     '［ 尚未写下备忘 ］'
-  ], { typeRole: 'type.handwriting', era, width: 420, height: 220, bg: '#EFE8D8', fg: '#181410', accent: '#1E3C5E', fontSize: 28, padding: 22 });
-  const checkedSlipTex = createWorldTextTexture(THREE, [
+  ], { accent: '#1E3C5E' });
+  const checkedSlipTex = createContactCardTexture(THREE, [
     'G. HINTON · TORONTO',
     '深层信念网络 · 语音识别',
     '──────────────────',
     '✓ 备忘：实验室外能否成立？'
-  ], { typeRole: 'type.handwriting', era, width: 420, height: 220, bg: '#EFE8D8', fg: '#14110E', accent: '#6E1E17', fontSize: 28, padding: 22 });
+  ], { accent: '#6E1E17' });
 
   const slipMat = createRoleMaterial(THREE, 'paper.card.matte', era, { map: blankSlipTex });
   const slipShell = buildAngledCardStand(THREE, {
@@ -131,11 +137,9 @@ export function buildWhistlerScene(engine) {
     } else {
       const m = compare(refStr, hyp2008);
       const acc = Math.max(0, Math.round((1 - m.rate) * 100));
-      lines = ['2008 新版（教学演示）', `45%→${acc}%（+5个百分点）`, '仅修对“dictation”，余仍错'];
+      lines = ['2008 新版（教学演示）', `45% → ${acc}%（+5个百分点）`, '仅修对“dictation”，余仍错'];
     }
-    dictUnit.userData.screenMat.map = createWorldTextTexture(THREE, lines, {
-      typeRole: 'type.typewriter', era, width: 340, height: 220, bg: '#EFEBE0', fg: '#100D0A', accent: '#7A1610', fontSize: 26, padding: 12
-    });
+    dictUnit.userData.screenMat.map = createDictationScreenTexture(THREE, lines);
     dictUnit.userData.screenMat.needsUpdate = true;
   }
   renderDictationScreen();

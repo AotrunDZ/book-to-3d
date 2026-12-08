@@ -427,10 +427,10 @@ export class FirstPersonHandsRig {
         scale: 0.88
       };
     }
-    // Wide desk shot: wrists grounded cleanly on desktop OUTSIDE bottom subtitle HUD borders with clear cuff/sleeve reveal!
+    // Wide desk shot: wrists grounded cleanly on desktop OUTSIDE bottom subtitle HUD borders with clear cuff/watch/sleeve reveal!
     return {
-      pos: new this.THREE.Vector3(side * 0.376, -0.220, -0.585),
-      shoulder: new this.THREE.Vector3(side * 0.57, -0.45, -0.07),
+      pos: new this.THREE.Vector3(side * 0.366, -0.194, -0.628),
+      shoulder: new this.THREE.Vector3(side * 0.545, -0.365, -0.07),
       wristFlex: new this.THREE.Euler(-0.08, side * 0.05, side * -0.06),
       scale: 0.84
     };
@@ -599,8 +599,12 @@ export class FirstPersonHandsRig {
 
     // 4. Offset wrist backward by the EXACT local position of the active fingertip so fingertip lands dead-on contactLocal (0.000mm error)!
     const innerSign = -sideNum;
+    const pressFlexX = -0.135;
+    const pressTipLen = 0.1297;
+    const pressTipY = -0.0031 * Math.cos(pressFlexX) - (-pressTipLen) * Math.sin(pressFlexX);
+    const pressTipDist = -(-0.0031 * Math.sin(pressFlexX) + (-pressTipLen) * Math.cos(pressFlexX));
     const tipSpec = {
-      press:  { x: innerSign * 0.024, y: -0.008, dist: 0.123 },
+      press:  { x: innerSign * 0.025, y: pressTipY, dist: pressTipDist },
       place:  { x: innerSign * 0.022, y: -0.008, dist: 0.122 },
       flip:   { x: innerSign * 0.022, y: -0.008, dist: 0.122 },
       open:   { x: innerSign * 0.022, y: -0.008, dist: 0.122 },
@@ -832,11 +836,10 @@ export class FirstPersonHandsRig {
           flexX = -0.06;
           flexY = 0;
           flexZ = side * -0.22;
-          targetPos.x -= side * strikePhase * 0.020;
           targetPos.y += Math.sin(strikePhase * Math.PI) * 0.014;
-          targetIndexCurl = 0.56;
-          targetFingerCurl = 0.64;
-          targetThumbPinch = 0.58;
+          targetIndexCurl = 1.10;
+          targetFingerCurl = 1.12;
+          targetThumbPinch = 0.72;
         }
       }
 

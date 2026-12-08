@@ -359,22 +359,24 @@ export function buildToggleSwitch(THREE, { id, era = 'D', labelTop = 'A', labelB
 
   const pivot = new THREE.Group();
   pivot.position.set(0.054, 0.007, 0);
-  pivot.rotation.x = -0.62;
+  pivot.rotation.x = -0.72;
   const batPts = [
     new THREE.Vector2(0.0038, 0),
-    new THREE.Vector2(0.0052, 0.016),
-    new THREE.Vector2(0.0085, 0.044),
-    new THREE.Vector2(0.0068, 0.052),
-    new THREE.Vector2(0.001, 0.054)
+    new THREE.Vector2(0.0052, 0.018),
+    new THREE.Vector2(0.0088, 0.048),
+    new THREE.Vector2(0.0070, 0.056),
+    new THREE.Vector2(0.001, 0.058)
   ];
   const bat = new THREE.Mesh(new THREE.LatheGeometry(batPts, 16), chromeMat);
   bat.castShadow = true;
   pivot.add(bat);
   slopeGroup.add(pivot);
 
-  const ledA = new THREE.Mesh(new THREE.SphereGeometry(0.0052, 10, 10), createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 0, emissiveIntensity: 0.72 }));
+  const ledA = new THREE.Mesh(new THREE.SphereGeometry(0.0052, 10, 10), createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 0, emissiveIntensity: 1.05 }));
   ledA.position.set(0.076, 0.004, -0.038);
-  const ledB = new THREE.Mesh(new THREE.SphereGeometry(0.0052, 10, 10), createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 2, emissiveIntensity: 0.10 }));
+  const ledBMat = createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 2, emissiveIntensity: 0.02 }).clone();
+  ledBMat.color.set('#2B3A2E');
+  const ledB = new THREE.Mesh(new THREE.SphereGeometry(0.0052, 10, 10), ledBMat);
   ledB.position.set(0.076, 0.004, 0.038);
   for (const lz of [-0.038, 0.038]) {
     const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.0078, 0.0084, 0.004, 14), bezelMat);
@@ -388,9 +390,12 @@ export function buildToggleSwitch(THREE, { id, era = 'D', labelTop = 'A', labelB
   shell.userData.pivot = pivot;
   shell.userData.handAnchorObj = bat;
   shell.userData.setAlt = isAlt => {
-    pivot.rotation.x = isAlt ? 0.62 : -0.62;
-    ledA.material.emissiveIntensity = isAlt ? 0.10 : 0.72;
-    ledB.material.emissiveIntensity = isAlt ? 0.72 : 0.10;
+    // Tilt decisively forward/down (+1.16) toward active lower label, or back/up (-0.72) toward active upper label
+    pivot.rotation.x = isAlt ? 1.16 : -0.72;
+    ledA.material.color.set(isAlt ? '#3D362A' : '#F5A431');
+    ledA.material.emissiveIntensity = isAlt ? 0.02 : 1.05;
+    ledB.material.color.set(isAlt ? '#4E8C57' : '#2B3A2E');
+    ledB.material.emissiveIntensity = isAlt ? 1.05 : 0.02;
   };
   return shell;
 }
@@ -657,28 +662,58 @@ export function buildOfficeTelephone(THREE, era = 'D') {
   cordShadow.position.set(-0.145, 0.0014, 0.055);
   shell.add(cordShadow);
 
-  const ringLed = new THREE.Mesh(
-    new THREE.SphereGeometry(0.0044, 10, 10),
-    createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 0, emissiveIntensity: 0.08 })
-  );
+  const ringLedMat = createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 0, emissiveIntensity: 0.0 }).clone();
+  ringLedMat.color.set('#3A332B');
+  ringLedMat.emissiveIntensity = 0.0;
+  const ringLed = new THREE.Mesh(new THREE.SphereGeometry(0.0044, 10, 10), ringLedMat);
   ringLed.scale.set(1, 0.65, 1);
   ringLed.position.set(0.091, slopeY(-0.062) + 0.0065, -0.062);
   shell.add(ringLed);
 
-  const handsetRestShadow = createContactShadow(THREE, 0.082, 0.218, 0.56);
-  handsetRestShadow.position.set(-0.168, 0.0014, 0.016);
-  handsetRestShadow.rotation.y = 0.22;
+  // Synchronized millimeter-exact constants from assets/blender/voip_telephone.py
+  const ONHOOK_POS = [-0.065, 0.095, 0.005];
+  const ONHOOK_ROT = [0.0, 0.0, 0.0];
+  const OFFHOOK_POS = [-0.172, 0.0232, -0.010];
+  const OFFHOOK_ROT = [0.0, 0.16, 0.0];
+
+  const handsetRestShadow = createContactShadow(THREE, 0.074, 0.218, 0.56);
+  handsetRestShadow.position.set(OFFHOOK_POS[0], 0.0014, OFFHOOK_POS[2]);
+  handsetRestShadow.rotation.y = OFFHOOK_ROT[1];
   handsetRestShadow.visible = false;
   shell.add(handsetRestShadow);
 
+  const hookPlungerBaseY = hookPlunger ? hookPlunger.position.y : 0.069;
   shell.userData.handset = handsetNode;
   shell.userData.cordOnhook = cordOn;
   shell.userData.cordOffhook = cordOff;
   shell.userData.hookPlunger = hookPlunger;
-  shell.userData.hookPlungerBaseY = hookPlunger ? hookPlunger.position.y : 0.069;
+  shell.userData.hookPlungerBaseY = hookPlungerBaseY;
   shell.userData.handsetRestShadow = handsetRestShadow;
   shell.userData.ringLed = ringLed;
   shell.userData.handAnchorObj = handsetNode;
+  shell.userData.OFFHOOK_POS = OFFHOOK_POS;
+  shell.userData.OFFHOOK_ROT = OFFHOOK_ROT;
+  shell.userData.setOffHook = isOffHook => {
+    const pos = isOffHook ? OFFHOOK_POS : ONHOOK_POS;
+    const rot = isOffHook ? OFFHOOK_ROT : ONHOOK_ROT;
+    if (handsetNode) {
+      handsetNode.position.set(pos[0], pos[1], pos[2]);
+      handsetNode.rotation.set(rot[0], rot[1], rot[2]);
+    }
+    if (cordOn) cordOn.visible = !isOffHook;
+    if (cordOff) cordOff.visible = isOffHook;
+    if (hookPlunger) hookPlunger.position.y = hookPlungerBaseY + (isOffHook ? 0.009 : 0.0);
+    handsetRestShadow.visible = isOffHook;
+  };
+  shell.userData.setRinging = (isRinging, pulseIntensity = 1.9) => {
+    if (isRinging) {
+      ringLed.material.color.set('#F5A431');
+      ringLed.material.emissiveIntensity = pulseIntensity;
+    } else {
+      ringLed.material.color.set('#3A332B');
+      ringLed.material.emissiveIntensity = 0.0;
+    }
+  };
   shell.add(createContactShadow(THREE, 0.30, 0.30, 0.48));
   return shell;
 }
@@ -833,8 +868,8 @@ export function buildAngledCardStand(THREE, { id, era = 'D', width = 0.34, depth
  */
 export function createTimelineRulerTexture(THREE, era = 'D', { run1xTotal = null, run4xTotal = null } = {}) {
   if (typeof document === 'undefined') return null;
-  const w = 560;
-  const h = 114;
+  const w = 600;
+  const h = 160;
   const scale = 2;
   const c = document.createElement('canvas');
   c.width = w * scale;
@@ -846,10 +881,8 @@ export function createTimelineRulerTexture(THREE, era = 'D', { run1xTotal = null
   ctx.fillRect(0, 0, w, h);
 
   // Subtle top graduation tick strip (t = 0 .. 10) with crimson t = 9 cutoff marker
-  ctx.strokeStyle = '#25221E';
-  ctx.lineWidth = 2;
-  const startX = 28;
-  const endX = w - 28;
+  const startX = 26;
+  const endX = w - 26;
   const span = endX - startX;
   for (let i = 0; i <= 20; i++) {
     const x = startX + (span * i) / 20;
@@ -864,46 +897,176 @@ export function createTimelineRulerTexture(THREE, era = 'D', { run1xTotal = null
     ctx.stroke();
     if (isMajor && (tVal % 3 === 0 || tVal === 9)) {
       ctx.fillStyle = isNine ? '#8B261C' : '#181614';
-      ctx.font = `700 18px "Noto Sans SC", system-ui, sans-serif`;
+      ctx.font = '700 20px "Noto Sans SC", system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(String(tVal), x, 37);
+      ctx.fillText(String(tVal), x, 39);
     }
   }
-  // Persistent 1x vs 4x visual progress strips with bold high-contrast end numerals (zero tiny unreadable micro-text!)
+  // Persistent 1x vs 4x visual progress strips with bold high-contrast end numerals
   if (run1xTotal != null || run4xTotal != null) {
     if (run1xTotal != null) {
       const w1 = span * Math.min(1, run1xTotal / 10);
-      ctx.fillStyle = '#A64636';
-      ctx.fillRect(startX, 43, w1, 15);
-      if (w1 >= 100) {
-        ctx.fillStyle = '#F7F4EC';
-        ctx.font = '700 14px "Noto Sans SC", system-ui, sans-serif';
+      ctx.fillStyle = '#9E2B20';
+      ctx.fillRect(startX, 47, w1, 28);
+      if (w1 >= 160) {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
         ctx.textAlign = 'right';
-        ctx.fillText(`1x:${run1xTotal} (超窗)`, startX + w1 - 8, 55);
+        ctx.fillText(`1x:${run1xTotal} (超窗)`, startX + w1 - 10, 69);
       } else {
         ctx.fillStyle = '#6E2017';
-        ctx.font = '700 16px "Noto Sans SC", system-ui, sans-serif';
+        ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(`1x:${run1xTotal}`, startX + w1 + 8, 56);
+        ctx.fillText(`1x:${run1xTotal}`, startX + w1 + 10, 69);
       }
     }
     if (run4xTotal != null) {
       const w4 = span * Math.min(1, run4xTotal / 10);
-      ctx.fillStyle = '#24583B';
-      ctx.fillRect(startX, 61, w4, 12);
-      ctx.fillStyle = '#1E4A31';
-      ctx.font = '700 20px "Noto Sans SC", system-ui, sans-serif';
+      ctx.fillStyle = '#1E5A38';
+      ctx.fillRect(startX, 82, w4, 24);
+      ctx.fillStyle = '#0E3620';
+      ctx.font = '700 25px "Noto Sans SC", system-ui, sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(`4x:${run4xTotal}`, startX + w4 + 8, 74);
+      ctx.fillText(`4x:${run4xTotal}`, startX + w4 + 12, 102);
     }
   }
   ctx.fillStyle = '#141210';
-  ctx.font = `700 22px "Noto Sans SC", system-ui, sans-serif`;
+  ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('多日训练时间窗刻线 · 截止线 t = 9（模拟）', w * 0.5, 98, w - 36);
+  ctx.fillText('多日训练时间窗刻线 · 截止线 t = 9（模拟）', w * 0.5, 142, w - 32);
 
   const tex = new THREE.CanvasTexture(c);
   tex.anisotropy = 16;
+  if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Crisp 2008 dictation readout texture with bold vector-drawn arrow (never drops or thins out on Courier New).
+ */
+export function createDictationScreenTexture(THREE, lines) {
+  if (typeof document === 'undefined') return null;
+  const w = 340;
+  const h = 220;
+  const scale = 2;
+  const c = document.createElement('canvas');
+  c.width = w * scale;
+  c.height = h * scale;
+  const ctx = c.getContext('2d');
+  ctx.scale(scale, scale);
+
+  ctx.fillStyle = '#EFEBE0';
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(26,23,20,0.30)';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(7, 7, w - 14, h - 14);
+
+  const safePad = 20;
+  const maxW = w - safePad * 2;
+  const fontSize = 25;
+  let y = safePad + Math.round(fontSize * 1.15);
+
+  lines.forEach((line, idx) => {
+    const isHeadline = idx === 0 && lines.length > 1;
+    const fSize = Math.round(fontSize * (isHeadline ? 1.10 : 1.0));
+    ctx.font = `700 ${fSize}px "Courier New", "Noto Sans SC", monospace`;
+    ctx.fillStyle = isHeadline ? '#7A1610' : '#100D0A';
+    ctx.textAlign = 'left';
+
+    if (line.includes('→') && line.includes('45%')) {
+      const [lhs, rhs] = line.split('→');
+      const lhsTxt = `${lhs.trim()} `;
+      const rhsTxt = ` ${rhs.trim()}`;
+      const arrowW = 24;
+      const lhsW = ctx.measureText(lhsTxt).width;
+      const rhsW = ctx.measureText(rhsTxt).width;
+      const totalW = lhsW + arrowW + rhsW;
+      const fitScale = totalW > maxW ? maxW / totalW : 1;
+      ctx.save();
+      ctx.translate(safePad, y);
+      ctx.scale(fitScale, 1);
+      ctx.fillText(lhsTxt, 0, 0);
+      const ax0 = lhsW + 2;
+      const ax1 = lhsW + arrowW - 2;
+      const ay = -Math.round(fSize * 0.30);
+      ctx.strokeStyle = '#7A1610';
+      ctx.fillStyle = '#7A1610';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(ax0, ay);
+      ctx.lineTo(ax1 - 6, ay);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(ax1, ay);
+      ctx.lineTo(ax1 - 8, ay - 5.5);
+      ctx.lineTo(ax1 - 8, ay + 5.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#100D0A';
+      ctx.fillText(rhsTxt, lhsW + arrowW, 0);
+      ctx.restore();
+    } else {
+      ctx.fillText(line, safePad, y, maxW);
+    }
+    y += Math.round(fontSize * 1.56);
+  });
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 16;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Archival serif contact card texture for Hinton's Whistler note (Georgia / Times New Roman heading + serif body).
+ */
+export function createContactCardTexture(THREE, lines, { accent = '#1E3C5E' } = {}) {
+  if (typeof document === 'undefined') return null;
+  const w = 420;
+  const h = 220;
+  const scale = 2;
+  const c = document.createElement('canvas');
+  c.width = w * scale;
+  c.height = h * scale;
+  const ctx = c.getContext('2d');
+  ctx.scale(scale, scale);
+
+  ctx.fillStyle = '#EFE8D8';
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(26,23,20,0.30)';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(7, 7, w - 14, h - 14);
+
+  const safePad = 30;
+  const maxW = w - safePad * 2;
+  const fontSize = 27;
+  let y = safePad + Math.round(fontSize * 1.10);
+
+  lines.forEach((line, idx) => {
+    const isHeading = idx === 0;
+    ctx.fillStyle = isHeading ? accent : '#181410';
+    ctx.textAlign = 'left';
+    if (isHeading) {
+      ctx.font = `700 ${Math.round(fontSize * 1.08)}px Georgia, "Times New Roman", serif`;
+      ctx.fillText(line, safePad, y, maxW);
+    } else if (/^─+$/.test(line.trim())) {
+      ctx.fillStyle = 'rgba(26,23,20,0.45)';
+      ctx.fillRect(safePad, y - Math.round(fontSize * 0.35), maxW, 2);
+    } else {
+      ctx.font = `600 ${fontSize}px Georgia, "Noto Serif SC", "Songti SC", serif`;
+      ctx.fillText(line, safePad, y, maxW);
+    }
+    y += Math.round(fontSize * 1.44);
+  });
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 16;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   return tex;

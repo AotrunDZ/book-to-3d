@@ -40,7 +40,7 @@ export function buildMontrealScene(engine) {
   const era = 'D';
   const root = createSemanticShell(THREE, 'scene.montreal', { era });
   const rig = createLightRig(THREE, root, 'office_study', era);
-  rig.deskPool.intensity *= 1.25;
+  rig.deskPool.intensity *= 0.74;
   const { group: room, deskY, refs } = buildRoomShell(THREE, {
     era,
     architecture: 'montreal_lab',
@@ -89,6 +89,24 @@ export function buildMontrealScene(engine) {
   const trayShell = buildRecessedTray(THREE, era, { width: 0.72, depth: 0.38 });
   trayShell.position.set(0.04, deskY, 0.00);
   root.add(trayShell);
+
+  // Clean two-row headers on the left inner rim of the alignment tray ("参考句" / "识别句")
+  const headerSideMat = createRoleMaterial(THREE, 'wood.varnished', era, { variant: 'dark', noProcedural: true });
+  for (const [hdrText, hdrZ, hdrBg] of [['参考句', -0.056, '#E6DEC9'], ['识别句', 0.044, '#EDE6D4']]) {
+    const hTex = createWorldTextTexture(THREE, [hdrText], {
+      typeRole: 'type.body_print', era, width: 136, height: 80, bg: hdrBg, fg: '#100D0A', fontSize: 34, padding: 4, align: 'center', border: false
+    });
+    const hTopMat = createRoleMaterial(THREE, 'paper.card.matte', era, { map: hTex });
+    hTopMat.roughness = 0.96;
+    const hdrMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.046, 0.011, 0.036),
+      [headerSideMat, headerSideMat, hTopMat, headerSideMat, headerSideMat, headerSideMat]
+    );
+    hdrMesh.position.set(-0.290, deskY + 0.0155, hdrZ);
+    hdrMesh.castShadow = true;
+    hdrMesh.receiveShadow = true;
+    root.add(hdrMesh);
+  }
 
   const tileGroup = new THREE.Group();
   root.add(tileGroup);
@@ -232,9 +250,9 @@ export function buildMontrealScene(engine) {
       else if (hypWords.length > refWords.length) refRow.splice(state.gapIndex, 0, '［空位］');
     }
 
-    const tileW = 0.068;
-    const stepX = 0.075;
-    const startX = -0.258;
+    const tileW = 0.064;
+    const stepX = 0.072;
+    const startX = -0.230;
     const rowY = deskY + 0.017;
 
     for (let i = 0; i < cols; i++) {
@@ -453,6 +471,18 @@ export function buildMontrealScene(engine) {
   });
 
   if (refs.lamp) {
+    let lampWarmLight = null;
+    refs.lamp.traverse(obj => {
+      if (obj.isPointLight) lampWarmLight = obj;
+    });
+    const scaledLampIntensity = lampWarmLight ? lampWarmLight.intensity * 0.42 : 0;
+    if (lampWarmLight) lampWarmLight.intensity = scaledLampIntensity;
+    const origLampToggle = refs.lamp.userData.toggle;
+    refs.lamp.userData.toggle = () => {
+      const on = origLampToggle();
+      if (lampWarmLight) lampWarmLight.intensity = on ? scaledLampIntensity : 0.0;
+      return on;
+    };
     engine.registerInteractable(refs.lamp, {
       id: 'montreal.toggle_lamp',
       name: '深夜建筑师台灯',

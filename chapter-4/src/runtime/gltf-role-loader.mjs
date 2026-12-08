@@ -103,13 +103,18 @@ export async function preloadChapterModels({ baseUrl = null, manifest = CHAPTER_
     return pendingDefaultPreload;
   }
 
+  const toLoad = manifest.filter(entry => !loadedModels.has(entry.name));
+  if (toLoad.length === 0) {
+    return getModelRegistryStatus();
+  }
+
   const run = (async () => {
     let GLTFLoader;
     try {
       ({ GLTFLoader } = await import('../../vendor/three/GLTFLoader.js'));
     } catch (err) {
       const msg = `Failed to load GLTFLoader: ${err?.message || String(err)}`;
-      for (const entry of manifest) {
+      for (const entry of toLoad) {
         failedModels.set(entry.name, msg);
       }
       return getModelRegistryStatus();
@@ -119,7 +124,7 @@ export async function preloadChapterModels({ baseUrl = null, manifest = CHAPTER_
     const resolvedBase = baseUrl ?? new URL('../../', import.meta.url);
 
     await Promise.all(
-      manifest.map(async entry => {
+      toLoad.map(async entry => {
         const modelUrl = new URL(entry.url, resolvedBase).href;
         try {
           const gltf = await loader.loadAsync(modelUrl);
@@ -137,10 +142,11 @@ export async function preloadChapterModels({ baseUrl = null, manifest = CHAPTER_
   })();
 
   if (isDefaultCall) {
-    pendingDefaultPreload = run.finally(() => {
-      pendingDefaultPreload = null;
+    pendingDefaultPreload = run;
+    run.finally(() => {
+      if (pendingDefaultPreload === run) pendingDefaultPreload = null;
     });
-    return pendingDefaultPreload;
+    return run;
   }
   return run;
 }

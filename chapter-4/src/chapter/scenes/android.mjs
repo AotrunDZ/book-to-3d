@@ -361,6 +361,7 @@ export function buildAndroidScene(engine) {
       // Keep noiseChipUnit hidden AND phone LCD neutral until player actually answers the phone!
       noiseChipUnit.visible = false;
       setPhoneLcd('INCOMING CALL', 'LINE 1 · RINGING');
+      phoneShell.userData.setRinging?.(true, 1.9);
       engine.audio.playCue('phone_ring');
       engine.emit('android.epilogue_started', {});
       engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -45, distance_m: 0.88, roll_deg: 0 }, {
@@ -392,20 +393,8 @@ export function buildAndroidScene(engine) {
       state.shotStage = 'answered';
       noiseChipUnit.visible = true;
       setPhoneLcd('LINE 1 · IN CALL', '00:18 · SPEAKER');
-      const hs = phoneShell.userData.handset;
-      if (hs) {
-        // Rest lifted handset dead-flush sideways on walnut desktop beside phone left wall (y = capRadius = 0.0205, ZERO floating!)
-        hs.position.set(-0.168, 0.0205, 0.016);
-        hs.rotation.set(0.0, 0.22, Math.PI / 2);
-      }
-      if (phoneShell.userData.cordOnhook) phoneShell.userData.cordOnhook.visible = false;
-      if (phoneShell.userData.cordOffhook) phoneShell.userData.cordOffhook.visible = true;
-      if (phoneShell.userData.hookPlunger) {
-        phoneShell.userData.hookPlunger.position.y = (phoneShell.userData.hookPlungerBaseY ?? 0.069) + 0.009;
-      }
-      if (phoneShell.userData.handsetRestShadow) {
-        phoneShell.userData.handsetRestShadow.visible = true;
-      }
+      phoneShell.userData.setOffHook?.(true);
+      phoneShell.userData.setRinging?.(false);
       engine.audio.playCue('paper_flip');
       engine.emit('android.epilogue_completed', {});
       state.subtitle = '降噪芯片商来电称新版上线后芯片不再提升识别准确率。拨右侧开关查看教学对照。';
@@ -429,7 +418,7 @@ export function buildAndroidScene(engine) {
       refreshNoiseChipScreen();
       engine.emit('android.noise_chip_tested', { on: state.noiseChipOn });
       state.subtitle = !state.noiseChipOn
-        ? '教学对照示关闭芯片后新网仍听清！从惠斯勒怀疑到学会抗噪，可阅右上史料。'
+        ? '对照显示关闭芯片后新网仍听清！从惠斯勒怀疑到学会抗噪，可阅右上史料。'
         : '芯片重新开启。再拨一次关闭芯片，对比旧系统与新网络在杂音中的反差。';
       refreshCue();
     }
@@ -480,13 +469,13 @@ export function buildAndroidScene(engine) {
       if (p) p.rotation.x += (state.leverTarget - p.rotation.x) * Math.min(1, dt * 8);
       if (state.epilogueStage === 'ringing') {
         state.ringTime += dt;
-        const pulse = Math.sin(state.ringTime * 14) > 0 ? 1.9 : 0.15;
-        if (phoneShell.userData.ringLed) phoneShell.userData.ringLed.material.emissiveIntensity = pulse;
+        const pulse = Math.sin(state.ringTime * 14) > 0 ? 1.9 : 0.35;
+        phoneShell.userData.setRinging?.(true, pulse);
         if (phoneShell.userData.handset && !engine.reducedMotion) {
           phoneShell.userData.handset.rotation.z = Math.sin(state.ringTime * 36) * 0.025;
         }
       } else {
-        if (phoneShell.userData.ringLed) phoneShell.userData.ringLed.material.emissiveIntensity = 0.08;
+        phoneShell.userData.setRinging?.(false);
       }
     }
   };
