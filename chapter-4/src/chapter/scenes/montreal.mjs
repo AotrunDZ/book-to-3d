@@ -196,10 +196,13 @@ export function buildMontrealScene(engine) {
 
   function setFolderSpine(shell, text) {
     if (!shell.userData.spineMat) return;
-    shell.userData.spineMat.map = createWorldTextTexture(THREE, [text], {
+    const prevTex = shell.userData.spineMat.map;
+    const nextTex = createWorldTextTexture(THREE, [text], {
       typeRole: 'type.modern_sans', era, width: 360, height: 84, bg: '#F2EEE4', fg: '#14110E', fontSize: 23, padding: 12, align: 'center', border: false
     });
+    shell.userData.spineMat.map = nextTex;
     shell.userData.spineMat.needsUpdate = true;
+    if (prevTex && prevTex !== nextTex && typeof prevTex.dispose === 'function') prevTex.dispose();
   }
 
   function applyWorkCamera(immediate = false) {
@@ -275,8 +278,8 @@ export function buildMontrealScene(engine) {
 
       const rTex = createWorldTextTexture(THREE, [rw || '—'], {
         typeRole: 'type.typewriter', era, width: 240, height: 120,
-        bg: rw === '［空位］' ? '#F2DFA8' : '#EFEBE0',
-        fg: rw === '［空位］' ? '#6E1E17' : '#0A0806', accent: '#6E1E17', fontSize: 50, padding: 8, align: 'center'
+        bg: rw === '［空位］' ? '#F0D58C' : '#EFEBE0',
+        fg: rw === '［空位］' ? '#6B2408' : '#0A0806', accent: '#6E1E17', fontSize: 50, padding: 8, align: 'center'
       });
       const tileSideMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
       const rTopMat = createRoleMaterial(THREE, 'paper.card.matte', era, { map: rTex });
@@ -286,8 +289,8 @@ export function buildMontrealScene(engine) {
       rMesh.castShadow = true;
       tileGroup.add(rMesh);
 
-      const hBg = isGap ? '#F2DFA8' : (rw === hw ? '#D4E8D8' : '#F0D3CC');
-      const hFg = isGap ? '#6E1E17' : (rw === hw ? '#164F30' : '#7A1610');
+      const hBg = isGap ? '#F0D58C' : (rw === hw ? '#BFE0C6' : '#EFC4BC');
+      const hFg = isGap ? '#6B2408' : (rw === hw ? '#0E3B20' : '#6E140E');
       const hTex = createWorldTextTexture(THREE, [hw || '—'], {
         typeRole: 'type.typewriter', era, width: 240, height: 120,
         bg: hBg, fg: hFg, fontSize: 50, padding: 8, align: 'center'
@@ -297,13 +300,14 @@ export function buildMontrealScene(engine) {
       const hMesh = new THREE.Mesh(new THREE.BoxGeometry(tileW, 0.014, 0.044), [tileSideMat, tileSideMat, hTopMat, tileSideMat, tileSideMat, tileSideMat]);
       hMesh.position.set(rx, rowY + (isGap ? 0.003 : 0), 0.044);
       hMesh.castShadow = true;
-      hMesh.userData.handAnchorLocal = new THREE.Vector3(0.006, 0.010, 0.022);
+      hMesh.userData.handAnchorLocal = new THREE.Vector3(0.014, 0.010, 0.024);
       tileGroup.add(hMesh);
 
       engine.registerInteractable(hMesh, {
         id: `tile.${i}`,
         name: `第 ${i + 1} 列词块（${hw || '空'}）`,
         label: state.gapIndex === i ? '撤回此列空位' : '在此列插入空位对齐',
+        handSide: 'right',
         onActivate: () => {
           state.gapIndex = state.gapIndex === i ? null : i;
           const m = getMetrics();

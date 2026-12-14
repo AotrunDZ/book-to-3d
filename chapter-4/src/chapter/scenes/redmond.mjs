@@ -423,17 +423,25 @@ export function buildRedmondScene(engine) {
     };
     const leftDisplay = state.run1x && state.run4x ? state.run1x : state.leftRun;
     const rightDisplay = state.run1x && state.run4x ? state.run4x : state.rightRun;
-    leftMat.map = drawSlip(leftDisplay, '左夹 · 首轮回条');
+    const prevLeft = leftMat.map;
+    const nextLeft = drawSlip(leftDisplay, '左夹 · 首轮回条');
+    leftMat.map = nextLeft;
     leftMat.needsUpdate = true;
-    rightMat.map = drawSlip(rightDisplay, '右夹 · 对照回条');
+    if (prevLeft && prevLeft !== nextLeft && typeof prevLeft.dispose === 'function') prevLeft.dispose();
+    const prevRight = rightMat.map;
+    const nextRight = drawSlip(rightDisplay, '右夹 · 对照回条');
+    rightMat.map = nextRight;
     rightMat.needsUpdate = true;
+    if (prevRight && prevRight !== nextRight && typeof prevRight.dispose === 'function') prevRight.dispose();
     const nextRulerTex = createTimelineRulerTexture(THREE, era, {
       run1xTotal: state.run1x?.total ?? null,
       run4xTotal: state.run4x?.total ?? null
     });
     if (nextRulerTex) {
+      const prevRulerTex = rulerTopMat.map;
       rulerTopMat.map = nextRulerTex;
       rulerTopMat.needsUpdate = true;
+      if (prevRulerTex && prevRulerTex !== nextRulerTex && typeof prevRulerTex.dispose === 'function') prevRulerTex.dispose();
     }
   }
 
@@ -520,6 +528,7 @@ export function buildRedmondScene(engine) {
   function runMatlabPrototype(source = 'keyboard') {
     const immediate = Boolean(engine.captureMode || engine.reducedMotion);
     if (!immediate && (state.typingActor === 'deng' || state.typingActor === 'hinton_reply')) {
+      engine.hands?.resetForScene();
       return;
     }
     state.keyBursts++;
@@ -531,7 +540,10 @@ export function buildRedmondScene(engine) {
       state.mousePulse = 1.0;
       engine.audio.playCue('mouse_click');
     }
-    if (state.coTypeTurn >= 3) return;
+    if (state.coTypeTurn >= 3) {
+      engine.hands?.resetForScene();
+      return;
+    }
 
     state.coTypeTurn = Math.min(3, state.coTypeTurn + 1);
     if (state.coTypeTurn === 1) {
@@ -582,6 +594,7 @@ export function buildRedmondScene(engine) {
       state.authorTag = immediate ? '✓ 原型运行完成' : '✓ Deng 运行原型中';
       gpuCardSample.visible = true;
       renderMatlabScreen();
+      if (immediate) engine.hands?.resetForScene();
       engine.emit('redmond.matlab_checked', { turn: 3 });
       state.subtitle = '共写9页MATLAB原型跑通，但未追平商软。点右侧专用GPU显卡样本审理硬件分歧。';
     }
@@ -971,7 +984,7 @@ export function buildRedmondScene(engine) {
         shotTag,
         subtitle: state.subtitle,
         l1: `模拟排程：8 任务单路耗时 18（窗内 3/8）vs 4 路耗时 6（8/8）；L1 合成 2-3-1 反传训练轮数=${state.backpropEpochs}，损失=${state.backpropLoss !== null ? state.backpropLoss.toFixed(4) : '未运行'}（训练种子 431 / 测试种子 137）。`,
-        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 62–68、69 页。涵盖 Hinton 背伤不能开车或搭飞机与近三天火车、99 号楼登录密码、Hinton 主写至多 10 页 MATLAB 而邓力插手同敲、Acero/Hinton 约 1 万美元 GPU 卡（服务器另计）之争、Peter Lee 事后回忆（若早来一年恐不会发生）、Dahl 约 12 小时 Bing 语音突破，以及 Mohamed 赴 IBM、RIM 婉拒与加州打印机背后的 GPU（Google 数据中心无 GPU）。热载温度与排程数值为教学类比。'
+        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 62–68、69 页。涵盖 Hinton 背伤不能开车或搭飞机与近三天火车、99 号楼登录密码、Hinton 主写至多 10 页 MATLAB 而邓力插手同敲、Acero/Hinton 约 1 万美元 GPU 卡（服务器另计）之争、Peter Lee 事后回忆（若早来一年恐不会发生）、Dahl 约 12 小时 Bing 语音突破，以及 Mohamed 赴 IBM、RIM 婉拒与加州打印机背后的 GPU（Google 数据中心无 GPU）。屏幕上的 MATLAB 代码片段、热载温度与排程数值均为教学示意与类比，非历史原稿。'
       };
     },
     getState: () => ({
@@ -1000,6 +1013,7 @@ export function buildRedmondScene(engine) {
             } else if (state.matlabChecked) {
               state.typingActor = 'done';
               state.authorTag = '✓ 原型运行完成';
+              engine.hands?.resetForScene();
               renderMatlabScreen();
               engine.onHudUpdate?.();
             }

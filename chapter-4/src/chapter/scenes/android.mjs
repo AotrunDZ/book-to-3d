@@ -49,6 +49,8 @@ export function buildAndroidScene(engine) {
     noiseChipOn: true,
     noiseChipToggled: false,
     phoneInspected: false,
+    phonePickingUp: false,
+    phonePickupProgress: 0,
     slipProgress: 0,
     slipTarget: 0,
     gateFlashPulse: 0,
@@ -394,9 +396,9 @@ export function buildAndroidScene(engine) {
       phoneShell.userData.setRinging?.(true, 1.9);
       engine.audio.playCue('phone_ring');
       engine.emit('android.epilogue_started', {});
-      engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -45, distance_m: 0.88, roll_deg: 0 }, {
-        pos: [0.58, 1.40, 0.62],
-        lookAt: [0.58, deskY + 0.02, -0.01]
+      engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -45, distance_m: 0.84, roll_deg: 0 }, {
+        pos: [0.65, 1.38, 0.58],
+        lookAt: [0.63, deskY + 0.02, -0.02]
       });
       engine.hands?.resetForScene();
       state.subtitle = '两队联手不到六个月静默上线Android语音，桌右电话骤然响起。拿起听筒。';
@@ -419,13 +421,26 @@ export function buildAndroidScene(engine) {
         state.subtitle = '请先完成实时与准确率核验，再点右下Android测试机上线。';
         return;
       }
+      if (state.epilogueStage !== 'ringing') {
+        engine.hands?.resetForScene();
+        return;
+      }
       state.epilogueStage = 'answered';
       state.shotStage = 'answered';
       noiseChipUnit.visible = true;
       setPhoneLcd('LINE 1 · IN CALL', '00:18 · SPEAKER');
-      phoneShell.userData.setOffHook?.(true);
+      const immediate = Boolean(engine.captureMode || engine.reducedMotion);
+      if (immediate) {
+        state.phonePickupProgress = 1;
+        state.phonePickingUp = false;
+        phoneShell.userData.setOffHook?.(true);
+      } else {
+        state.phonePickingUp = true;
+        state.phonePickupProgress = 0.01;
+        phoneShell.userData.setHandsetPickupProgress?.(0.01);
+      }
       phoneShell.userData.setRinging?.(false);
-      engine.audio.playCue('paper_flip');
+      engine.audio.playCue('phone_pickup');
       engine.emit('android.epilogue_completed', {});
       state.subtitle = '降噪芯片商来电称新版上线后芯片不再提升识别准确率。拨右侧开关查看教学对照。';
       refreshCue();
@@ -489,7 +504,7 @@ export function buildAndroidScene(engine) {
         subtitle: state.subtitle,
         chapterComplete: state.epilogueStage === 'realized',
         l1: `当前配置：${state.optimized ? '联合优化(模拟0.32s)' : '原型直连(模拟3.2s，慢10倍)'} × ${state.lowErrorModel ? '新模型(18%)' : '旧基线(23%)'} | 教学阈值：错词 ≤20% 且耗时 ≤0.5s | 已测象限：${Object.values(state.quadrants).filter(Boolean).length}/4`,
-        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 70 页。Google 得知微软与 IBM 也在推进同类技术而力争抢先，Vanhoucke 团队与加州总部新建深度学习实验室（含另一位 Hinton 门生）在不到六个月内静默推上全球 Android 在线语音服务。0.5s、≤20%、3.2s/0.32s 与降噪芯片对照词串均为依据 p.70（原型慢约十倍；供应商致电称芯片不再提升准确率、新网络在芯片无法清噪处尤为有效）的教学重构；电话仅用铃声与字幕转述，无拟声人声。'
+        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 70 页。Google 得知微软与 IBM 也在推进同类技术而力争抢先，Vanhoucke 团队与加州总部新建深度学习实验室（含另一位 Hinton 门生）在不到六个月内静默推上全球 Android 在线语音服务（“2012”系据2011年秋起“不到六个月”推算）。0.5s、≤20%、3.2s/0.32s 与降噪芯片对照词串均为依据 p.70（原型慢约十倍；供应商致电称芯片不再提升准确率、新网络在芯片无法清噪处尤为有效）的教学重构；电话仅用铃声与字幕转述，无拟声人声。'
       };
     },
     getState: () => ({
@@ -511,6 +526,11 @@ export function buildAndroidScene(engine) {
         if (headerMat) {
           headerMat.emissiveIntensity = engine.reducedMotion ? 0.30 : (0.30 + state.gateFlashPulse * 0.85);
         }
+      }
+      if (state.phonePickingUp) {
+        state.phonePickupProgress = Math.min(1, state.phonePickupProgress + dt / 0.68);
+        phoneShell.userData.setHandsetPickupProgress?.(state.phonePickupProgress);
+        if (state.phonePickupProgress >= 1) state.phonePickingUp = false;
       }
       if (state.epilogueStage === 'ringing') {
         state.ringTime += dt;

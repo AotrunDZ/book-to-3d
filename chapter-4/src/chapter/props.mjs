@@ -1525,7 +1525,7 @@ export function createMatlabIdeTexture(THREE, opts = {}) {
   const KEYWORDS = new Set(['function', 'for', 'end', 'if', 'else', 'return']);
   const drawHighlightedLine = (text, xStart, y) => {
     let curX = xStart;
-    ctx.font = '600 14px "Consolas", "Courier New", monospace';
+    ctx.font = '600 15px "Consolas", "Courier New", monospace';
     ctx.textAlign = 'left';
 
     // Split inline % comment outside quotes
@@ -1561,9 +1561,9 @@ export function createMatlabIdeTexture(THREE, opts = {}) {
   };
 
   let lastLineEndX = 62;
-  let lastLineY = 78;
+  let lastLineY = 76;
   for (let i = 0; i < 11; i++) {
-    const rowY = 78 + i * 19;
+    const rowY = 76 + i * 20;
     ctx.fillStyle = '#6E828E';
     ctx.font = '600 13px "Consolas", monospace';
     ctx.textAlign = 'right';

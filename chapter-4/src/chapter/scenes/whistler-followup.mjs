@@ -594,6 +594,7 @@ export function buildFollowupScene(engine) {
     gesture: 'pickup',
     onActivate: () => {
       if (!state.opened || !state.flipped || !state.acousticChecked) {
+        engine.hands?.resetForScene();
         state.subtitle = '先拆开多伦多封套、翻看对照表并测完声学仪，再致电邀请 Hinton。';
         return;
       }
@@ -668,7 +669,7 @@ export function buildFollowupScene(engine) {
             : '分镜 2A · 书桌全景',
         subtitle: state.subtitle,
         l1: '测试边界：约 3 小时受控实验室录音（技术背景据尾注 2009 NIPS 论文按音素 PER 评估，不可与第 69 页 Google 词错率 WER 直接混比）；空槽声学分离度来自 sim/acoustics.mjs 教学样本。',
-        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 61–62 页及尾注。邓力初读论文初稿难以置信，索要并打开邮件核对原始数据后认可其实验室表现；为守 S10 不伪造收件箱，桌面以牛皮纸封套重构电邮附件。'
+        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 61–62 页及尾注。邓力初读论文初稿难以置信，索要并打开邮件核对原始数据后认可其实验室表现；为守 S10 不伪造收件箱，桌面以牛皮纸封套重构电邮附件；书桌电话致电邀请亦为叙事舞台化重构。'
       };
     },
     getState: () => ({ ...state }),
