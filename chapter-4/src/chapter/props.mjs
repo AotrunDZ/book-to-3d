@@ -2921,94 +2921,100 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
   const bezelMat = createRoleMaterial(THREE, 'plastic.matte_black.phone_handset', era, { noProcedural: true });
   const steelMat = createRoleMaterial(THREE, 'metal.painted_steel', era, { noProcedural: true });
   const chromeMat = createRoleMaterial(THREE, 'metal.chrome', era);
+  const brassMat = createRoleMaterial(THREE, 'metal.brass', era);
   const rubberMat = createRoleMaterial(THREE, 'rubber.black', era, { noProcedural: true });
 
-  // Grounded rubber feet
-  for (const fx of [-0.125, 0.125]) {
-    for (const fz of [-0.066, 0.066]) {
-      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.011, 0.004, 12), rubberMat);
+  // Grounded rubber feet (chassis footprint: 0.422m W x 0.240m D)
+  for (const fx of [-0.175, 0.175]) {
+    for (const fz of [-0.095, 0.095]) {
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.013, 0.004, 12), rubberMat);
       foot.position.set(fx, 0.002, fz);
       shell.add(foot);
     }
   }
 
-  // Angled machined aluminum housing (~0.296m W between side cheeks, 0.168m D, 0.028m..0.084m H)
-  const slopeRise = 0.056;
-  const bodyDepth = 0.168;
+  // Substantial precision-machined brushed-aluminum sloped benchtop housing (0.400m W between cheeks, 0.240m D, 0.030m..0.114m H)
+  const slopeRise = 0.084;
+  const bodyDepth = 0.240;
   const slopeAngle = Math.atan2(slopeRise, bodyDepth);
-  const slopeY = z => 0.056 - z * (slopeRise / bodyDepth);
+  const slopeY = z => 0.072 - z * (slopeRise / bodyDepth);
 
   const wedgeShape = new THREE.Shape();
-  wedgeShape.moveTo(-0.084, 0.003);
-  wedgeShape.lineTo(0.084, 0.003);
-  wedgeShape.lineTo(0.084, 0.028);
-  wedgeShape.lineTo(-0.084, 0.084);
+  wedgeShape.moveTo(-0.120, 0.003);
+  wedgeShape.lineTo(0.120, 0.003);
+  wedgeShape.lineTo(0.120, 0.030);
+  wedgeShape.lineTo(-0.120, 0.114);
   wedgeShape.closePath();
   const wedgeGeo = new THREE.ExtrudeGeometry(wedgeShape, {
-    depth: 0.296,
+    depth: 0.400,
     bevelEnabled: true,
-    bevelThickness: 0.0025,
-    bevelSize: 0.0025,
+    bevelThickness: 0.003,
+    bevelSize: 0.003,
     bevelSegments: 2
   });
   wedgeGeo.rotateY(-Math.PI / 2);
-  wedgeGeo.translate(0.148, 0, 0);
+  wedgeGeo.translate(0.200, 0, 0);
   const housing = new THREE.Mesh(wedgeGeo, alumMat);
   housing.castShadow = true;
   housing.receiveShadow = true;
   shell.add(housing);
 
-  // Dark matte side cheeks flanking machined body (total width ~0.320m)
+  // Dark anodized side cheeks flanking the brushed-aluminum body (total width ~0.424m)
   const cheekShape = new THREE.Shape();
-  cheekShape.moveTo(-0.085, 0.002);
-  cheekShape.lineTo(0.085, 0.002);
-  cheekShape.lineTo(0.085, 0.029);
-  cheekShape.lineTo(-0.085, 0.085);
+  cheekShape.moveTo(-0.122, 0.002);
+  cheekShape.lineTo(0.122, 0.002);
+  cheekShape.lineTo(0.122, 0.033);
+  cheekShape.lineTo(-0.122, 0.118);
   cheekShape.closePath();
   const cheekGeo = new THREE.ExtrudeGeometry(cheekShape, {
-    depth: 0.012,
+    depth: 0.011,
     bevelEnabled: true,
-    bevelThickness: 0.0018,
-    bevelSize: 0.0018,
+    bevelThickness: 0.0015,
+    bevelSize: 0.0015,
     bevelSegments: 2
   });
   cheekGeo.rotateY(-Math.PI / 2);
-  for (const sx of [-1, 1]) {
+  for (const sx of [-0.201, 0.212]) {
     const cheek = new THREE.Mesh(cheekGeo, cheekMat);
-    cheek.position.x = sx === -1 ? -0.148 : 0.160;
+    cheek.position.x = sx;
     cheek.castShadow = true;
     cheek.receiveShadow = true;
     shell.add(cheek);
   }
 
-  // Corner bezel screws
-  for (const sx of [-0.136, 0.136]) {
-    for (const sz of [-0.070, 0.070]) {
-      const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.003, 10), chromeMat);
-      screw.position.set(sx, slopeY(sz) + 0.002, sz);
+  // Corner machine screws seated on sloped top deck
+  for (const sx of [-0.188, 0.188]) {
+    for (const sz of [-0.104, 0.104]) {
+      const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.0042, 0.0042, 0.0025, 10), chromeMat);
+      screw.position.set(sx, slopeY(sz) + 0.0022, sz);
       screw.rotation.x = slopeAngle;
       shell.add(screw);
     }
   }
 
-  // Sloped top surface frame for recessed display + right control deck
+  // Sloped console deck group (local Y points straight out of the 19.3° instrument face)
   const deckGroup = new THREE.Group();
-  deckGroup.position.set(0, 0.056, 0);
+  deckGroup.position.set(0, 0.072, 0);
   deckGroup.rotation.x = slopeAngle;
   shell.add(deckGroup);
 
-  const displayBezel = new THREE.Mesh(new THREE.BoxGeometry(0.204, 0.008, 0.114), bezelMat);
-  displayBezel.position.set(-0.036, 0.002, 0.002);
+  // LEFT 70%: Recessed bezel + HUGE 1024x636 high-DPI live neural analyzer display
+  const displayBezel = new THREE.Mesh(new THREE.BoxGeometry(0.286, 0.008, 0.184), bezelMat);
+  displayBezel.position.set(-0.052, 0.002, 0.002);
   deckGroup.add(displayBezel);
 
-  // Dynamic 640x320 high-DPI Canvas instrument screen
+  const CANVAS_W = 1024;
+  const CANVAS_H = 636;
+  const PLOT_RECT = { x: 64, y: 94, w: 438, h: 408 };
+  const PLOT_DOMAIN = { min: -0.25, max: 1.35 };
+
   let canvas = null;
   let ctx = null;
   let screenTex = null;
   if (typeof document !== 'undefined') {
     canvas = document.createElement('canvas');
-    canvas.width = 640;
-    canvas.height = 320;
+    canvas.width = CANVAS_W;
+    canvas.height = CANVAS_H;
     ctx = canvas.getContext('2d');
     screenTex = new THREE.CanvasTexture(canvas);
     screenTex.anisotropy = 16;
@@ -3021,273 +3027,784 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
 
   const screenMat = createRoleMaterial(THREE, 'screen.lcd', era, {
     map: screenTex || undefined,
-    emissiveIntensity: screenTex ? 0.52 : 0.08
+    emissiveIntensity: screenTex ? 0.56 : 0.08
   });
   if (screenTex) {
     screenMat.map = screenTex;
     screenMat.emissiveMap = screenTex;
-    screenMat.emissive = new THREE.Color('#E6F2EC');
-    screenMat.emissiveIntensity = 0.52;
+    screenMat.emissive = new THREE.Color('#E8F3EE');
+    screenMat.emissiveIntensity = 0.56;
   }
-  const screenPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.192, 0.096), screenMat);
-  screenPlane.position.set(-0.036, 0.0068, 0.002);
+  const screenPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.274, 0.170), screenMat);
+  screenPlane.position.set(-0.052, 0.0068, 0.002);
   screenPlane.rotation.x = -Math.PI / 2;
   deckGroup.add(screenPlane);
 
-  // Right-side control deck: dual status LEDs + physical toggle/rocker switch (at world-local ~0.11, 0.045, 0.055)
-  const switchPlate = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.004, 0.118), steelMat);
-  switchPlate.position.set(0.110, 0.0025, 0.006);
-  deckGroup.add(switchPlate);
+  // RIGHT 30%: Unified machined physical control deck (3 LEDs + 2 draggable linear faders + 2 tactile 3D buttons!)
+  const ctrlPlate = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.004, 0.184), steelMat);
+  ctrlPlate.position.set(0.145, 0.0025, 0.002);
+  deckGroup.add(ctrlPlate);
 
-  const ledCleanMat = createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 2, emissiveIntensity: 0.04 }).clone();
-  const ledClean = new THREE.Mesh(new THREE.SphereGeometry(0.0056, 12, 10), ledCleanMat);
-  ledClean.position.set(0.095, 0.006, -0.022);
+  // Crisp silkscreen faceplate labels (pure hardware nomenclature, zero click instructions per VB-31!)
+  let deckTex = null;
+  if (typeof document !== 'undefined') {
+    const dc = document.createElement('canvas');
+    dc.width = 320;
+    dc.height = 600;
+    const dctx = dc.getContext('2d');
+    dctx.fillStyle = '#20262B';
+    dctx.fillRect(0, 0, 320, 600);
+    dctx.strokeStyle = '#3C4952';
+    dctx.lineWidth = 4;
+    dctx.strokeRect(4, 4, 312, 592);
 
-  const ledNoisyMat = createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 1, emissiveIntensity: 0.04 }).clone();
-  const ledNoisy = new THREE.Mesh(new THREE.SphereGeometry(0.0056, 12, 10), ledNoisyMat);
-  ledNoisy.position.set(0.125, 0.006, -0.022);
+    // Top LED labels
+    dctx.fillStyle = '#B8C7CC';
+    dctx.font = '700 18px "Noto Sans SC", system-ui, sans-serif';
+    dctx.textAlign = 'center';
+    dctx.fillText('安静', 60, 74);
+    dctx.fillText('含噪', 160, 74);
+    dctx.fillText('重训', 260, 74);
 
-  for (const lx of [0.095, 0.125]) {
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.0080, 0.0086, 0.004, 14), bezelMat);
-    collar.position.set(lx, 0.0045, -0.022);
-    deckGroup.add(collar);
+    // Subtle divider
+    dctx.strokeStyle = '#334048';
+    dctx.lineWidth = 2;
+    dctx.beginPath();
+    dctx.moveTo(16, 92);
+    dctx.lineTo(304, 92);
+    dctx.moveTo(16, 428);
+    dctx.lineTo(304, 428);
+    dctx.stroke();
+
+    // Fader column titles (raised cleanly above top fader travel so 100% cap never overlaps text!)
+    dctx.fillStyle = '#EED096';
+    dctx.font = '700 20px "Noto Sans SC", system-ui, sans-serif';
+    dctx.fillText('环境噪声', 88, 114);
+    dctx.fillText('口音频移', 236, 114);
+
+    // Tick marks along left (Noise 100 -> 0) and right (Drift + -> 0 -> -) fader channels
+    const fTop = 186;
+    const fBot = 398;
+    const fMid = (fTop + fBot) * 0.5;
+    dctx.strokeStyle = '#6D818C';
+    dctx.fillStyle = '#B6C6CC';
+    dctx.font = '600 16px "Consolas", monospace';
+    for (let i = 0; i <= 4; i++) {
+      const ty = fTop + (i / 4) * (fBot - fTop);
+      const major = i === 0 || i === 2 || i === 4;
+      dctx.lineWidth = major ? 2.4 : 1.4;
+      dctx.beginPath();
+      dctx.moveTo(46, ty);
+      dctx.lineTo(major ? 64 : 58, ty);
+      dctx.moveTo(major ? 112 : 118, ty);
+      dctx.lineTo(130, ty);
+      dctx.moveTo(194, ty);
+      dctx.lineTo(major ? 212 : 206, ty);
+      dctx.moveTo(major ? 260 : 266, ty);
+      dctx.lineTo(278, ty);
+      dctx.stroke();
+    }
+    // Center detent gold accent on drift fader
+    dctx.strokeStyle = '#D7B472';
+    dctx.lineWidth = 3;
+    dctx.beginPath();
+    dctx.moveTo(190, fMid);
+    dctx.lineTo(214, fMid);
+    dctx.moveTo(258, fMid);
+    dctx.lineTo(282, fMid);
+    dctx.stroke();
+
+    dctx.textAlign = 'right';
+    dctx.fillText('100', 42, fTop + 5);
+    dctx.fillText('50', 42, fMid + 5);
+    dctx.fillText('0', 42, fBot + 5);
+    dctx.textAlign = 'left';
+    dctx.fillText('+', 282, fTop + 6);
+    dctx.fillStyle = '#EED096';
+    dctx.fillText('0', 282, fMid + 5);
+    dctx.fillStyle = '#B6C6CC';
+    dctx.fillText('-', 282, fBot + 6);
+
+    // Bottom section header
+    dctx.fillStyle = '#9FB2BA';
+    dctx.font = '700 17px "Noto Sans SC", system-ui, sans-serif';
+    dctx.textAlign = 'center';
+    dctx.fillText('实时实验按键', 160, 456);
+
+    deckTex = new THREE.CanvasTexture(dc);
+    deckTex.anisotropy = 8;
+    if ('colorSpace' in deckTex && THREE.SRGBColorSpace) deckTex.colorSpace = THREE.SRGBColorSpace;
   }
-  deckGroup.add(ledClean, ledNoisy);
+  const deckSilk = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.094, 0.178),
+    createRoleMaterial(THREE, 'paper.card.matte', era, { map: deckTex || undefined, noProcedural: true })
+  );
+  deckSilk.position.set(0.145, 0.0049, 0.002);
+  deckSilk.rotation.x = -Math.PI / 2;
+  deckGroup.add(deckSilk);
 
-  // Machined 3D rotary noise-gain dial placed so handAnchorLocal (0.11, 0.045, 0.055) lands squarely on the knurled cap
-  const dialWell = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.023, 0.004, 24), bezelMat);
-  dialWell.position.set(0.110, 0.004, 0.042);
-  deckGroup.add(dialWell);
+  // Top 3 status LEDs (Clean / Noisy / Retrain Active)
+  const ledCleanMat = createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 2, emissiveIntensity: 0.04 }).clone();
+  const ledNoisyMat = createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 1, emissiveIntensity: 0.04 }).clone();
+  const ledRetrainMat = createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 0, emissiveIntensity: 0.04 }).clone();
+  const ledClean = new THREE.Mesh(new THREE.SphereGeometry(0.0048, 12, 10), ledCleanMat);
+  const ledNoisy = new THREE.Mesh(new THREE.SphereGeometry(0.0048, 12, 10), ledNoisyMat);
+  const ledRetrain = new THREE.Mesh(new THREE.SphereGeometry(0.0048, 12, 10), ledRetrainMat);
+  const ledXPositions = [0.115, 0.145, 0.175];
+  [ledClean, ledNoisy, ledRetrain].forEach((led, idx) => {
+    const lx = ledXPositions[idx];
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.0068, 0.0074, 0.004, 14), bezelMat);
+    collar.position.set(lx, 0.0055, -0.075);
+    deckGroup.add(collar);
+    led.position.set(lx, 0.0072, -0.075);
+    deckGroup.add(led);
+  });
 
-  const brassMat = createRoleMaterial(THREE, 'metal.brass', era);
-  const switchKnob = new THREE.Group();
-  switchKnob.position.set(0.110, 0.006, 0.042);
-  const dialSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.019, 0.008, 24), bezelMat);
-  dialSkirt.position.y = 0.004;
-  dialSkirt.castShadow = true;
-  switchKnob.add(dialSkirt);
-  const dialCap = new THREE.Mesh(new THREE.CylinderGeometry(0.0135, 0.0145, 0.012, 20), alumMat);
-  dialCap.position.y = 0.013;
-  dialCap.castShadow = true;
-  switchKnob.add(dialCap);
-  const dialPointer = new THREE.Mesh(new THREE.BoxGeometry(0.0028, 0.003, 0.011), brassMat);
-  dialPointer.position.set(0, 0.020, -0.005);
-  switchKnob.add(dialPointer);
-  deckGroup.add(switchKnob);
+  // Two real 3D slotted linear faders (FADER_Z_TOP = -0.032, FADER_Z_BOT = +0.031 -> 63mm travel, 100% clear of top titles!)
+  const FADER_Z_TOP = -0.032;
+  const FADER_Z_BOT = 0.031;
+  const FADER_Z_MID = (FADER_Z_TOP + FADER_Z_BOT) * 0.5;
+  const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false });
 
-  shell.add(createContactShadow(THREE, 0.36, 0.21, 0.46));
+  function buildLinearFader(xPos, initialZ) {
+    const faderGroup = new THREE.Group();
+    faderGroup.position.set(xPos, 0.005, 0);
 
-  function drawLiveDisplay({ mode = 'idle', noiseLevel = 0, driftLevel = 0, accPct = 100, cleanPct = 100, noisyPct = 60, label = '', points = null, decisionGrid = null, batchId = 1 } = {}) {
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.0065, 0.0025, 0.078), bezelMat);
+    slot.position.set(0, 0.0005, FADER_Z_MID);
+    faderGroup.add(slot);
+
+    const railEdge = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.0014, 0.082), chromeMat);
+    railEdge.position.set(0, 0.0001, FADER_Z_MID);
+    faderGroup.add(railEdge);
+
+    // Invisible generous collider covering entire fader channel for effortless clicking & dragging
+    const collider = new THREE.Mesh(new THREE.BoxGeometry(0.040, 0.026, 0.092), hitMat);
+    collider.position.set(0, 0.011, FADER_Z_MID);
+    faderGroup.add(collider);
+
+    // Machined 3D fader slider cap with finger contour & brass center indicator line
+    const cap = new THREE.Group();
+    cap.position.set(0, 0.002, initialZ);
+    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.006, 0.006), steelMat);
+    stem.position.y = 0.003;
+    const capBase = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.010, 0.015), alumMat);
+    capBase.position.y = 0.010;
+    capBase.castShadow = true;
+    const capRidgeTop = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.0035, 0.0042), alumMat);
+    capRidgeTop.position.set(0, 0.016, -0.0052);
+    const capRidgeBot = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.0035, 0.0042), alumMat);
+    capRidgeBot.position.set(0, 0.016, 0.0052);
+    const capSaddle = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.002, 0.0062), bezelMat);
+    capSaddle.position.set(0, 0.0152, 0);
+    const capLine = new THREE.Mesh(new THREE.BoxGeometry(0.021, 0.0022, 0.0022), brassMat);
+    capLine.position.set(0, 0.0166, 0);
+    cap.add(stem, capBase, capRidgeTop, capRidgeBot, capSaddle, capLine);
+    faderGroup.add(cap);
+
+    faderGroup.userData.cap = cap;
+    deckGroup.add(faderGroup);
+    return faderGroup;
+  }
+
+  const noiseFader = buildLinearFader(0.123, FADER_Z_BOT);
+  const driftFader = buildLinearFader(0.168, FADER_Z_MID);
+
+  // Two real 3D physical tactile pushbuttons built onto the same control deck!
+  function buildDeckButton(xPos, labelText, { isToggle = false } = {}) {
+    const btnGroup = new THREE.Group();
+    btnGroup.position.set(xPos, 0.005, 0.066);
+
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.006, 0.030), bezelMat);
+    collar.position.y = 0.003;
+    btnGroup.add(collar);
+
+    const topTex = createWorldTextTexture(THREE, [labelText], {
+      typeRole: 'type.modern_sans',
+      era,
+      width: 180,
+      height: 110,
+      bg: isToggle ? '#2B3A35' : '#DDD6C7',
+      fg: isToggle ? '#F2EFE6' : '#181512',
+      fontSize: 44,
+      padding: 10,
+      align: 'center',
+      border: false
+    });
+    const sideMat = isToggle ? cheekMat : alumMat;
+    const topMat = createRoleMaterial(THREE, 'paper.card.matte', era, { map: topTex, noProcedural: true });
+    const cap = new THREE.Mesh(
+      new THREE.BoxGeometry(0.032, 0.011, 0.024),
+      [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]
+    );
+    cap.position.y = 0.0095;
+    cap.castShadow = true;
+    btnGroup.add(cap);
+
+    let barMat = null;
+    if (isToggle) {
+      barMat = createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 0, emissiveIntensity: 0.05 }).clone();
+      barMat.color.set('#36443D');
+      barMat.emissive.set('#36443D');
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.0024, 0.0032), barMat);
+      bar.position.set(0, 0.006, -0.009);
+      cap.add(bar);
+    }
+
+    btnGroup.userData.cap = cap;
+    btnGroup.userData.barMat = barMat;
+    btnGroup.userData.baseCapY = 0.0095;
+    deckGroup.add(btnGroup);
+    return btnGroup;
+  }
+
+  const resampleBtn = buildDeckButton(0.123, '新样本', { isToggle: false });
+  const retrainBtn = buildDeckButton(0.168, '重训', { isToggle: true });
+
+  shell.add(createContactShadow(THREE, 0.46, 0.28, 0.48));
+
+  function domainToCanvas(val, isY = false) {
+    const u = (val - PLOT_DOMAIN.min) / (PLOT_DOMAIN.max - PLOT_DOMAIN.min);
+    if (!isY) return PLOT_RECT.x + Math.max(0, Math.min(1, u)) * PLOT_RECT.w;
+    return PLOT_RECT.y + (1 - Math.max(0, Math.min(1, u))) * PLOT_RECT.h;
+  }
+
+  function mapScreenUvToProbe(uv) {
+    if (!uv) return null;
+    const cx = uv.x * CANVAS_W;
+    const cy = (1 - uv.y) * CANVAS_H;
+    const pad = 10;
+    if (
+      cx < PLOT_RECT.x - pad ||
+      cx > PLOT_RECT.x + PLOT_RECT.w + pad ||
+      cy < PLOT_RECT.y - pad ||
+      cy > PLOT_RECT.y + PLOT_RECT.h + pad
+    ) {
+      return null;
+    }
+    const nx = Math.max(0, Math.min(1, (cx - PLOT_RECT.x) / PLOT_RECT.w));
+    const ny = Math.max(0, Math.min(1, 1 - (cy - PLOT_RECT.y) / PLOT_RECT.h));
+    const span = PLOT_DOMAIN.max - PLOT_DOMAIN.min;
+    return [PLOT_DOMAIN.min + nx * span, PLOT_DOMAIN.min + ny * span];
+  }
+
+  function drawLiveDisplay({
+    mode = 'idle',
+    noiseLevel = 0,
+    driftLevel = 0,
+    accPct = 100,
+    cleanPct = 100,
+    noisyPct = 60,
+    points = null,
+    decisionGrid = null,
+    batchId = 1,
+    trainWithNoise = false,
+    networkWeights = null,
+    probeDetail = null,
+    probeMeta = null
+  } = {}) {
     if (!ctx || !screenTex) return;
-    const w = 640;
-    const h = 320;
-    ctx.fillStyle = '#141C21';
+    const w = CANVAS_W;
+    const h = CANVAS_H;
+
+    // Deep archival CRT oscilloscope phosphor slate backdrop
+    ctx.fillStyle = '#0F161B';
     ctx.fillRect(0, 0, w, h);
 
-    // Top instrument header band
-    ctx.fillStyle = '#1E2A32';
+    // Top instrument telemetry header (y: 0..56)
+    ctx.fillStyle = '#19242C';
     ctx.fillRect(0, 0, w, 56);
-    ctx.fillStyle = '#F2F7F5';
-    ctx.font = '700 24px "Noto Sans SC", system-ui, sans-serif';
-    ctx.textAlign = 'left';
+    ctx.strokeStyle = '#2F434F';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 56);
+    ctx.lineTo(w, 56);
+    ctx.stroke();
 
-    const headerTitle = mode === 'idle'
-      ? '声学对照仪 · 日常口语槽（教学模拟）'
-      : (label ? `教学模拟 · ${label}` : (mode === 'clean' ? '教学模拟 · 安静实验室 (0% 噪声)' : `教学模拟 · 噪声 ${Math.round(noiseLevel * 100)}%`));
-    ctx.fillText(headerTitle, 20, 37, w - 130);
-    if (mode !== 'idle') {
-      ctx.fillStyle = '#7CE6A2';
-      ctx.font = '700 15px "Consolas", monospace';
-      ctx.textAlign = 'right';
-      ctx.fillText(`LIVE #${batchId}`, w - 18, 35);
+    const nl = Math.max(0, Math.min(1, Number(noiseLevel) || 0));
+    const dl = Math.max(-1, Math.min(1, Number(driftLevel) || 0));
+    const waveColor = nl < 0.2 ? '#5CE08C' : nl < 0.65 ? '#F0B654' : '#FF735C';
+
+    // Model status pill on top-left
+    const badgeText = trainWithNoise ? '含噪重训模型' : '3h 安静训练';
+    ctx.fillStyle = trainWithNoise ? 'rgba(238, 208, 150, 0.20)' : 'rgba(92, 224, 140, 0.16)';
+    ctx.strokeStyle = trainWithNoise ? '#EED096' : '#5CE08C';
+    ctx.lineWidth = 2;
+    ctx.fillRect(16, 11, 168, 34);
+    ctx.strokeRect(16, 11, 168, 34);
+    ctx.fillStyle = trainWithNoise ? '#F5DEAE' : '#A9F2C2';
+    ctx.font = '700 20px "Noto Sans SC", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(badgeText, 100, 35);
+
+    // Header center telemetry
+    ctx.fillStyle = '#E8F0EC';
+    ctx.font = '700 21px "Noto Sans SC", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    const driftSign = dl > 0.005 ? '+' : '';
+    const titleStr = mode === 'idle'
+      ? '2-3-1 声学神经推理分析仪（教学模拟）'
+      : `噪声 ${Math.round(nl * 100)}%   ·   频移 ${driftSign}${Math.round(dl * 100)}%   ·   批次 #${batchId}`;
+    ctx.fillText(titleStr, 200, 36);
+
+    // Header right bold live accuracy badge
+    const curPct = Math.max(0, Math.min(100, Number(accPct !== undefined ? accPct : (mode === 'clean' ? cleanPct : noisyPct)) || 0));
+    ctx.fillStyle = mode === 'idle' ? '#95ADB7' : waveColor;
+    ctx.font = '700 24px "Consolas", "Noto Sans SC", monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(mode === 'idle' ? 'STANDBY' : `LIVE 命中 ${curPct}%`, w - 18, 37);
+
+    // =====================================================================
+    // LEFT PANEL: HUGE 2D Live 2-3-1 Neural Decision-Boundary Heatmap & Scatter
+    // =====================================================================
+    ctx.fillStyle = '#121B21';
+    ctx.fillRect(16, 66, 502, 488);
+    ctx.strokeStyle = '#2E434F';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(16, 66, 502, 488);
+
+    ctx.fillStyle = '#DCEAE2';
+    ctx.font = '700 18px "Noto Sans SC", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('2D 声学特征空间与 2-3-1 实时决策边界', 28, 86);
+
+    const { x: px, y: py, w: pw, h: ph } = PLOT_RECT;
+    ctx.fillStyle = '#0A1014';
+    ctx.fillRect(px, py, pw, ph);
+
+    // Live 36x32 probability field heatmap + glowing gold P=0.5 decision boundary contour
+    if (decisionGrid && Array.isArray(decisionGrid.cells) && decisionGrid.cols > 0 && decisionGrid.rows > 0) {
+      const cellW = pw / decisionGrid.cols;
+      const cellH = ph / decisionGrid.rows;
+      for (let r = 0; r < decisionGrid.rows; r++) {
+        for (let cIdx = 0; cIdx < decisionGrid.cols; cIdx++) {
+          const pVal = decisionGrid.cells[r * decisionGrid.cols + cIdx];
+          const distHalf = Math.abs(pVal - 0.5);
+          if (distHalf < 0.042) {
+            ctx.fillStyle = 'rgba(244, 214, 146, 0.82)'; // Crisp glowing gold neural boundary
+          } else if (Math.abs(pVal - 0.25) < 0.020 || Math.abs(pVal - 0.75) < 0.020) {
+            ctx.fillStyle = 'rgba(220, 232, 238, 0.14)'; // Subtle confidence iso-contours
+          } else if (pVal >= 0.5) {
+            ctx.fillStyle = `rgba(42, 134, 90, ${(0.14 + (pVal - 0.5) * 0.56).toFixed(2)})`;
+          } else {
+            ctx.fillStyle = `rgba(162, 58, 48, ${(0.14 + (0.5 - pVal) * 0.56).toFixed(2)})`;
+          }
+          ctx.fillRect(px + cIdx * cellW, py + ph - (r + 1) * cellH, Math.ceil(cellW + 0.6), Math.ceil(cellH + 0.6));
+        }
+      }
     }
 
-    // Left waveform viewport (x=20, y=66, w=364, h=132) + Right 2D live neural decision-boundary heatmap (x=396, y=66, w=224, h=132)
-    const wx = 20;
-    const wy = 66;
-    const ww = points ? 364 : 600;
-    const wh = 132;
-    ctx.fillStyle = '#0D1418';
-    ctx.fillRect(wx, wy, ww, wh);
-    ctx.strokeStyle = '#2E4450';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(wx, wy, ww, wh);
-
-    ctx.strokeStyle = '#243540';
-    ctx.lineWidth = 1.1;
-    for (let gx = wx + 64; gx < wx + ww; gx += 64) {
+    // Crisp oscilloscope graticule & numeric axis ticks (0.0, 0.4, 0.8, 1.2)
+    ctx.strokeStyle = 'rgba(130, 168, 184, 0.20)';
+    ctx.lineWidth = 1;
+    ctx.fillStyle = '#9BB2BC';
+    ctx.font = '600 14px "Consolas", monospace';
+    for (const tick of [0.0, 0.4, 0.8, 1.2]) {
+      const tx = domainToCanvas(tick, false);
+      const ty = domainToCanvas(tick, true);
       ctx.beginPath();
-      ctx.moveTo(gx, wy);
-      ctx.lineTo(gx, wy + wh);
+      ctx.moveTo(tx, py);
+      ctx.lineTo(tx, py + ph);
+      ctx.moveTo(px, ty);
+      ctx.lineTo(px + pw, ty);
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillText(tick.toFixed(1), tx, py + ph + 18);
+      ctx.textAlign = 'right';
+      ctx.fillText(tick.toFixed(1), px - 8, ty + 5);
+    }
+
+    // Axis titles
+    ctx.fillStyle = '#C9D9DF';
+    ctx.font = '700 15px "Noto Sans SC", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('低频段能量 E₁', px + pw * 0.5, py + ph + 40);
+    ctx.save();
+    ctx.translate(32, py + ph * 0.5);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText('高频段能量 E₂', 0, 0);
+    ctx.restore();
+
+    ctx.strokeStyle = '#4A6776';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(px, py, pw, ph);
+
+    // Region watermarks (Class A vs Class B)
+    ctx.fillStyle = 'rgba(255, 185, 175, 0.48)';
+    ctx.font = '700 15px "Noto Sans SC", sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('判为类 A (P < 0.5)', px + pw - 10, py + ph - 12);
+    ctx.fillStyle = 'rgba(155, 244, 195, 0.52)';
+    ctx.textAlign = 'left';
+    ctx.fillText('判为类 B (P ≥ 0.5)', px + 10, py + 22);
+
+    // Live scatter points: Class A = circle, Class B = diamond
+    if (Array.isArray(points) && points.length > 0) {
+      for (const pt of points) {
+        const sx = domainToCanvas(pt.x[0], false);
+        const sy = domainToCanvas(pt.x[1], true);
+        const isB = pt.label === 1;
+        const r = pt.hit ? 6.2 : 7.4;
+        ctx.fillStyle = pt.hit ? '#6BF09C' : '#FF6C58';
+        ctx.beginPath();
+        if (isB) {
+          ctx.moveTo(sx, sy - r * 1.15);
+          ctx.lineTo(sx + r * 1.15, sy);
+          ctx.lineTo(sx, sy + r * 1.15);
+          ctx.lineTo(sx - r * 1.15, sy);
+          ctx.closePath();
+        } else {
+          ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        }
+        ctx.fill();
+        ctx.strokeStyle = pt.hit ? '#12291E' : '#FFF6F0';
+        ctx.lineWidth = pt.hit ? 1.5 : 2.2;
+        ctx.stroke();
+      }
+    }
+
+    // Active live probe crosshair (shows exact point currently flowing through the 2-3-1 network!)
+    if (probeDetail && Array.isArray(probeDetail.x)) {
+      const cx = domainToCanvas(probeDetail.x[0], false);
+      const cy = domainToCanvas(probeDetail.x[1], true);
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = 'rgba(248, 224, 152, 0.65)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, py);
+      ctx.lineTo(cx, py + ph);
+      ctx.moveTo(px, cy);
+      ctx.lineTo(px + pw, cy);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.strokeStyle = '#FFE49E';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 12.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#FFE49E';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // =====================================================================
+    // RIGHT-TOP PANEL: LIVE 2-3-1 Neural Network Topology (Weights + Activations!)
+    // =====================================================================
+    const nx = 534;
+    const ny = 66;
+    const nw = 474;
+    const nh = 286;
+    ctx.fillStyle = '#121B21';
+    ctx.fillRect(nx, ny, nw, nh);
+    ctx.strokeStyle = '#2E434F';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(nx, ny, nw, nh);
+
+    const probeX = probeDetail?.x || [0.5, 0.5];
+    const probeH = probeDetail?.h || [0, 0, 0];
+    const probeP = typeof probeDetail?.p === 'number' ? probeDetail.p : 0.5;
+    const wHidden = networkWeights?.hidden || [[0.23, -0.28, 0.02], [-0.31, 0.18, -0.04], [0.17, 0.33, 0.13]];
+    const wOut = networkWeights?.out || [0.24, -0.26, 0.12, 0];
+
+    ctx.fillStyle = '#DCEAE2';
+    ctx.font = '700 18px "Noto Sans SC", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('2-3-1 实时前向推理拓扑', nx + 14, ny + 26);
+
+    ctx.fillStyle = '#F0D79A';
+    ctx.font = '600 15px "Consolas", monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`探针 (${probeX[0].toFixed(2)}, ${probeX[1].toFixed(2)})`, nx + nw - 14, ny + 26);
+
+    const inNodes = [
+      { x: nx + 64, y: ny + 108, lbl: 'E₁', val: probeX[0] },
+      { x: nx + 64, y: ny + 206, lbl: 'E₂', val: probeX[1] }
+    ];
+    const hidNodes = [
+      { x: nx + 226, y: ny + 78, lbl: 'H₁', val: probeH[0] },
+      { x: nx + 226, y: ny + 156, lbl: 'H₂', val: probeH[1] },
+      { x: nx + 226, y: ny + 234, lbl: 'H₃', val: probeH[2] }
+    ];
+    const outNode = { x: nx + 388, y: ny + 156, lbl: 'P(B)', val: probeP };
+
+    // Draw Input -> Hidden real trained weighted synapses
+    for (let j = 0; j < 3; j++) {
+      for (let i = 0; i < 2; i++) {
+        const weight = wHidden[j]?.[i] ?? 0;
+        const mag = Math.min(1, Math.abs(weight) / 2.6);
+        ctx.strokeStyle = weight >= 0
+          ? `rgba(92, 224, 140, ${(0.28 + mag * 0.65).toFixed(2)})`
+          : `rgba(255, 114, 96, ${(0.28 + mag * 0.65).toFixed(2)})`;
+        ctx.lineWidth = 1.4 + mag * 4.4;
+        ctx.beginPath();
+        ctx.moveTo(inNodes[i].x + 24, inNodes[i].y);
+        ctx.lineTo(hidNodes[j].x - 24, hidNodes[j].y);
+        ctx.stroke();
+      }
+    }
+
+    // Draw Hidden -> Output real trained weighted synapses
+    for (let j = 0; j < 3; j++) {
+      const weight = wOut[j] ?? 0;
+      const mag = Math.min(1, Math.abs(weight) / 3.2);
+      ctx.strokeStyle = weight >= 0
+        ? `rgba(92, 224, 140, ${(0.32 + mag * 0.65).toFixed(2)})`
+        : `rgba(255, 114, 96, ${(0.32 + mag * 0.65).toFixed(2)})`;
+      ctx.lineWidth = 1.6 + mag * 4.8;
+      ctx.beginPath();
+      ctx.moveTo(hidNodes[j].x + 24, hidNodes[j].y);
+      ctx.lineTo(outNode.x - 30, outNode.y);
       ctx.stroke();
     }
+
+    // Draw Input Nodes
+    for (const nd of inNodes) {
+      ctx.fillStyle = '#1B2D38';
+      ctx.strokeStyle = '#7FB6CE';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(nd.x, nd.y, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#A8D4E6';
+      ctx.font = '700 13px "Consolas", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(nd.lbl, nd.x, nd.y - 4);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '700 14px "Consolas", monospace';
+      ctx.fillText(nd.val.toFixed(2), nd.x, nd.y + 13);
+    }
+
+    // Draw Hidden tanh Nodes glowing by live activation!
+    for (const nd of hidNodes) {
+      const a = Math.max(-1, Math.min(1, nd.val));
+      const intensity = Math.abs(a);
+      ctx.fillStyle = a >= 0
+        ? `rgba(48, 140, 96, ${(0.22 + intensity * 0.66).toFixed(2)})`
+        : `rgba(176, 72, 58, ${(0.22 + intensity * 0.66).toFixed(2)})`;
+      ctx.strokeStyle = a >= 0 ? '#7CE6A2' : '#FF8A75';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(nd.x, nd.y, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#DCECE4';
+      ctx.font = '700 12px "Consolas", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(nd.lbl, nd.x, nd.y - 5);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '700 13px "Consolas", monospace';
+      ctx.fillText(`${a >= 0 ? '+' : ''}${a.toFixed(2)}`, nd.x, nd.y + 12);
+    }
+
+    // Draw Output Sigmoid Node + circular probability arc
+    const outCol = probeP >= 0.5 ? '#5CE08C' : '#FF735C';
+    ctx.fillStyle = '#152229';
+    ctx.strokeStyle = '#384F5B';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(outNode.x, outNode.y, 31, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = outCol;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(outNode.x, outNode.y, 31, -Math.PI / 2, -Math.PI / 2 + probeP * Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#B7CED8';
+    ctx.font = '700 12px "Consolas", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('σ 输出', outNode.x, outNode.y - 8);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 19px "Consolas", monospace';
+    ctx.fillText(`${Math.round(probeP * 100)}%`, outNode.x, outNode.y + 14);
+
+    // Layer footers & verdict pill
+    ctx.fillStyle = '#8FA7B2';
+    ctx.font = '600 13px "Noto Sans SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('输入 (2)', inNodes[0].x, ny + nh - 12);
+    ctx.fillText('隐层 tanh (3)', hidNodes[0].x, ny + nh - 12);
+    const verdict = probeMeta?.isCustom
+      ? (probeP >= 0.5 ? '自由探针 → 判类 B' : '自由探针 → 判类 A')
+      : probeMeta
+        ? (probeMeta.hit ? '样本判定：命中 ✓' : '样本判定：误判 ✕')
+        : (probeP >= 0.5 ? '判为类 B' : '判为类 A');
+    ctx.fillStyle = probeMeta && !probeMeta.isCustom ? (probeMeta.hit ? '#7CE6A2' : '#FF826E') : '#F2DA9C';
+    ctx.font = '700 14px "Noto Sans SC", sans-serif';
+    ctx.fillText(verdict, outNode.x, ny + nh - 12);
+
+    // =====================================================================
+    // RIGHT-BOTTOM PANEL: Live Acoustic Waveform (Noise + Drift) & Accuracy Bars
+    // =====================================================================
+    const wxBox = 534;
+    const wyBox = 366;
+    const wwBox = 474;
+    const whBox = 188;
+    ctx.fillStyle = '#121B21';
+    ctx.fillRect(wxBox, wyBox, wwBox, whBox);
+    ctx.strokeStyle = '#2E434F';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(wxBox, wyBox, wwBox, whBox);
+
+    const wx = wxBox + 14;
+    const wy = wyBox + 28;
+    const ww = wwBox - 28;
+    const wh = 72;
+    ctx.fillStyle = '#A8BEC7';
+    ctx.font = '700 14px "Noto Sans SC", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('实时声学波形（噪声 + 频移）', wx, wyBox + 20);
+
+    ctx.fillStyle = '#0A1014';
+    ctx.fillRect(wx, wy, ww, wh);
+    ctx.strokeStyle = '#2D414C';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(wx, wy, ww, wh);
+
     const midY = wy + wh * 0.5;
+    ctx.strokeStyle = '#23353F';
+    ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(wx, midY);
     ctx.lineTo(wx + ww, midY);
     ctx.stroke();
 
-    if (mode === 'idle') {
-      ctx.save();
-      ctx.setLineDash([8, 6]);
-      ctx.strokeStyle = '#7E949E';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(wx + 14, midY);
-      ctx.lineTo(wx + ww - 14, midY);
-      ctx.stroke();
-      ctx.restore();
-
-      ctx.fillStyle = '#D8E4E0';
-      ctx.font = '700 24px "Noto Sans SC", system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('尚无真实口语样本 · 旋钮加噪实测', wx + ww * 0.5, midY - 12);
-
-      const tracks = [
-        ['纯净基准: --%', 210],
-        ['实测命中: --%', 258]
-      ];
-      for (const [tl, ty] of tracks) {
-        ctx.fillStyle = '#A9BDC6';
-        ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText(tl, 20, ty + 24);
-        ctx.fillStyle = '#1B262C';
-        ctx.fillRect(236, ty + 4, 384, 24);
-        ctx.strokeStyle = '#384D59';
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(236, ty + 4, 384, 24);
-      }
-      screenTex.needsUpdate = true;
-      return;
-    }
-
-    // Live waveform colored continuously by noiseLevel (emerald -> amber -> coral-red)
-    const nl = Math.max(0, Math.min(1, Number(noiseLevel)));
-    const waveColor = nl < 0.2 ? '#5CE08C' : nl < 0.65 ? '#F0B654' : '#FF735C';
-    ctx.strokeStyle = waveColor;
-    ctx.lineWidth = 3.8;
+    // Live acoustic waveform reflecting BOTH noise jitter AND formant pitch drift!
+    const freqScale = 1 + dl * 0.55;
+    ctx.strokeStyle = mode === 'idle' ? '#7E949E' : waveColor;
+    ctx.lineWidth = 3.0;
     ctx.beginPath();
-    const segs = 240;
+    const segs = 220;
     for (let i = 0; i <= segs; i++) {
       const t = i / segs;
       const env = Math.sin(t * Math.PI);
-      const cleanWave = -Math.sin(t * Math.PI * 10) * 38 * env;
-      const jag = (Math.sin(t * Math.PI * 46) * 26 + Math.cos(t * Math.PI * 83) * 18) * nl;
-      const y = midY + cleanWave * (1 - nl * 0.45) + jag * (0.65 + 0.35 * Math.sin(t * Math.PI * 3));
-      const x = wx + 10 + t * (ww - 20);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+      const cleanWave = -Math.sin(t * Math.PI * 10 * freqScale) * 21 * env;
+      const jag = (Math.sin(t * Math.PI * 48) * 15 + Math.cos(t * Math.PI * 87) * 10) * nl;
+      const yVal = mode === 'idle'
+        ? midY + Math.sin(t * Math.PI * 8) * 5 * env
+        : midY + cleanWave * (1 - nl * 0.42) + jag * (0.65 + 0.35 * Math.sin(t * Math.PI * 3)) - dl * 5 * env;
+      const xVal = wx + 8 + t * (ww - 16);
+      if (i === 0) ctx.moveTo(xVal, yVal);
+      else ctx.lineTo(xVal, yVal);
     }
     ctx.stroke();
 
-    // Right-side LIVE 2D neural decision-boundary heatmap + real-time scatter plot from sim/acoustics.mjs!
-    if (Array.isArray(points) && points.length > 0) {
-      const px = 396;
-      const py = 66;
-      const pw = 224;
-      const ph = 132;
-      ctx.fillStyle = '#0B1216';
-      ctx.fillRect(px, py, pw, ph);
-
-      // Render real live 2-3-1 neural probability field grid behind the scatter points!
-      if (decisionGrid && Array.isArray(decisionGrid.cells) && decisionGrid.cols > 0 && decisionGrid.rows > 0) {
-        const cellW = pw / decisionGrid.cols;
-        const cellH = ph / decisionGrid.rows;
-        for (let r = 0; r < decisionGrid.rows; r++) {
-          for (let cIdx = 0; cIdx < decisionGrid.cols; cIdx++) {
-            const pVal = decisionGrid.cells[r * decisionGrid.cols + cIdx];
-            const distFromHalf = Math.abs(pVal - 0.5);
-            if (distFromHalf < 0.065) {
-              ctx.fillStyle = 'rgba(238, 208, 150, 0.52)'; // Crisp glowing gold neural decision boundary contour!
-            } else if (pVal >= 0.5) {
-              ctx.fillStyle = `rgba(46, 130, 88, ${(0.14 + (pVal - 0.5) * 0.42).toFixed(2)})`;
-            } else {
-              ctx.fillStyle = `rgba(155, 58, 48, ${(0.14 + (0.5 - pVal) * 0.42).toFixed(2)})`;
-            }
-            ctx.fillRect(px + cIdx * cellW, py + ph - (r + 1) * cellH, Math.ceil(cellW + 0.5), Math.ceil(cellH + 0.5));
-          }
-        }
-      }
-
-      ctx.strokeStyle = '#3A5563';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(px, py, pw, ph);
-
-      for (const pt of points) {
-        const nx = Math.max(-2.4, Math.min(2.4, pt.x[0]));
-        const ny = Math.max(-2.4, Math.min(2.4, pt.x[1]));
-        const sx = px + 10 + ((nx + 2.4) / 4.8) * (pw - 20);
-        const sy = py + ph - 10 - ((ny + 2.4) / 4.8) * (ph - 20);
-        ctx.fillStyle = pt.hit ? '#6BF09C' : '#FF7260';
-        ctx.beginPath();
-        ctx.arc(sx, sy, pt.hit ? 3.8 : 4.6, 0, Math.PI * 2);
-        ctx.fill();
-        if (!pt.hit) {
-          ctx.strokeStyle = '#FFF5EE';
-          ctx.lineWidth = 1.2;
-          ctx.stroke();
-        }
-      }
-      ctx.fillStyle = '#DCE8E2';
-      ctx.font = '700 13px "Noto Sans SC", monospace';
-      ctx.textAlign = 'left';
-      ctx.fillText('2-3-1 实时决策边界', px + 8, py + 17);
-    }
-
+    // Dual horizontal accuracy meters below waveform
     const cPct = Math.max(0, Math.min(100, Number(cleanPct) || 0));
-    const curPct = Math.max(0, Math.min(100, Number(accPct !== undefined ? accPct : (mode === 'clean' ? cleanPct : noisyPct)) || 0));
-    const barX = 246;
-    const barY = 212;
-    const barW = 374;
-    const barH = 32;
+    const barX = wx + 152;
+    const barW = ww - 154;
+    const rows = [
+      { label: `安静基准 ${cPct}%`, pct: cPct, col: '#5CE08C', y: wyBox + 114 },
+      { label: `实测命中 ${curPct}%`, pct: curPct, col: waveColor, y: wyBox + 148 }
+    ];
+    for (const row of rows) {
+      ctx.fillStyle = '#E6F0EC';
+      ctx.font = '700 18px "Noto Sans SC", system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(row.label, wx, row.y + 18);
+      ctx.fillStyle = '#1B272E';
+      ctx.fillRect(barX, row.y + 2, barW, 20);
+      ctx.fillStyle = row.col;
+      ctx.fillRect(barX, row.y + 2, (barW * row.pct) / 100, 20);
+      ctx.strokeStyle = '#384D59';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(barX, row.y + 2, barW, 20);
+    }
 
-    ctx.fillStyle = waveColor;
-    ctx.font = '700 27px "Noto Sans SC", system-ui, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(`当前命中: ${curPct}%`, 20, barY + 26);
+    // Bottom pure instrument legend bar (y: 566..622, 100% VB-31 compliant)
+    ctx.fillStyle = '#152026';
+    ctx.fillRect(16, 566, w - 32, 54);
+    ctx.strokeStyle = '#2B3E49';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(16, 566, w - 32, 54);
 
-    ctx.fillStyle = '#1B262C';
-    ctx.fillRect(barX, barY, barW, barH);
-    ctx.fillStyle = waveColor;
-    ctx.fillRect(barX, barY, (barW * curPct) / 100, barH);
-    ctx.strokeStyle = '#384D59';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(barX, barY, barW, barH);
-
-    const baseX = barX + (barW * cPct) / 100;
-    ctx.save();
-    ctx.setLineDash([6, 4]);
-    ctx.strokeStyle = '#5CE08C';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(baseX, barY - 6);
-    ctx.lineTo(baseX, barY + barH + 6);
-    ctx.stroke();
-    ctx.restore();
-
-    ctx.fillStyle = '#F2F7F5';
-    ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
+    ctx.fillStyle = '#C6D8DF';
+    ctx.font = '600 17px "Noto Sans SC", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    const drop = Math.max(0, cPct - curPct);
+    const dropText = drop > 0 ? `较安静基准落差 -${drop}%` : '与安静基准持平';
     ctx.fillText(
-      nl < 0.05
-        ? `纯净基准: ${cPct}%  |  继续旋钮施加真实环境噪声`
-        : `纯净基准: ${cPct}%  |  噪声 ${Math.round(nl * 100)}% 落差: -${Math.max(0, cPct - curPct)}%`,
-      20,
-      288,
-      w - 40
+      `● 音素类A   ◆ 音素类B   │   绿=命中   红圈=误判   金线=决策边界 (P=0.5)   │   连线粗细=真实权重   │   ${dropText}`,
+      w * 0.5,
+      600,
+      w - 56
     );
 
     screenTex.needsUpdate = true;
   }
 
-  shell.userData.switchKnob = switchKnob;
+  shell.userData.deckGroup = deckGroup;
+  shell.userData.screenPlane = screenPlane;
+  shell.userData.noiseFader = noiseFader;
+  shell.userData.driftFader = driftFader;
+  shell.userData.resampleBtn = resampleBtn;
+  shell.userData.retrainBtn = retrainBtn;
+  shell.userData.faderBounds = { zTop: FADER_Z_TOP, zBot: FADER_Z_BOT };
+  shell.userData.plotDomain = PLOT_DOMAIN;
+  shell.userData.mapScreenUvToProbe = mapScreenUvToProbe;
   shell.userData.ledClean = ledClean;
   shell.userData.ledNoisy = ledNoisy;
+  shell.userData.ledRetrain = ledRetrain;
   shell.userData.screenMat = screenMat;
-  shell.userData.handAnchorLocal = new THREE.Vector3(0.11, 0.045, 0.055);
-  shell.userData.setAcousticLive = ({ noiseLevel = 0, driftLevel = 0, accPct = 100, cleanPct = 100, label = '', points = null, decisionGrid = null, batchId = 1 } = {}) => {
+  shell.userData.handAnchorLocal = new THREE.Vector3(0.123, 0.08, 0.02);
+
+  shell.userData.setFaderPositions = (noiseLevel = 0, driftLevel = 0) => {
+    const nl = Math.max(0, Math.min(1, Number(noiseLevel) || 0));
+    const dl = Math.max(-1, Math.min(1, Number(driftLevel) || 0));
+    noiseFader.userData.cap.position.z = FADER_Z_BOT + nl * (FADER_Z_TOP - FADER_Z_BOT);
+    const driftU = (dl + 1) * 0.5;
+    driftFader.userData.cap.position.z = FADER_Z_BOT + driftU * (FADER_Z_TOP - FADER_Z_BOT);
+  };
+
+  shell.userData.setButtonStates = ({ retrainActive = false, resamplePulse = 0 } = {}) => {
+    const rBase = resampleBtn.userData.baseCapY;
+    resampleBtn.userData.cap.position.y = rBase - Math.sin(Math.max(0, Math.min(1, resamplePulse)) * Math.PI) * 0.0042;
+    const tBase = retrainBtn.userData.baseCapY;
+    retrainBtn.userData.cap.position.y = retrainActive ? tBase - 0.0032 : tBase;
+    if (retrainBtn.userData.barMat) {
+      const hex = retrainActive ? '#F0C76B' : '#36443D';
+      retrainBtn.userData.barMat.color.set(hex);
+      retrainBtn.userData.barMat.emissive.set(hex);
+      retrainBtn.userData.barMat.emissiveIntensity = retrainActive ? 1.55 : 0.05;
+    }
+    ledRetrain.material.color.set(retrainActive ? '#E8B25D' : '#342E22');
+    ledRetrain.material.emissive.set(retrainActive ? '#E8B25D' : '#342E22');
+    ledRetrain.material.emissiveIntensity = retrainActive ? 1.45 : 0.04;
+  };
+
+  shell.userData.setAcousticLive = ({
+    noiseLevel = 0,
+    driftLevel = 0,
+    accPct = 100,
+    cleanPct = 100,
+    points = null,
+    decisionGrid = null,
+    batchId = 1,
+    trainWithNoise = false,
+    networkWeights = null,
+    probeDetail = null,
+    probeMeta = null
+  } = {}) => {
     const mode = (noiseLevel <= 0.01 && Math.abs(driftLevel) <= 0.01) ? 'clean' : 'noisy';
-    drawLiveDisplay({ mode, noiseLevel, driftLevel, accPct, cleanPct, noisyPct: accPct, label, points, decisionGrid, batchId });
+    drawLiveDisplay({
+      mode,
+      noiseLevel,
+      driftLevel,
+      accPct,
+      cleanPct,
+      noisyPct: accPct,
+      points,
+      decisionGrid,
+      batchId,
+      trainWithNoise,
+      networkWeights,
+      probeDetail,
+      probeMeta
+    });
     const isClean = mode === 'clean';
     ledClean.material.color.set(isClean ? '#4E8C57' : '#223328');
     ledClean.material.emissive.set(isClean ? '#4E8C57' : '#223328');
@@ -3296,25 +3813,28 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
     ledNoisy.material.color.set(isClean ? '#3A2521' : warnHex);
     ledNoisy.material.emissive.set(isClean ? '#3A2521' : warnHex);
     ledNoisy.material.emissiveIntensity = isClean ? 0.04 : 1.45;
-    // Physically rotate the 3D machined dial smoothly from -1.0 rad (0%) to +1.0 rad (100%)
-    switchKnob.rotation.y = 1.05 - noiseLevel * 2.10;
+    shell.userData.setFaderPositions(noiseLevel, driftLevel);
+    shell.userData.setButtonStates({ retrainActive: trainWithNoise, resamplePulse: 0 });
   };
-  shell.userData.setAcousticMode = (mode = 'idle', cleanPct = 100, noisyPct = 60) => {
+
+  shell.userData.setAcousticMode = (mode = 'idle', cleanPct = 100, noisyPct = 60, extra = {}) => {
     if (mode === 'idle') {
-      drawLiveDisplay({ mode: 'idle', cleanPct, noisyPct });
+      drawLiveDisplay({ mode: 'idle', cleanPct, noisyPct, ...extra });
       ledClean.material.color.set('#223328');
       ledClean.material.emissive.set('#223328');
       ledClean.material.emissiveIntensity = 0.04;
       ledNoisy.material.color.set('#3A2521');
       ledNoisy.material.emissive.set('#3A2521');
       ledNoisy.material.emissiveIntensity = 0.04;
-      switchKnob.rotation.y = 1.05;
+      shell.userData.setFaderPositions(0, 0);
+      shell.userData.setButtonStates({ retrainActive: false, resamplePulse: 0 });
       return;
     }
     shell.userData.setAcousticLive({
       noiseLevel: mode === 'clean' ? 0 : 1,
       accPct: mode === 'clean' ? cleanPct : noisyPct,
-      cleanPct
+      cleanPct,
+      ...extra
     });
   };
 

@@ -6,7 +6,7 @@ import {
   createWorldTextTexture
 } from '../../../vendor/book-style-kit/index.mjs';
 import { compare } from '../../sim/transcript.mjs';
-import { samples, train } from '../../sim/acoustics.mjs';
+import { samples, trainDetailed } from '../../sim/acoustics.mjs';
 import { buildRoomShell } from './room-shell.mjs';
 import {
   buildCoffeeCup,
@@ -440,14 +440,20 @@ export function buildFollowupScene(engine) {
   const state = {
     opened: false,
     flipped: false,
+    analyzerFocused: false,
     acousticChecked: false,
     acousticNoisy: false,
     noiseStageIndex: -1,
+    driftStageIndex: -1,
     noiseLevel: 0,
     driftLevel: 0,
     trainWithNoise: false,
     batchId: 1,
     liveAccPct: null,
+    customProbe: null,
+    probeP: null,
+    probeHidden: null,
+    resamplePulse: 0,
     invitePhoneInspected: false,
     phoneLiftedToEar: false,
     phoneTransitionScheduled: false,
@@ -503,31 +509,42 @@ export function buildFollowupScene(engine) {
   root.add(cardShell);
 
   // GENUINE trained 2-3-1 network from sim/acoustics.mjs fit on clean training set (samples(false,false), 16 epochs),
-  // evaluated live across continuous noise + speaker formant pitch drift + live resampling & retraining!
+  // evaluated live across continuous 3D fader noise + speaker formant pitch drift + live 3D screen probing & retraining!
   const NOISE_PRESETS = [0.35, 0.70, 1.0, 0.0];
-  const labModel = train(samples(false, false), 16);
+  const DRIFT_PRESETS = [0.50, -0.50, 1.0, 0.0];
+  const labModel = trainDetailed(samples(false, false), 16);
   let currentModel = labModel;
 
-  function computeDecisionGrid(model, cols = 24, rows = 16) {
+  const slotShell = buildAcousticTesterUnit(THREE, era);
+  slotShell.scale.setScalar(0.96);
+  slotShell.position.set(0.42, deskY, -0.05);
+  slotShell.rotation.y = -0.14;
+  slotShell.visible = false;
+  root.add(slotShell);
+
+  const plotDomain = slotShell.userData.plotDomain || { min: -0.25, max: 1.35 };
+
+  function computeDecisionGrid(model, cols = 36, rows = 32) {
     const cells = [];
+    const span = plotDomain.max - plotDomain.min;
     for (let r = 0; r < rows; r++) {
-      const gy = -2.4 + ((r + 0.5) / rows) * 4.8;
+      const gy = plotDomain.min + ((r + 0.5) / rows) * span;
       for (let c = 0; c < cols; c++) {
-        const gx = -2.4 + ((c + 0.5) / cols) * 4.8;
-        cells.push(model([gx, gy]));
+        const gx = plotDomain.min + ((c + 0.5) / cols) * span;
+        cells.push(model.predict([gx, gy]));
       }
     }
     return { cols, rows, cells };
   }
 
   function generateTestBatch(seedBatchId) {
-    if (seedBatchId === 1) return samples(false, true);
+    if (seedBatchId === 1) return samples(false, true).slice(0, 24);
     return Array.from({ length: 24 }, (_, i) => {
       const label = i % 2;
-      const cx = label === 0 ? 0.65 : 0.05;
-      const cy = label === 0 ? 0.05 : 0.65;
+      const cx = label === 0 ? 0.54 : 0.24;
+      const cy = label === 0 ? 0.24 : 0.54;
       return {
-        x: [cx + (Math.random() - 0.5) * 0.55, cy + (Math.random() - 0.5) * 0.55],
+        x: [cx + (Math.random() - 0.5) * 0.26, cy + (Math.random() - 0.5) * 0.26],
         label
       };
     });
@@ -538,14 +555,18 @@ export function buildFollowupScene(engine) {
     const dl = Math.max(-1, Math.min(1, Number(driftLevel) || 0));
     let hits = 0;
     const points = batch.map((d, idx) => {
-      const wave = ((idx % 5) - 2) * (nl * 0.32);
-      const pitchSkew = nl * 0.24 - dl * 0.45;
+      const wave = ((idx % 5) - 2) * (nl * 0.24);
+      const skew = nl * 0.14 - dl * 0.32;
       const floor = nl * (0.10 + (idx % 3) * 0.08);
-      const xEval = [d.x[0] + floor + wave - pitchSkew, d.x[1] + floor - wave * 0.6 + pitchSkew * 0.5];
-      const pred = model(xEval) >= 0.5 ? 1 : 0;
+      const xEval = [
+        d.x[0] + floor + wave - skew,
+        d.x[1] + floor - wave * 0.85 + skew * 0.75
+      ];
+      const p = model.predict(xEval);
+      const pred = p >= 0.5 ? 1 : 0;
       const hit = pred === d.label;
       if (hit) hits++;
-      return { x: xEval, hit };
+      return { x: xEval, label: d.label, hit, p };
     });
     return { accPct: Math.round((hits / batch.length) * 100), points };
   }
@@ -556,35 +577,52 @@ export function buildFollowupScene(engine) {
   const noisyAccPct = evalBatchPoints(labModel, currentTestBatch, 1.0, 0).accPct;
   state.liveAccPct = cleanAccPct;
 
-  const slotShell = buildAcousticTesterUnit(THREE, era);
-  slotShell.scale.setScalar(1.12);
-  slotShell.position.set(0.46, deskY, -0.05);
-  slotShell.rotation.y = -0.18;
-  slotShell.visible = false;
-  root.add(slotShell);
-
   function runLiveInference() {
     const nl = Math.max(0, Math.min(1, Number(state.noiseLevel) || 0));
     const dl = Math.max(-1, Math.min(1, Number(state.driftLevel) || 0));
     const res = evalBatchPoints(currentModel, currentTestBatch, nl, dl);
     state.liveAccPct = res.accPct;
-    const labelStr = (nl <= 0.01 && Math.abs(dl) <= 0.01)
-      ? `0% · 安静基准（${state.trainWithNoise ? '含噪重训' : '3h基准'}）`
-      : `噪声 ${Math.round(nl * 100)}% · 频移 ${Math.round(dl * 100)}%`;
+
+    let probeCoord;
+    let probeMeta;
+    if (Array.isArray(state.customProbe)) {
+      probeCoord = state.customProbe;
+      probeMeta = { isCustom: true };
+    } else {
+      const missPt = res.points.find(p => !p.hit) || res.points[0];
+      probeCoord = missPt ? missPt.x : [0.5, 0.5];
+      probeMeta = missPt ? { isCustom: false, hit: missPt.hit, label: missPt.label } : null;
+    }
+    const probeDetail = currentModel.forwardDetail(probeCoord);
+    state.probeP = Number(probeDetail.p.toFixed(4));
+    state.probeHidden = probeDetail.h.map(v => Number(v.toFixed(3)));
+
     slotShell.userData.setAcousticLive({
       noiseLevel: nl,
       driftLevel: dl,
       accPct: state.liveAccPct,
       cleanPct: cleanAccPct,
-      label: labelStr,
       points: res.points,
       decisionGrid: currentGrid,
-      batchId: state.batchId
+      batchId: state.batchId,
+      trainWithNoise: state.trainWithNoise,
+      networkWeights: currentModel.weights,
+      probeDetail,
+      probeMeta
     });
     return res;
   }
 
-  slotShell.userData.setAcousticMode('idle', cleanAccPct, noisyAccPct);
+  // Render informative standby preview (with real clean decision boundary!) right from initial reveal
+  const idleInit = evalBatchPoints(currentModel, currentTestBatch, 0, 0);
+  const idleProbe = currentModel.forwardDetail(idleInit.points[0].x);
+  slotShell.userData.setAcousticMode('idle', cleanAccPct, noisyAccPct, {
+    points: idleInit.points,
+    decisionGrid: currentGrid,
+    networkWeights: currentModel.weights,
+    probeDetail: idleProbe,
+    probeMeta: { isCustom: false, hit: idleInit.points[0].hit, label: idleInit.points[0].label }
+  });
 
   const invitePhone = buildOfficeTelephone(THREE, era);
   invitePhone.position.set(0.56, deskY, 0.30);
@@ -621,7 +659,161 @@ export function buildFollowupScene(engine) {
     if (!state.opened) engine.setPrimaryCue(envShell);
     else if (!state.flipped) engine.setPrimaryCue(cardShell);
     else if (!state.acousticChecked) engine.setPrimaryCue(slotShell);
+    else if (state.analyzerFocused) engine.setPrimaryCue(null);
     else engine.setPrimaryCue(invitePhone);
+  }
+
+  function applyAnalyzerHeroShot() {
+    state.analyzerFocused = true;
+    state.shot = 'analyzer_focus';
+    engine.hands?.resetForScene();
+    // Hero close-up framing the entire 3D Neural Analyzer cleanly BELOW the top-left HUD bar and 100% clear of cardShell!
+    engine.director.applyBeatShot('insert', { fov_deg: 34, pitch_deg: -54, distance_m: 0.68, roll_deg: 0 }, {
+      pos: [0.35, 1.38, 0.35],
+      lookAt: [0.41, deskY + 0.085, -0.09]
+    });
+  }
+
+  function exitAnalyzerFocus({ announce = true } = {}) {
+    if (!state.analyzerFocused) return;
+    state.analyzerFocused = false;
+    state.shot = 'insert';
+    engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -36, distance_m: 0.90, roll_deg: 0 }, {
+      pos: [0.20, 1.40, 0.92],
+      lookAt: [0.20, deskY + 0.06, 0.04]
+    });
+    if (announce) {
+      state.subtitle = '已退回书桌。点右侧电话致电邀请Hinton，或再点声学仪继续实测。';
+    }
+    refreshInvitePhone();
+    refreshCue();
+    engine.onHudUpdate?.();
+  }
+
+  function enterAnalyzerFocus() {
+    if (!state.flipped) return;
+    const wasFocused = state.analyzerFocused;
+    applyAnalyzerHeroShot();
+    if (!state.acousticChecked) {
+      state.noiseStageIndex = 0;
+      state.noiseLevel = NOISE_PRESETS[0];
+      state.acousticChecked = true;
+      state.acousticNoisy = true;
+      state.interactions++;
+      runLiveInference();
+      engine.audio.playCue('rack_hum');
+      engine.emit('followup.acoustic_live_tested', { noiseLevel: state.noiseLevel, driftLevel: state.driftLevel, accPct: state.liveAccPct });
+      const drop = Math.max(0, cleanAccPct - state.liveAccPct);
+      state.subtitle = `已凑近2-3-1推理仪：35%噪声命中${state.liveAccPct}%（-${drop}%）。拖动右侧双推子、按新样本/重训，或点左侧边界图探针。`;
+    } else if (!wasFocused) {
+      runLiveInference();
+      engine.audio.playCue('slide_click');
+      state.subtitle = '已回到2-3-1推理仪特写。拖动右侧双推子、按实体键或直接点左侧边界平面探测激活。';
+    }
+    refreshInvitePhone();
+    refreshCue();
+  }
+
+  function setContinuousCondition(noiseVal, driftVal, { silent = false } = {}) {
+    if (!state.flipped) return;
+    if (typeof noiseVal === 'number' && Number.isFinite(noiseVal)) {
+      state.noiseLevel = Math.max(0, Math.min(1, noiseVal));
+    }
+    if (typeof driftVal === 'number' && Number.isFinite(driftVal)) {
+      state.driftLevel = Math.max(-1, Math.min(1, driftVal));
+    }
+    state.customProbe = null;
+    state.acousticChecked = true;
+    state.acousticNoisy = state.noiseLevel > 0.01 || Math.abs(state.driftLevel) > 0.01;
+    runLiveInference();
+    refreshInvitePhone();
+    refreshCue();
+    if (!silent) {
+      state.interactions++;
+      engine.emit('followup.acoustic_live_tested', {
+        noiseLevel: state.noiseLevel,
+        driftLevel: state.driftLevel,
+        accPct: state.liveAccPct
+      });
+    }
+    const nPct = Math.round(state.noiseLevel * 100);
+    const dPct = Math.round(state.driftLevel * 100);
+    state.subtitle = state.acousticNoisy
+      ? `实时推理：噪声${nPct}%、频移${dPct > 0 ? '+' : ''}${dPct}%下命中${state.liveAccPct}%（较基准-${Math.max(0, cleanAccPct - state.liveAccPct)}%）。`
+      : `实时推理回归安静基准：命中率恢复${state.liveAccPct}%。`;
+  }
+
+  function setProbeCoordinate(coord, { silent = false } = {}) {
+    if (!state.flipped || !Array.isArray(coord)) return;
+    state.customProbe = [
+      Math.max(plotDomain.min, Math.min(plotDomain.max, coord[0])),
+      Math.max(plotDomain.min, Math.min(plotDomain.max, coord[1]))
+    ];
+    state.acousticChecked = true;
+    runLiveInference();
+    if (!silent) {
+      state.interactions++;
+      engine.emit('followup.acoustic_probed', { x: state.customProbe, p: state.probeP, h: state.probeHidden });
+    }
+    const pPct = Math.round((state.probeP ?? 0.5) * 100);
+    state.subtitle = `探针(${state.customProbe[0].toFixed(2)}, ${state.customProbe[1].toFixed(2)})实时前向输出 P(B)=${pPct}%（隐层3节点已同步刷新）。`;
+  }
+
+  function handleResampleLive() {
+    if (!state.flipped) return;
+    if (!state.analyzerFocused) applyAnalyzerHeroShot();
+    state.batchId += 1;
+    state.customProbe = null;
+    state.acousticChecked = true;
+    state.resamplePulse = 1.0;
+    state.interactions++;
+    currentTestBatch = generateTestBatch(state.batchId);
+    runLiveInference();
+    refreshInvitePhone();
+    refreshCue();
+    engine.audio.playCue('switch_click');
+    engine.emit('followup.acoustic_resampled', { batchId: state.batchId, accPct: state.liveAccPct });
+    state.subtitle = `已按下新样本键：实时抽取第${state.batchId}批测试样本，当前命中${state.liveAccPct}%。`;
+  }
+
+  function handleToggleRetrainLive() {
+    if (!state.flipped) return;
+    if (!state.analyzerFocused) applyAnalyzerHeroShot();
+    state.trainWithNoise = !state.trainWithNoise;
+    state.acousticChecked = true;
+    state.interactions++;
+    currentModel = trainDetailed(samples(state.trainWithNoise, false), 22);
+    currentGrid = computeDecisionGrid(currentModel);
+    runLiveInference();
+    refreshInvitePhone();
+    refreshCue();
+    engine.audio.playCue('rack_hum');
+    engine.emit('followup.acoustic_retrained', { trainWithNoise: state.trainWithNoise, accPct: state.liveAccPct });
+    state.subtitle = state.trainWithNoise
+      ? '已锁入含噪重训键：2-3-1网络权重与金色决策边界已实时重算！'
+      : '已弹出重训键：还原3小时安静样本训练模型，加噪时边界迅速失守。';
+  }
+
+  function stepNoisePreset() {
+    if (!state.flipped) return;
+    if (!state.analyzerFocused) {
+      enterAnalyzerFocus();
+      return;
+    }
+    state.noiseStageIndex = (state.noiseStageIndex + 1) % NOISE_PRESETS.length;
+    setContinuousCondition(NOISE_PRESETS[state.noiseStageIndex], state.driftLevel);
+    engine.audio.playCue(state.acousticNoisy ? 'rack_hum' : 'switch_click');
+  }
+
+  function stepDriftPreset() {
+    if (!state.flipped) return;
+    if (!state.analyzerFocused) {
+      enterAnalyzerFocus();
+      return;
+    }
+    state.driftStageIndex = (state.driftStageIndex + 1) % DRIFT_PRESETS.length;
+    setContinuousCondition(state.noiseLevel, DRIFT_PRESETS[state.driftStageIndex]);
+    engine.audio.playCue('switch_click');
   }
 
   engine.registerInteractable(envShell, {
@@ -647,120 +839,234 @@ export function buildFollowupScene(engine) {
     onActivate: () => {
       if (!state.opened) return;
       state.flipped = true;
+      state.analyzerFocused = false;
       state.shot = 'insert';
       cardMat.map = backTex;
       cardMat.needsUpdate = true;
+      // Slide flipped boundary card cleanly left so zero overlap with the 0.42m 3D Neural Analyzer!
+      cardShell.position.set(-0.08, deskY, 0.08);
       slotShell.visible = true;
       engine.audio.playCue('tile_snap');
       engine.emit('followup.sampling_verified', { hours: 3, dailyEmpty: true });
-      // Pull back slightly to frame right lamp shade cleanly & keep left envelope cleanly out of edge!
       engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -36, distance_m: 0.90, roll_deg: 0 }, {
-        pos: [0.24, 1.38, 0.88],
-        lookAt: [0.24, deskY + 0.06, 0.04]
+        pos: [0.20, 1.40, 0.92],
+        lookAt: [0.20, deskY + 0.06, 0.04]
       });
-      state.subtitle = '点右侧声学仪对比噪声影响，测完后点右侧桌面电话致电邀请 Hinton。';
+      state.subtitle = '点右侧2-3-1推理仪凑近实测实时网络，测完点电话致电邀请Hinton。';
       refreshInvitePhone();
       refreshCue();
     }
   });
 
-  function updateSliderCondition(noisePct, driftPct) {
-    if (typeof noisePct === 'number' && Number.isFinite(noisePct)) {
-      state.noiseLevel = Math.max(0, Math.min(1, noisePct / 100));
-    }
-    if (typeof driftPct === 'number' && Number.isFinite(driftPct)) {
-      state.driftLevel = Math.max(-1, Math.min(1, driftPct / 100));
-    }
-    state.acousticChecked = true;
-    state.acousticNoisy = state.noiseLevel > 0 || Math.abs(state.driftLevel) > 0;
-    state.interactions++;
-    runLiveInference();
-    refreshInvitePhone();
-    refreshCue();
-    engine.emit('followup.acoustic_live_tested', {
-      noiseLevel: state.noiseLevel,
-      driftLevel: state.driftLevel,
-      accPct: state.liveAccPct
-    });
-    state.subtitle = state.acousticNoisy
-      ? `教学模拟：噪声${Math.round(state.noiseLevel * 100)}%、频移${Math.round(state.driftLevel * 100)}%下实时命中${state.liveAccPct}%。`
-      : `教学模拟回归安静基准：实时命中率恢复${state.liveAccPct}%。`;
-  }
-
-  function handleResampleLive() {
-    state.batchId += 1;
-    state.acousticChecked = true;
-    state.interactions++;
-    currentTestBatch = generateTestBatch(state.batchId);
-    runLiveInference();
-    refreshInvitePhone();
-    refreshCue();
-    engine.audio.playCue('switch_click');
-    engine.emit('followup.acoustic_resampled', { batchId: state.batchId, accPct: state.liveAccPct });
-    state.subtitle = `教学模拟：已随机抽取第${state.batchId}批新测试样本，当前实时命中${state.liveAccPct}%。`;
-  }
-
-  function handleToggleRetrainLive() {
-    state.trainWithNoise = !state.trainWithNoise;
-    state.acousticChecked = true;
-    state.interactions++;
-    currentModel = train(samples(state.trainWithNoise, false), 20);
-    currentGrid = computeDecisionGrid(currentModel);
-    runLiveInference();
-    refreshInvitePhone();
-    refreshCue();
-    engine.audio.playCue('rack_hum');
-    engine.emit('followup.acoustic_retrained', { trainWithNoise: state.trainWithNoise, accPct: state.liveAccPct });
-    state.subtitle = state.trainWithNoise
-      ? '教学模拟：已用含噪样本实时重训2-3-1网络，观察决策边界变化！'
-      : '教学模拟：已还原仅用安静样本训练的模型，加噪时边界迅速失守。';
-  }
-
-  engine.registerInteractable(slotShell, {
-    id: 'followup.empty_slot',
-    name: '日常口语声学对照仪',
-    label: '旋钮切换 35% / 70% / 100% / 0% 声学漂移实测',
-    gesture: 'press',
-    handSide: 'right',
-    onActivate: () => {
-      if (!state.flipped) return;
-      state.noiseStageIndex = (state.noiseStageIndex + 1) % NOISE_PRESETS.length;
-      state.noiseLevel = NOISE_PRESETS[state.noiseStageIndex];
-      state.acousticChecked = true;
-      state.acousticNoisy = state.noiseLevel > 0 || Math.abs(state.driftLevel) > 0;
-      state.interactions++;
-      runLiveInference();
-      const accPct = state.liveAccPct;
-      refreshInvitePhone();
-      engine.audio.playCue(state.acousticNoisy ? 'rack_hum' : 'switch_click');
-      engine.emit('followup.acoustic_live_tested', { noiseLevel: state.noiseLevel, driftLevel: state.driftLevel, accPct });
-      if (state.noiseLevel <= 0 && Math.abs(state.driftLevel) <= 0) {
-        state.subtitle = `教学模拟回归0%基准：命中率恢复${accPct}%。再转旋钮加噪，或点电话致电。`;
-      } else {
-        const drop = Math.max(0, cleanAccPct - accPct);
-        state.subtitle = `教学模拟：${Math.round(state.noiseLevel * 100)}%噪声下命中跌至${accPct}%（-${drop}%）。可调滑块或致电。`;
-      }
-      refreshCue();
-    }
-  });
-
-  engine.interactables.push({
-    id: 'followup.resample_live',
-    name: '随机抽取新测试样本',
-    label: '在声学对照仪生成全新随机 2D 测试样本',
+  // Register unified 3D physical instrument controls (all mounted directly on slotShell!)
+  engine.registerInteractable(slotShell.userData.noiseFader, {
+    id: 'followup.noise_fader',
+    name: '环境噪声推子（0%–100%）',
+    label: '上下拖动或点击调节环境噪声强度',
     gesture: 'none',
-    object: new THREE.Group(),
+    onActivate: () => stepNoisePreset()
+  });
+
+  engine.registerInteractable(slotShell.userData.driftFader, {
+    id: 'followup.drift_fader',
+    name: '口音频移推子（-100%–+100%）',
+    label: '上下拖动或点击调节说话人口音频移',
+    gesture: 'none',
+    onActivate: () => stepDriftPreset()
+  });
+
+  engine.registerInteractable(slotShell.userData.resampleBtn, {
+    id: 'followup.resample_live',
+    name: '随机新样本按键',
+    label: '按下抽取全新一批随机声学测试样本',
+    gesture: 'none',
     onActivate: () => handleResampleLive()
   });
 
-  engine.interactables.push({
+  engine.registerInteractable(slotShell.userData.retrainBtn, {
     id: 'followup.retrain_live',
-    name: '含噪样本实时重训切换',
-    label: '切换安静训练与含噪实时重训 2-3-1 模型',
+    name: '含噪重训按键',
+    label: '按下实时用含噪样本重训 2-3-1 神经网络',
     gesture: 'none',
-    object: new THREE.Group(),
     onActivate: () => handleToggleRetrainLive()
   });
+
+  engine.registerInteractable(slotShell.userData.screenPlane, {
+    id: 'followup.probe_screen',
+    name: '2-3-1 实时决策边界屏',
+    label: '点击或拖动左侧平面探针，观察隐层与输出节点实时激活',
+    gesture: 'none',
+    onActivate: () => {
+      if (!state.flipped) return;
+      if (!state.analyzerFocused) {
+        enterAnalyzerFocus();
+        return;
+      }
+      // Keyboard/test fallback cycles probe across contrasting feature-space regions
+      const nextX = state.customProbe && state.customProbe[0] > 0.6 ? [0.22, 0.78] : [0.82, 0.24];
+      setProbeCoordinate(nextX);
+      engine.audio.playCue('switch_click');
+    }
+  });
+
+  engine.registerInteractable(slotShell, {
+    id: 'followup.empty_slot',
+    name: '2-3-1 声学神经推理仪',
+    label: '凑近观察并在机身推子与屏幕上实时测试神经网络',
+    gesture: 'none',
+    onActivate: () => stepNoisePreset()
+  });
+
+  engine.interactables.push({
+    id: 'followup.exit_analyzer',
+    name: '退回书桌视角',
+    label: '退出推理仪特写并退回书桌',
+    gesture: 'none',
+    object: new THREE.Group(),
+    onActivate: () => exitAnalyzerFocus()
+  });
+
+  // Direct 3D fader dragging & live 2D boundary screen probing on the analyzer deck!
+  const dragRaycaster = new THREE.Raycaster();
+  const dragPointer = new THREE.Vector2();
+  const deckPlane = new THREE.Plane();
+  const deckNormal = new THREE.Vector3();
+  const deckOrigin = new THREE.Vector3();
+  const deckQuat = new THREE.Quaternion();
+  const hitWorld = new THREE.Vector3();
+  const hitLocal = new THREE.Vector3();
+  let activeDrag = null; // 'noise' | 'drift' | 'probe' | null
+  let activePointerId = null;
+
+  function setDragPointer(e) {
+    const rect = engine.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return false;
+    dragPointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    dragPointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    engine.camera.updateMatrixWorld();
+    dragRaycaster.setFromCamera(dragPointer, engine.camera);
+    return true;
+  }
+
+  function applyFaderAtPointer(mode, e, { silent = true } = {}) {
+    if (!setDragPointer(e)) return false;
+    const deck = slotShell.userData.deckGroup;
+    deck.updateWorldMatrix(true, false);
+    deck.getWorldPosition(deckOrigin);
+    deck.getWorldQuaternion(deckQuat);
+    deckNormal.set(0, 1, 0).applyQuaternion(deckQuat).normalize();
+    deckPlane.setFromNormalAndCoplanarPoint(deckNormal, deckOrigin);
+    if (!dragRaycaster.ray.intersectPlane(deckPlane, hitWorld)) return false;
+    hitLocal.copy(hitWorld);
+    deck.worldToLocal(hitLocal);
+    const { zTop, zBot } = slotShell.userData.faderBounds;
+    const u = Math.max(0, Math.min(1, (zBot - hitLocal.z) / (zBot - zTop)));
+    if (mode === 'noise') {
+      setContinuousCondition(u, state.driftLevel, { silent });
+    } else if (mode === 'drift') {
+      const snapped = Math.abs(u - 0.5) < 0.035 ? 0 : (u * 2 - 1);
+      setContinuousCondition(state.noiseLevel, snapped, { silent });
+    }
+    engine.onHudUpdate?.();
+    return true;
+  }
+
+  function applyProbeAtPointer(e, { silent = true } = {}) {
+    if (!setDragPointer(e)) return false;
+    const hits = dragRaycaster.intersectObject(slotShell.userData.screenPlane, false);
+    if (!hits.length || !hits[0].uv) return false;
+    const coord = slotShell.userData.mapScreenUvToProbe(hits[0].uv);
+    if (!coord) return false;
+    setProbeCoordinate(coord, { silent });
+    engine.onHudUpdate?.();
+    return true;
+  }
+
+  function onCanvasPointerDown(e) {
+    if (e.button !== 0) return;
+    if (typeof document !== 'undefined' && (document.body?.classList?.contains('drawer-open') || document.body?.classList?.contains('cutscene-active'))) return;
+    if (engine.activeScene?.root !== root || engine.activeScene?.id !== 'followup') return;
+    if (!state.flipped || !state.analyzerFocused) return;
+    if (!setDragPointer(e)) return;
+
+    const hits = dragRaycaster.intersectObjects(
+      [slotShell.userData.noiseFader, slotShell.userData.driftFader, slotShell.userData.screenPlane],
+      true
+    );
+    if (!hits.length) return;
+    const first = hits[0];
+    let cur = first.object;
+    while (cur && cur !== slotShell) {
+      if (cur === slotShell.userData.noiseFader) {
+        activeDrag = 'noise';
+        break;
+      }
+      if (cur === slotShell.userData.driftFader) {
+        activeDrag = 'drift';
+        break;
+      }
+      if (cur === slotShell.userData.screenPlane) {
+        const coord = slotShell.userData.mapScreenUvToProbe(first.uv);
+        if (coord) activeDrag = 'probe';
+        break;
+      }
+      cur = cur.parent;
+    }
+    if (!activeDrag) return;
+    activePointerId = e.pointerId;
+    engine._suppressNextClick = true;
+    try { engine.canvas.setPointerCapture?.(e.pointerId); } catch {}
+    if (activeDrag === 'probe') {
+      applyProbeAtPointer(e, { silent: false });
+      engine.audio.playCue('switch_click');
+    } else {
+      applyFaderAtPointer(activeDrag, e, { silent: false });
+      engine.audio.playCue('switch_click');
+    }
+  }
+
+  function onCanvasPointerMove(e) {
+    if (!activeDrag || e.pointerId !== activePointerId) return;
+    if (activeDrag === 'probe') {
+      applyProbeAtPointer(e, { silent: true });
+    } else {
+      applyFaderAtPointer(activeDrag, e, { silent: true });
+    }
+  }
+
+  function onCanvasPointerUp(e) {
+    if (!activeDrag || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+    if (activeDrag === 'noise' || activeDrag === 'drift') {
+      engine.emit('followup.acoustic_live_tested', {
+        noiseLevel: state.noiseLevel,
+        driftLevel: state.driftLevel,
+        accPct: state.liveAccPct
+      });
+    } else if (activeDrag === 'probe' && state.customProbe) {
+      engine.emit('followup.acoustic_probed', { x: state.customProbe, p: state.probeP, h: state.probeHidden });
+    }
+    try { engine.canvas.releasePointerCapture?.(e.pointerId); } catch {}
+    activeDrag = null;
+    activePointerId = null;
+  }
+
+  function onWindowKeyDown(e) {
+    if (e.key !== 'Escape') return;
+    if (typeof document !== 'undefined' && (document.body?.classList?.contains('drawer-open') || document.body?.classList?.contains('cutscene-active'))) return;
+    if (engine.activeScene?.root !== root || engine.activeScene?.id !== 'followup') return;
+    if (!state.analyzerFocused) return;
+    exitAnalyzerFocus();
+  }
+
+  if (engine.canvas) {
+    engine.canvas.addEventListener('pointerdown', onCanvasPointerDown);
+    engine.canvas.addEventListener('pointermove', onCanvasPointerMove);
+    engine.canvas.addEventListener('pointerup', onCanvasPointerUp);
+    engine.canvas.addEventListener('pointercancel', onCanvasPointerUp);
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', onWindowKeyDown);
+  }
 
   engine.registerInteractable(invitePhone, {
     id: 'followup.next_redmond',
@@ -782,6 +1088,7 @@ export function buildFollowupScene(engine) {
         engine.switchScene('redmond', { transition: 'train' });
         return;
       }
+      state.analyzerFocused = false;
       state.invitePhoneInspected = true;
       state.phoneLiftedToEar = true;
       state.phoneTransitionScheduled = true;
@@ -846,34 +1153,56 @@ export function buildFollowupScene(engine) {
       refreshCue();
     },
     getHud() {
+      const choices = (state.analyzerFocused && !state.phoneLiftedToEar)
+        ? [
+            {
+              id: 'exit_analyzer',
+              label: '完成实测 · 返回书桌致电 Hinton',
+              onSelect: () => exitAnalyzerFocus()
+            }
+          ]
+        : [];
       return {
         sceneTitle: '数月后 · 邓力的书桌 · 原始数据核查',
         role: '视角：邓力（先看原始数据，再查采样范围）',
         actTag: '第二幕 · 原始数据核查',
         shotTag: state.shot === 'phone_insert'
-          ? '分镜 2C · 致电邀请特写'
-          : state.shot === 'insert'
-            ? '分镜 2B · 背面边界特写'
-            : '分镜 2A · 书桌全景',
+          ? '分镜 2D · 致电邀请特写'
+          : state.shot === 'analyzer_focus'
+            ? '分镜 2C · 2-3-1 实时推理仪特写'
+            : state.shot === 'insert'
+              ? '分镜 2B · 背面边界特写'
+              : '分镜 2A · 书桌全景',
         subtitle: state.subtitle,
-        liveAcoustic: (state.flipped && !state.phoneLiftedToEar) ? {
-          noisePct: Math.round(state.noiseLevel * 100),
-          driftPct: Math.round(state.driftLevel * 100),
-          accPct: state.liveAccPct,
-          cleanPct: cleanAccPct,
-          batchId: state.batchId,
-          trainWithNoise: state.trainWithNoise,
-          onNoiseChange: pct => updateSliderCondition(pct, undefined),
-          onDriftChange: pct => updateSliderCondition(undefined, pct),
-          onResample: () => handleResampleLive(),
-          onToggleRetrain: () => handleToggleRetrainLive()
-        } : null,
-        l1: '测试边界：约 3 小时受控实验室录音（技术背景据尾注 2009 NIPS 论文按音素 PER 评估，不可与第 69 页 Google 词错率 WER 直接混比）；空槽声学分离度来自 sim/acoustics.mjs 教学样本。',
-        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 61–62 页及尾注。邓力初读论文初稿难以置信，索要并打开邮件核对原始数据后认可其实验室表现；为守 S10 不伪造收件箱，桌面以牛皮纸封套重构电邮附件；书桌电话致电邀请亦为叙事舞台化重构。'
+        choices,
+        l1: '测试边界：约 3 小时受控实验室录音（技术背景据尾注 2009 NIPS 论文按音素 PER 评估，不可与第 69 页 Google 词错率 WER 直接混比）；推理仪实时调用 sim/acoustics.mjs 2-3-1 反向传播网络，现场计算 36×32 决策边界热图、真实权重与隐层激活（噪声、频移、随机抽样与含噪重训均为教学演示）。',
+        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 61–62 页及尾注。邓力初读论文初稿难以置信，索要并打开邮件核对原始数据后认可其实验室表现；为守 S10 不伪造收件箱，桌面以牛皮纸封套重构电邮附件；书桌电话致电邀请与 2-3-1 声学推理仪均为叙事与教学舞台化重构。'
       };
     },
     getState: () => ({ ...state }),
+    dispose() {
+      if (phoneAutoTimer) {
+        clearTimeout(phoneAutoTimer);
+        phoneAutoTimer = null;
+      }
+      if (engine.canvas) {
+        engine.canvas.removeEventListener('pointerdown', onCanvasPointerDown);
+        engine.canvas.removeEventListener('pointermove', onCanvasPointerMove);
+        engine.canvas.removeEventListener('pointerup', onCanvasPointerUp);
+        engine.canvas.removeEventListener('pointercancel', onCanvasPointerUp);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('keydown', onWindowKeyDown);
+      }
+    },
     update(dt) {
+      if (state.resamplePulse > 0) {
+        state.resamplePulse = Math.max(0, state.resamplePulse - dt * 5.2);
+        slotShell.userData.setButtonStates?.({
+          retrainActive: state.trainWithNoise,
+          resamplePulse: engine.reducedMotion ? 0 : state.resamplePulse
+        });
+      }
       if (state.phonePickingUp) {
         state.phonePickupProgress = Math.min(1, state.phonePickupProgress + dt / 0.62);
         invitePhone.userData.setHandsetToEarProgress?.(state.phonePickupProgress);

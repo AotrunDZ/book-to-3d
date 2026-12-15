@@ -125,6 +125,7 @@ export class ExperienceEngine {
     this.activeScene = null;
     this.activeCutscene = null;
     this._previewCutscene = null;
+    this._suppressNextClick = false;
     this.sceneRegistry = new Map();
     this.onHudUpdate = null;
 
@@ -389,6 +390,7 @@ export class ExperienceEngine {
 
     const doSwap = () => {
       if (this._previewCutscene) this.clearPreviewCutscene3D();
+      if (this.activeScene?.dispose) this.activeScene.dispose();
       if (this.activeScene?.root) {
         this.scene.remove(this.activeScene.root);
         this._disposeSceneResources(this.activeScene.root);
@@ -514,6 +516,10 @@ export class ExperienceEngine {
     });
 
     this.canvas.addEventListener('click', e => {
+      if (this._suppressNextClick) {
+        this._suppressNextClick = false;
+        return;
+      }
       if (document.body.classList.contains('drawer-open')) return;
       this._pointerDirty = false;
       this.focusIndex = -1;

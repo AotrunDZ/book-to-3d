@@ -31,14 +31,6 @@ const elActTag = document.getElementById('hud-act-tag');
 const elShotTag = document.getElementById('hud-shot-tag');
 const elDrawer = document.getElementById('info-drawer');
 const elCompleteBanner = document.getElementById('chapter-complete-banner');
-const elLivePanel = document.getElementById('live-acoustic-panel');
-const elLiveReadout = document.getElementById('live-acoustic-readout');
-const sliderNoise = document.getElementById('slider-acoustic-noise');
-const valNoise = document.getElementById('val-acoustic-noise');
-const sliderDrift = document.getElementById('slider-acoustic-drift');
-const valDrift = document.getElementById('val-acoustic-drift');
-const btnResample = document.getElementById('btn-acoustic-resample');
-const btnRetrain = document.getElementById('btn-acoustic-retrain');
 const elL1 = document.getElementById('drawer-l1');
 const elL2 = document.getElementById('drawer-l2');
 const btnInfo = document.getElementById('btn-info');
@@ -56,26 +48,6 @@ if (elEpiAttr) elEpiAttr.textContent = CHAPTER_EPIGRAPH.attribution;
 
 let activeTab = 'l1l2';
 let lastChronicleKey = null;
-let currentLiveAcoustic = null;
-
-function updateLiveAcousticDisplay(la) {
-  if (!elLivePanel) return;
-  currentLiveAcoustic = la || null;
-  if (!la) {
-    elLivePanel.hidden = true;
-    return;
-  }
-  elLivePanel.hidden = false;
-  if (elLiveReadout) elLiveReadout.textContent = `命中 ${la.accPct}% · 批次 #${la.batchId}`;
-  if (sliderNoise && document.activeElement !== sliderNoise) sliderNoise.value = String(la.noisePct);
-  if (valNoise) valNoise.textContent = `${la.noisePct}%`;
-  if (sliderDrift && document.activeElement !== sliderDrift) sliderDrift.value = String(la.driftPct);
-  if (valDrift) valDrift.textContent = `${la.driftPct > 0 ? '+' : ''}${la.driftPct}%`;
-  if (btnRetrain) {
-    btnRetrain.textContent = la.trainWithNoise ? '还原安静训练' : '含噪重训对比';
-    btnRetrain.classList.toggle('is-active', Boolean(la.trainWithNoise));
-  }
-}
 
 function setDrawerTab(tabName) {
   activeTab = tabName;
@@ -227,7 +199,6 @@ function syncHud() {
   }
   elL1.textContent = h.l1;
   elL2.textContent = h.l2;
-  updateLiveAcousticDisplay(h.liveAcoustic);
 
   const curSceneId = engine.activeScene.id;
   document.querySelectorAll('[data-jump-scene]').forEach(btn => {
@@ -272,31 +243,6 @@ document.querySelectorAll('[data-jump-scene]').forEach(btn => {
 });
 document.getElementById('btn-complete-story')?.addEventListener('click', () => openDrawer('story'));
 document.getElementById('btn-complete-replay')?.addEventListener('click', () => engine.switchScene('whistler'));
-
-sliderNoise?.addEventListener('input', e => {
-  if (!currentLiveAcoustic) return;
-  currentLiveAcoustic.onNoiseChange?.(Number(e.target.value));
-  const h = engine.activeScene?.getHud?.();
-  if (h?.subtitle && elSubtitle) elSubtitle.textContent = h.subtitle;
-  updateLiveAcousticDisplay(h?.liveAcoustic);
-});
-sliderDrift?.addEventListener('input', e => {
-  if (!currentLiveAcoustic) return;
-  currentLiveAcoustic.onDriftChange?.(Number(e.target.value));
-  const h = engine.activeScene?.getHud?.();
-  if (h?.subtitle && elSubtitle) elSubtitle.textContent = h.subtitle;
-  updateLiveAcousticDisplay(h?.liveAcoustic);
-});
-btnResample?.addEventListener('click', () => {
-  if (!currentLiveAcoustic) return;
-  currentLiveAcoustic.onResample?.();
-  syncHud();
-});
-btnRetrain?.addEventListener('click', () => {
-  if (!currentLiveAcoustic) return;
-  currentLiveAcoustic.onToggleRetrain?.();
-  syncHud();
-});
 
 await preloadChapterModels();
 engine.switchScene(initialScene, { immediate: true });

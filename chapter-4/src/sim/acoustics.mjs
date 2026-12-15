@@ -14,7 +14,7 @@ export function samples(noisy, test = false) {
   })
 }
 const sigmoid = x => 1 / (1 + Math.exp(-x))
-export function train(data, epochs) {
+export function trainDetailed(data, epochs) {
   const hidden = [[.23,-.28,.02],[-.31,.18,-.04],[.17,.33,.13]]
   const out = [.24,-.26,.12,0]
   function forward(x) {
@@ -36,5 +36,18 @@ export function train(data, epochs) {
       out[3] -= .055*delta
     }
   }
-  return x => forward(x).p
+  return {
+    predict: x => forward(x).p,
+    forwardDetail: x => {
+      const {h,p} = forward(x)
+      return {x: [x[0], x[1]], h: [...h], p}
+    },
+    weights: {
+      hidden: hidden.map(row => [...row]),
+      out: [...out]
+    }
+  }
+}
+export function train(data, epochs) {
+  return trainDetailed(data, epochs).predict
 }
