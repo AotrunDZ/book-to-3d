@@ -23,8 +23,10 @@ import {
   buildLabBadgeProp,
   buildConferencePreprintProp,
   buildModelTransferDrive,
+  buildEmergencyFanButton,
   createTimelineRulerTexture,
   createMatlabIdeTexture,
+  createBldg99LoginTexture,
   createThermalTelemetryTexture
 } from '../props.mjs';
 
@@ -48,11 +50,16 @@ export function buildRedmondScene(engine) {
 
   const state = {
     subphase: '2009_standing', // '2009_standing' | '2010_budget' | '2010_gpu' | '2011_printer'
+    loginUnlocked: false,
+    loginAttempts: 0,
+    charChunk: 0,
     matlabChecked: false,
     keyBursts: 0,
     budgetOption: 'generic', // 'generic' (Acero) | 'dedicated' (Hinton)
     budgetTestedGeneric: false,
     budgetPassedDedicated: false,
+    fanBoosted: false,
+    fanSpinSpeed: 0,
     lanes: 1,
     leftRun: null,
     rightRun: null,
@@ -86,8 +93,8 @@ export function buildRedmondScene(engine) {
     feedBtnPulse: 0,
     rackPulse: 0,
     interactions: 0,
-    // p.63-64 mandatory L0: back injury prevents driving/flying + ~3-day train + Bldg 99 login password + Hinton already typing MATLAB!
-    subtitle: '2009年11月99号楼。Hinton因背伤不能开车乘机、坐近三天火车赴约，闯过密码后正写MATLAB，点键盘插手同敲。'
+    // p.63-64 mandatory L0: ~3-day train + Bldg 99 login password + Hinton MATLAB co-typing
+    subtitle: '2009年11月99号楼。Hinton坐近三天火车赴约，先点键盘或屏幕帮他通过访客登录。'
   };
 
   // =========================================================================
@@ -127,19 +134,31 @@ export function buildRedmondScene(engine) {
     if (state.coTypeTurn === 2) return 8;
     return 9;
   }
-  const matlabMon = buildLcdMonitor(THREE, 'C', createMatlabIdeTexture(THREE, {
-    pages: 2,
-    authorTag: state.authorTag,
-    visibleLines: MATLAB_SCRIPT.slice(0, matlabVisibleCount),
-    done: false
+  const matlabMon = buildLcdMonitor(THREE, 'C', createBldg99LoginTexture(THREE, {
+    unlocked: false,
+    attempts: 0
   }));
   function renderMatlabScreen() {
-    const tex = createMatlabIdeTexture(THREE, {
-      pages: getMatlabPages(),
-      authorTag: state.authorTag,
-      visibleLines: MATLAB_SCRIPT.slice(0, matlabVisibleCount),
-      done: state.matlabChecked
-    });
+    let tex;
+    if (!state.loginUnlocked) {
+      tex = createBldg99LoginTexture(THREE, {
+        unlocked: false,
+        attempts: state.loginAttempts
+      });
+    } else {
+      let visibleLines = MATLAB_SCRIPT.slice(0, matlabVisibleCount);
+      if (state.charChunk === 1 && matlabVisibleCount < MATLAB_SCRIPT.length) {
+        const nextLine = MATLAB_SCRIPT[matlabVisibleCount];
+        const halfLen = Math.max(4, Math.ceil(nextLine.text.length * 0.5));
+        visibleLines = [...visibleLines, { text: nextLine.text.slice(0, halfLen) + '_', author: nextLine.author }];
+      }
+      tex = createMatlabIdeTexture(THREE, {
+        pages: getMatlabPages(),
+        authorTag: state.authorTag,
+        visibleLines,
+        done: state.matlabChecked
+      });
+    }
     const prevTex = matlabMon.userData.screenMat.map;
     matlabMon.userData.screenMat.map = tex;
     matlabMon.userData.screenMat.emissiveMap = tex;
@@ -194,6 +213,10 @@ export function buildRedmondScene(engine) {
   thermalBtn.userData.handAnchorLocal = new THREE.Vector3(0.034, 0.068, -0.034);
   phaseBudget.add(thermalBtn);
 
+  const maxFanBtn = buildEmergencyFanButton(THREE, era);
+  maxFanBtn.position.set(-0.14, deskY, 0.30);
+  phaseBudget.add(maxFanBtn);
+
   const thermalScreen = buildLcdMonitor(THREE, era, createWorldTextTexture(THREE, ['THERMAL SIM', '待测硬件方案'], { typeRole: 'type.typewriter', era, width: 460, height: 310, bg: '#1D2225', fg: '#DCEAE0', fontSize: 26, padding: 28 }));
   thermalScreen.position.set(-0.18, deskY, -0.26);
   phaseBudget.add(thermalScreen);
@@ -219,6 +242,7 @@ export function buildRedmondScene(engine) {
     const monTex = createThermalTelemetryTexture(THREE, {
       option: state.budgetOption,
       tested: currentTested,
+      fanBoosted: state.budgetOption === 'generic' && state.fanBoosted,
       progress: currentTested ? state.thermalAnimProgress : 0
     });
     const prevMonTex = thermalScreen.userData.screenMat.map;
@@ -511,7 +535,8 @@ export function buildRedmondScene(engine) {
     if (state.subphase === '2009_standing') {
       engine.setPrimaryCue(!state.matlabChecked ? kbShell : gpuCardSample);
     } else if (state.subphase === '2010_budget') {
-      if (!state.budgetTestedGeneric) engine.setPrimaryCue(thermalBtn);
+      if (!state.budgetTestedGeneric && state.budgetOption === 'generic') engine.setPrimaryCue(thermalBtn);
+      else if (!state.budgetTestedGeneric && state.budgetOption === 'dedicated') engine.setPrimaryCue(state.budgetPassedDedicated ? hwSwitch : thermalBtn);
       else if (state.budgetOption === 'generic') engine.setPrimaryCue(hwSwitch);
       else if (!state.budgetPassedDedicated) engine.setPrimaryCue(thermalBtn);
       else engine.setPrimaryCue(dahlBadgeProp);
@@ -525,25 +550,63 @@ export function buildRedmondScene(engine) {
     }
   }
 
-  function runMatlabPrototype(source = 'keyboard') {
+  let nextPhysicalKeystroke = false;
+  function runMatlabPrototype(source = 'keyboard', { charByChar = false } = {}) {
     const immediate = Boolean(engine.captureMode || engine.reducedMotion);
-    if (!immediate && (state.typingActor === 'deng' || state.typingActor === 'hinton_reply')) {
+    if (!immediate && state.typingActor === 'hinton_reply') {
       engine.hands?.resetForScene();
       return;
     }
-    state.keyBursts++;
-    state.coTypePulse = 1.0;
-    if (source === 'keyboard') {
-      state.kbPulse = 1.0;
-      engine.audio.playCue('key_clack');
-    } else if (source === 'monitor' || source === 'mouse') {
-      state.mousePulse = 1.0;
-      engine.audio.playCue('mouse_click');
+    if (!immediate && state.typingActor === 'deng') {
+      return;
     }
+
+    if (!state.loginUnlocked) {
+      state.loginUnlocked = true;
+      state.loginAttempts++;
+      state.keyBursts++;
+      if (source === 'keyboard') {
+        state.kbPulse = 1.0;
+        engine.audio.playCue('key_clack');
+      } else if (source === 'monitor' || source === 'mouse') {
+        state.mousePulse = 1.0;
+        engine.audio.playCue('mouse_click');
+      }
+      engine.emit('redmond.login_unlocked', { source, immediate });
+      if (!immediate) {
+        state.typingActor = 'hinton';
+        state.authorTag = '✎ Hinton 执笔中';
+        renderMatlabScreen();
+        state.subtitle = '闯过99号楼繁琐登录密码！Hinton已开写MATLAB，连敲键盘插手合写。';
+        refreshCue();
+        return;
+      }
+    } else {
+      state.keyBursts++;
+      if (source === 'keyboard') {
+        state.kbPulse = 1.0;
+        engine.audio.playCue('key_clack');
+      } else if (source === 'monitor' || source === 'mouse') {
+        state.mousePulse = 1.0;
+        engine.audio.playCue('mouse_click');
+      }
+    }
+
+    state.coTypePulse = 1.0;
     if (state.coTypeTurn >= 3) {
       engine.hands?.resetForScene();
       return;
     }
+
+    if (!immediate && charByChar && source === 'keyboard' && !state.matlabChecked) {
+      if (state.charChunk === 0) {
+        state.charChunk = 1;
+        state.authorTag = '✎ Deng 键入代码中';
+        renderMatlabScreen();
+        return;
+      }
+    }
+    state.charChunk = 0;
 
     state.coTypeTurn = Math.min(3, state.coTypeTurn + 1);
     if (state.coTypeTurn === 1) {
@@ -609,7 +672,7 @@ export function buildRedmondScene(engine) {
     gesture: 'type',
     onActivate: () => {
       if (state.subphase !== '2009_standing') return;
-      runMatlabPrototype('keyboard');
+      runMatlabPrototype('keyboard', { charByChar: nextPhysicalKeystroke });
     }
   });
   engine.registerInteractable(mouseShell, {
@@ -684,6 +747,10 @@ export function buildRedmondScene(engine) {
     onActivate: () => {
       if (state.subphase !== '2010_budget') return;
       state.budgetOption = state.budgetOption === 'generic' ? 'dedicated' : 'generic';
+      if (state.budgetOption === 'dedicated') {
+        state.fanBoosted = false;
+        maxFanBtn.userData.setBoosted?.(false, false);
+      }
       state.thermalAnimProgress = 1;
       state.thermalAnimRunning = false;
       state.thermalAnimStep = 8;
@@ -716,7 +783,7 @@ export function buildRedmondScene(engine) {
         if (state.budgetPassedDedicated) dahlBadgeProp.visible = true;
         state.subtitle = state.budgetPassedDedicated
           ? '教学模拟对照完成；我听取风险判断拍板购入专用GPU，右侧留存事后档案。点右下Dahl访客工牌进入GPU工位。'
-          : '模拟告警：通用卡连跑数日可能烧毁！拨左杆换专用GPU卡再测。';
+          : '模拟告警：通用卡连跑数日可能烧毁！可试全速散热或拨左杆换专用GPU。';
       } else {
         state.budgetPassedDedicated = true;
         engine.emit('redmond.budget_dedicated_passed', {});
@@ -728,6 +795,29 @@ export function buildRedmondScene(engine) {
         }
       }
       refreshBudgetDisplays();
+      refreshCue();
+    }
+  });
+  engine.registerInteractable(maxFanBtn, {
+    id: 'redmond.boost_fan',
+    name: '全速应急散热按钮（MAX FAN）',
+    label: '将散热风扇拉满 100%，测试能否压住通用卡温升',
+    gesture: 'press',
+    handSide: 'right',
+    onActivate: () => {
+      if (state.subphase !== '2010_budget') return;
+      if (state.budgetOption !== 'generic' || !state.budgetTestedGeneric) {
+        engine.hands?.resetForScene();
+        state.subtitle = '请先切至廉价通用卡并运行热载模拟，温升告警时再试全速散热。';
+        return;
+      }
+      state.fanBoosted = true;
+      state.fanSpinSpeed = 28;
+      maxFanBtn.userData.setBoosted?.(true, true);
+      engine.audio.playCue('rack_hum');
+      engine.emit('redmond.fan_boosted', {});
+      refreshBudgetDisplays();
+      state.subtitle = '风扇已拉满100%！温度略降后仍冲破90°C烧毁线。拨左杆换专用GPU卡再测。';
       refreshCue();
     }
   });
@@ -849,8 +939,10 @@ export function buildRedmondScene(engine) {
       }
       engine.audio.playCue('rack_hum');
       engine.emit('redmond.entered_printer_cutscene', {});
-      setSubphase('2011_printer');
-      state.subtitle = 'Mohamed赴IBM、RIM（黑莓）婉拒；Google数据中心无GPU（图形芯片），机器藏打印机旁借噪音掩护。点主机。';
+      engine.playSubCutscene('flight_walk', () => {
+        setSubphase('2011_printer');
+        state.subtitle = 'Mohamed赴IBM、RIM（黑莓）婉拒；Google数据中心无GPU（图形芯片），机器藏打印机旁借噪音掩护。点主机。';
+      });
     }
   });
 
@@ -872,7 +964,7 @@ export function buildRedmondScene(engine) {
       }
       state.printerInspected = true;
       engine.emit('redmond.printer_gpu_linked', {});
-      engine.switchScene('montreal');
+      engine.switchScene('montreal', { transition: 'remote_link' });
     }
   });
 
@@ -902,7 +994,7 @@ export function buildRedmondScene(engine) {
       engine.audio.playCue('rack_hum');
       state.printerInspected = true;
       engine.emit('redmond.printer_gpu_linked', {});
-      engine.switchScene('montreal');
+      engine.switchScene('montreal', { transition: 'remote_link' });
     }
   });
 
@@ -931,7 +1023,7 @@ export function buildRedmondScene(engine) {
   if (typeof window !== 'undefined') {
     let lastKeyTypeAt = 0;
     window.addEventListener('keydown', e => {
-      if (typeof document !== 'undefined' && document.body?.classList?.contains('drawer-open')) return;
+      if (typeof document !== 'undefined' && (document.body?.classList?.contains('drawer-open') || document.body?.classList?.contains('cutscene-active'))) return;
       if (engine.activeScene?.root !== root || engine.activeScene?.id !== 'redmond') return;
       if (state.subphase !== '2009_standing' || state.matlabChecked) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -944,7 +1036,12 @@ export function buildRedmondScene(engine) {
       const now = performance.now();
       if (now - lastKeyTypeAt < 220) return;
       lastKeyTypeAt = now;
-      engine.triggerAction('redmond.keyboard');
+      nextPhysicalKeystroke = true;
+      try {
+        engine.triggerAction('redmond.keyboard');
+      } finally {
+        nextPhysicalKeystroke = false;
+      }
     });
   }
 
@@ -989,6 +1086,7 @@ export function buildRedmondScene(engine) {
     },
     getState: () => ({
       ...state,
+      loginUnlocked: state.loginUnlocked,
       hintonIsTyping: state.typingActor === 'hinton' || state.typingActor === 'hinton_reply',
       hintonHasArms: Boolean(standFig.userData.armLeft && standFig.userData.armRight)
     }),
@@ -1099,6 +1197,15 @@ export function buildRedmondScene(engine) {
           const dist = Math.abs(idx - wave);
           led.material.emissiveIntensity = state.rackPulse > 0.02 ? (dist < 1.2 ? 1.85 : 0.45) : 0.62;
         });
+      }
+      if (state.subphase === '2010_budget') {
+        const isGenericTested = state.budgetOption === 'generic' && state.budgetTestedGeneric;
+        const fanRate = !isGenericTested ? 0 : (state.fanBoosted ? 28 : 3);
+        state.fanSpinSpeed = fanRate;
+        if (maxFanBtn.userData.fanHub && !engine.reducedMotion && fanRate > 0) {
+          maxFanBtn.userData.fanHub.rotation.y += dt * fanRate;
+        }
+        maxFanBtn.userData.setBoosted?.(isGenericTested && state.fanBoosted, isGenericTested);
       }
       if (state.subphase === '2010_budget' && state.thermalAnimRunning) {
         if (engine.captureMode || engine.reducedMotion) {

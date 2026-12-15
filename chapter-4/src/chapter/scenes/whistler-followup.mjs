@@ -106,6 +106,7 @@ export function buildWhistlerScene(engine) {
     streamProgress: 1,
     streamStep: 6,
     talkedHinton: false,
+    dialogueChoice: null,
     marked: false,
     lampOn: true,
     slipTargetZ: -0.22,
@@ -227,7 +228,11 @@ export function buildWhistlerScene(engine) {
         pos: [0.06, 1.38, 0.72],
         lookAt: [0.06, deskY + 0.04, 0.12]
       });
-      state.subtitle = '90年代旧识Hinton执意劝我用深度学习试语音并推来便笺，点击记下疑问。';
+      if (state.dialogueChoice === null) {
+        state.subtitle = 'Hinton劝我用深度学习试语音。选一句你的质疑回应，或直接点联络卡定约。';
+      } else {
+        state.subtitle = '90年代旧识Hinton执意劝我用深度学习试语音并推来便笺，点击记下疑问。';
+      }
       refreshCue();
     }
   });
@@ -245,7 +250,11 @@ export function buildWhistlerScene(engine) {
       engine.audio.playCue('paper_flip');
       engine.emit('whistler.slip_pocketed', {});
       state.subtitle = '勾下“实验室外能否成立？”收起便笺。几个月悄然过去……';
-      setTimeout(() => engine.switchScene('followup'), engine.captureMode ? 10 : 420);
+      setTimeout(() => {
+        if (engine.activeScene?.root === root && engine.activeScene?.id === 'whistler') {
+          engine.switchScene('followup', { transition: 'time_lapse' });
+        }
+      }, engine.captureMode ? 10 : 420);
     }
   });
 
@@ -270,7 +279,7 @@ export function buildWhistlerScene(engine) {
   if (typeof window !== 'undefined') {
     window.addEventListener('keydown', e => {
       if (e.key !== 'Escape') return;
-      if (typeof document !== 'undefined' && document.body?.classList?.contains('drawer-open')) return;
+      if (typeof document !== 'undefined' && (document.body?.classList?.contains('drawer-open') || document.body?.classList?.contains('cutscene-active'))) return;
       if (engine.activeScene?.root !== root || engine.activeScene?.id !== 'whistler') return;
       if (state.dictMode !== 1 && state.dictMode !== 2) return;
       state.dictMode = state.dictMode === 2 ? 3 : 0;
@@ -311,14 +320,41 @@ export function buildWhistlerScene(engine) {
         dictation_insert: '分镜 1B · 听写试测与对谈',
         slip_insert: '分镜 1C · 递笺定约特写'
       };
+      const choices = (state.talkedHinton && !state.dialogueChoice && !state.marked)
+        ? [
+            {
+              id: 'stagnant',
+              label: '回应：传统系统三年才涨5%，神经网络真能破局？',
+              onSelect: () => {
+                state.dialogueChoice = 'stagnant';
+                state.nodPulse = 1.0;
+                engine.audio.playCue('paper_flip');
+                engine.emit('whistler.dialogue_replied', { choice: 'stagnant' });
+                state.subtitle = 'Hinton摇头坚持：老路线到头了，别按旧经验判死刑。点桌上联络卡记下疑问。';
+              }
+            },
+            {
+              id: 'non_speech',
+              label: '回应：神经网络九十年代受挫，且你们并非语音出身？',
+              onSelect: () => {
+                state.dialogueChoice = 'non_speech';
+                state.nodPulse = 1.0;
+                engine.audio.playCue('paper_flip');
+                engine.emit('whistler.dialogue_replied', { choice: 'non_speech' });
+                state.subtitle = 'Hinton坚持深层信念网能从更大数据学习，邀我交换联络方式。点桌上联络卡。';
+              }
+            }
+          ]
+        : [];
       return {
         sceneTitle: '2008 年 12 月 · 惠斯勒 · 会后研讨室',
         role: '视角：邓力（与 90 年代旧识 Hinton 重逢）',
         actTag: '第一幕 · 惠斯勒重逢',
         shotTag: shotLabels[state.shot] || shotLabels.work,
         subtitle: state.subtitle,
+        choices,
         l1: '听写对照为自拟教学词串（调用 sim/transcript.mjs 真实编辑距离），用于具身呈现“错词多过对词、三年仅涨约 5%”的行业停滞。',
-        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 60–61 页。邓力与 Hinton 早在 1990 年代初滑铁卢大学学生论文委员会相识；长颈麦克风与空荡会场均据 p.60–61 重构。'
+        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 60–61 页。邓力与 Hinton 早在 1990 年代初滑铁卢大学学生论文委员会相识；长颈麦克风、空荡会场与两项质疑回应均据 p.60–61 史实立场作舞台化重构。'
       };
     },
     getState: () => ({ ...state }),
@@ -406,6 +442,8 @@ export function buildFollowupScene(engine) {
     flipped: false,
     acousticChecked: false,
     acousticNoisy: false,
+    noiseStageIndex: -1,
+    liveAccPct: null,
     invitePhoneInspected: false,
     phonePickingUp: false,
     phonePickupProgress: 0,
@@ -458,22 +496,32 @@ export function buildFollowupScene(engine) {
   root.add(cardShell);
 
   // GENUINE trained 2-3-1 network from sim/acoustics.mjs fit on clean training set (samples(false,false), 16 epochs),
-  // evaluated identically on clean test set vs deterministic asymmetric-band synthetic noise test set!
+  // evaluated live across 4 progressive real-world noise-drift stages!
+  const NOISE_STAGES = [
+    { level: 0.0, label: '0% · 安静实验室（3h 基准）', driftAmp: 0.0, pitchSkew: 0.0 },
+    { level: 0.35, label: '35% · 办公室内空调混响', driftAmp: 0.12, pitchSkew: 0.08 },
+    { level: 0.70, label: '70% · 嘈杂办公室/会议室', driftAmp: 0.22, pitchSkew: 0.16 },
+    { level: 1.0, label: '100% · 街头手机实景强噪', driftAmp: 0.32, pitchSkew: 0.24 }
+  ];
   const labModel = train(samples(false, false), 16);
-  const evalTrainedModel = (noisy) => {
-    const baseSet = samples(noisy, true);
+  const evalLiveAcoustic = (stageCfg) => {
+    const baseSet = samples(stageCfg.level > 0, true);
     let hits = 0;
-    baseSet.forEach((d, idx) => {
-      // Deterministic asymmetric band interference on synthetic noisy test set (teaching simulation of non-stationary room noise)
-      const drift = noisy ? ((idx % 5) - 2) * 0.26 : 0;
-      const xEval = [d.x[0] + drift, d.x[1] - drift * 0.6];
+    const points = baseSet.map((d, idx) => {
+      const wave = ((idx % 5) - 2) * stageCfg.driftAmp;
+      const xEval = [d.x[0] + wave - stageCfg.pitchSkew, d.x[1] - wave * 0.6 + stageCfg.pitchSkew * 0.5];
       const pred = labModel(xEval) >= 0.5 ? 1 : 0;
-      if (pred === d.label) hits++;
+      const hit = pred === d.label;
+      if (hit) hits++;
+      return { x: xEval, hit };
     });
-    return Math.round((hits / baseSet.length) * 100);
+    return { accPct: Math.round((hits / baseSet.length) * 100), points };
   };
-  const cleanAccPct = evalTrainedModel(false);
-  const noisyAccPct = evalTrainedModel(true);
+  const cleanRes = evalLiveAcoustic(NOISE_STAGES[0]);
+  const noisyRes = evalLiveAcoustic(NOISE_STAGES[3]);
+  const cleanAccPct = cleanRes.accPct;
+  const noisyAccPct = noisyRes.accPct;
+  state.liveAccPct = cleanAccPct;
 
   const slotShell = buildAcousticTesterUnit(THREE, era);
   slotShell.scale.setScalar(1.12);
@@ -483,8 +531,21 @@ export function buildFollowupScene(engine) {
   root.add(slotShell);
 
   function refreshAcousticSlot() {
-    const mode = !state.acousticChecked ? 'idle' : (state.acousticNoisy ? 'noisy' : 'clean');
-    slotShell.userData.setAcousticMode(mode, cleanAccPct, noisyAccPct);
+    if (state.noiseStageIndex < 0) {
+      slotShell.userData.setAcousticMode('idle', cleanAccPct, noisyAccPct);
+      return null;
+    }
+    const cfg = NOISE_STAGES[state.noiseStageIndex];
+    const res = evalLiveAcoustic(cfg);
+    state.liveAccPct = res.accPct;
+    slotShell.userData.setAcousticLive({
+      noiseLevel: cfg.level,
+      accPct: res.accPct,
+      cleanPct: cleanAccPct,
+      label: cfg.label,
+      points: res.points
+    });
+    return { cfg, res };
   }
   refreshAcousticSlot();
 
@@ -569,20 +630,27 @@ export function buildFollowupScene(engine) {
   engine.registerInteractable(slotShell, {
     id: 'followup.empty_slot',
     name: '日常口语声学对照仪',
-    label: '切换安静与嘈杂样本对比',
+    label: '旋钮切换 35% / 70% / 100% / 0% 声学漂移实测',
     gesture: 'press',
     handSide: 'right',
     onActivate: () => {
       if (!state.flipped) return;
+      state.noiseStageIndex = state.noiseStageIndex <= 0 ? 1 : (state.noiseStageIndex + 1) % NOISE_STAGES.length;
+      const cfg = NOISE_STAGES[state.noiseStageIndex];
       state.acousticChecked = true;
-      state.acousticNoisy = !state.acousticNoisy;
+      state.acousticNoisy = cfg.level > 0;
       state.interactions++;
-      refreshAcousticSlot();
+      const out = refreshAcousticSlot();
+      const accPct = out?.res?.accPct ?? cleanAccPct;
       refreshInvitePhone();
       engine.audio.playCue(state.acousticNoisy ? 'rack_hum' : 'switch_click');
-      state.subtitle = state.acousticNoisy
-        ? '合成声学噪声下模型命中下滑，实验室成绩仍待真实语音实测。点右侧桌面电话。'
-        : '纯净合成样本表现优异，可再切噪声对照，或点右侧桌面电话致电邀请。';
+      engine.emit('followup.acoustic_live_tested', { noiseLevel: cfg.level, accPct });
+      if (cfg.level <= 0) {
+        state.subtitle = `教学模拟回归0%基准：命中率恢复${accPct}%。再转旋钮加噪，或点电话致电。`;
+      } else {
+        const drop = Math.max(0, cleanAccPct - accPct);
+        state.subtitle = `教学模拟：${Math.round(cfg.level * 100)}%噪声下命中跌至${accPct}%（-${drop}%）。可旋钮或致电。`;
+      }
       refreshCue();
     }
   });
@@ -620,7 +688,7 @@ export function buildFollowupScene(engine) {
         return;
       }
       engine.audio.playCue('switch_click');
-      engine.switchScene('redmond');
+      engine.switchScene('redmond', { transition: 'train' });
     }
   });
 

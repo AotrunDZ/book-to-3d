@@ -16,8 +16,15 @@ import {
   buildOfficeTelephone,
   buildNoiseChipUnit,
   buildModelCartridgeBay,
-  buildAndroidPhoneProp
+  buildAndroidPhoneProp,
+  buildDeepLabModuleProp
 } from '../props.mjs';
+
+const NOISE_SCENARIOS = [
+  { name: '街头风噪', ref: 'call the lab now', oldOff: 'cal noise now', newOff: 'call the lab now' },
+  { name: '车内引擎', ref: 'turn left on main', oldOff: 'ten leaf on man', newOff: 'turn left on main' },
+  { name: '咖啡馆人声', ref: 'book a flight home', oldOff: 'look light ohm', newOff: 'book a flight home' }
+];
 
 export function buildAndroidScene(engine) {
   const { THREE } = engine;
@@ -38,6 +45,7 @@ export function buildAndroidScene(engine) {
 
   const state = {
     optimized: false,
+    deepLabJoined: false,
     lowErrorModel: true,
     leverTarget: -0.34,
     leftRun: null,
@@ -48,6 +56,8 @@ export function buildAndroidScene(engine) {
     shotStage: 'standby', // starts 'standby' (5A); switches to 'shock' ONLY after first dispatch crosses deadline!
     noiseChipOn: true,
     noiseChipToggled: false,
+    noiseScenarioIdx: 0,
+    testedScenarios: [false, false, false],
     phoneInspected: false,
     phonePickingUp: false,
     phonePickupProgress: 0,
@@ -131,13 +141,18 @@ export function buildAndroidScene(engine) {
   root.add(dispatchShell);
 
   const latencyShell = buildToggleSwitch(THREE, {
-    id: 's4.latency_lever', era, labelTop: '原型直连', labelBottom: '联合优化', housingRole: 'metal.brushed.machined'
+    id: 's4.latency_lever', era, labelTop: '原型直连', labelBottom: '语音组优化', housingRole: 'metal.brushed.machined'
   });
   latencyShell.position.set(-0.36, deskY + 0.004, 0.21);
   root.add(latencyShell);
 
+  const deepLabModule = buildDeepLabModuleProp(THREE, era);
+  deepLabModule.position.set(-0.64, deskY + 0.004, 0.21);
+  deepLabModule.rotation.y = 0.16;
+  root.add(deepLabModule);
+
   const modelBay = buildModelCartridgeBay(THREE, era);
-  modelBay.position.set(-0.62, deskY, 0.19);
+  modelBay.position.set(-0.65, deskY, -0.02);
   modelBay.rotation.y = 0.18;
   root.add(modelBay);
 
@@ -188,16 +203,16 @@ export function buildAndroidScene(engine) {
 
   function refreshNoiseChipScreen() {
     const on = state.noiseChipOn;
+    const sc = NOISE_SCENARIOS[state.noiseScenarioIdx] || NOISE_SCENARIOS[0];
     // Real compare() comparison on noisy utterance (shows actual word recognition drop on old model vs resilience of new net!)
-    const refUtter = 'call the lab now';
-    const oldHyp = on ? 'call the lab now' : 'cal noise now';
-    const newHyp = 'call the lab now';
-    const oldErr = Math.round(compare(refUtter, oldHyp).rate * 100);
-    const newErr = Math.round(compare(refUtter, newHyp).rate * 100);
+    const oldHyp = on ? sc.ref : sc.oldOff;
+    const newHyp = sc.newOff;
+    const oldErr = Math.round(compare(sc.ref, oldHyp).rate * 100);
+    const newErr = Math.round(compare(sc.ref, newHyp).rate * 100);
     const lines = [
-      `降噪芯片：${on ? 'ON 开启' : 'OFF 关闭'}（自拟演示）`,
+      `场景：${sc.name} · 降噪芯片：${on ? 'ON' : 'OFF'}`,
       `旧系统：“${oldHyp}” (错${oldErr}%)`,
-      `新网络：“${newHyp}” (${on ? '基准' : '无芯片差值≈0'})`
+      `新网络：“${newHyp}” (错${newErr}%·稳)`
     ];
     const prevTex = noiseChipUnit.userData.screenMat.map;
     const nextTex = createWorldTextTexture(THREE, lines, {
@@ -207,6 +222,7 @@ export function buildAndroidScene(engine) {
     noiseChipUnit.userData.screenMat.needsUpdate = true;
     if (prevTex && prevTex !== nextTex && typeof prevTex.dispose === 'function') prevTex.dispose();
     noiseChipUnit.userData.updateSwitchState?.(on);
+    noiseChipUnit.userData.updateScenarioLed?.(state.noiseScenarioIdx);
   }
   refreshNoiseChipScreen();
 
@@ -218,9 +234,18 @@ export function buildAndroidScene(engine) {
     modelBay.userData.setMode(state.lowErrorModel, cartridgeLabel);
 
     const drawReceipt = (run, label) => {
+      const cfgLabel = !run
+        ? ''
+        : (run.optimized && run.deepLabJoined)
+          ? '两队联合优化'
+          : run.optimized
+            ? '仅语音组优化'
+            : run.deepLabJoined
+              ? '仅总部模块'
+              : '原型直连';
       const lines = run ? [
         label,
-        `配置：${run.optimized ? '联合优化' : '原型直连'}`,
+        `配置：${cfgLabel}`,
         `词错率：${Math.round(run.rate * 100)}% (${run.accuracyPass ? '准' : '错'})`,
         `模拟耗时：${run.elapsed}s / 0.5s`,
         run.timePass ? '✓ 红线内及时' : '✕ 越线迟到！'
@@ -256,9 +281,13 @@ export function buildAndroidScene(engine) {
     if (state.epilogueStage === 'shock') {
       engine.setPrimaryCue(dispatchShell);
     } else if (state.epilogueStage === 'optimize') {
-      if (!state.quadrants.fastAcc && !state.optimized) engine.setPrimaryCue(latencyShell);
-      else if (!state.quadrants.fastAcc && state.optimized) engine.setPrimaryCue(dispatchShell);
-      else engine.setPrimaryCue(androidPhone);
+      if (!state.quadrants.fastAcc) {
+        if (!state.optimized) engine.setPrimaryCue(latencyShell);
+        else if (!state.deepLabJoined) engine.setPrimaryCue(deepLabModule);
+        else engine.setPrimaryCue(dispatchShell);
+      } else {
+        engine.setPrimaryCue(androidPhone);
+      }
     } else if (state.epilogueStage === 'ringing') {
       engine.setPrimaryCue(phoneShell);
     } else if (state.epilogueStage === 'answered') {
@@ -278,9 +307,15 @@ export function buildAndroidScene(engine) {
       if (state.epilogueStage !== 'shock' && state.epilogueStage !== 'optimize') return;
       state.leverTarget = state.leverTarget < 0 ? 0.36 : -0.34;
       const errors = state.lowErrorModel ? 18 : 23;
-      const elapsed = state.optimized ? 0.32 : 3.2; // Exact 10x ratio matching p.70!
+      const elapsed = (state.optimized && state.deepLabJoined)
+        ? 0.32
+        : state.optimized
+          ? 1.1
+          : state.deepLabJoined
+            ? 1.2
+            : 3.2; // Two teams united hit 10x speedup (0.32s <= 0.5s)!
       const ev = evaluate(errors, 100, elapsed, 0.5);
-      const run = { ...ev, optimized: state.optimized, lowErrorModel: state.lowErrorModel, elapsed };
+      const run = { ...ev, optimized: state.optimized, deepLabJoined: state.deepLabJoined, lowErrorModel: state.lowErrorModel, elapsed };
       const qKey = `${ev.timePass ? 'fast' : 'slow'}${ev.accuracyPass ? 'Acc' : 'Err'}`;
       state.quadrants[qKey] = true;
       if (ev.timePass && ev.accuracyPass) state.passedRun = run;
@@ -315,7 +350,11 @@ export function buildAndroidScene(engine) {
         const canLaunch = state.quadrants.slowAcc && state.quadrants.fastAcc;
         const thisPassedBoth = ev.timePass && ev.accuracyPass;
         if (thisPassedBoth) {
-          state.subtitle = `本轮准点且准确（模拟提速10倍，已测${doneCount}/4）！可继续换卡对比或点右下Android测试机上线。`;
+          state.subtitle = `两队联合达标（模拟提速10倍，已测${doneCount}/4）！可换卡对比或点右下测试机上线。`;
+        } else if (state.optimized && !state.deepLabJoined && ev.accuracyPass) {
+          state.subtitle = '语音组单独优化仍达1.1s（未过0.5s）！点击左中“两队联席加速槽”接入总部实验室。';
+        } else if (!state.optimized && state.deepLabJoined && ev.accuracyPass) {
+          state.subtitle = '仅接总部模块仍达1.2s（未过0.5s）！再拨左前语音组优化杆协同加速。';
         } else if (canLaunch) {
           state.subtitle = `本轮${ev.timePass ? '准点' : '迟到'}且${ev.accuracyPass ? '准确' : '词错超标'}（已测${doneCount}/4）；先前18%已达标，可点右下测试机上线。`;
         } else {
@@ -329,8 +368,8 @@ export function buildAndroidScene(engine) {
 
   engine.registerInteractable(latencyShell, {
     id: 'android.toggle_latency',
-    name: '时延配置拨杆',
-    label: '在原型直连与两队联合优化间切换',
+    name: '语音组优化拨杆',
+    label: '在原型直连与语音组流式优化间切换',
     onActivate: () => {
       if (state.epilogueStage === 'shock') {
         state.subtitle = '请先拉动发件杆，测试 18% 原型直连的首次实时响应。';
@@ -341,10 +380,35 @@ export function buildAndroidScene(engine) {
       state.optimized = !state.optimized;
       latencyShell.userData.setAlt(state.optimized);
       engine.audio.playCue('lever_clack');
-      // ZERO 0.32s spoiler + includes "加州总部新建深度学习实验室" in L0!
+      // ZERO 0.32s spoiler!
       state.subtitle = state.optimized
-        ? '已切至语音组与加州总部新建深度学习实验室联合优化配置，拉发件杆测试。'
+        ? '已切至语音组优化；若未过0.5s，可再接入总部深度学习实验室联合加速模块。'
         : '已切回原始原型直连配置，拉发件杆测试。';
+      refreshCue();
+    }
+  });
+
+  engine.registerInteractable(deepLabModule, {
+    id: 'android.toggle_deep_lab',
+    name: '总部深度学习实验室联合加速模块',
+    label: '接入或拔出加州总部新建深度学习实验室联合加速模块',
+    gesture: 'place',
+    handSide: 'left',
+    onActivate: () => {
+      if (state.epilogueStage === 'shock') {
+        engine.hands?.resetForScene();
+        state.subtitle = '请先拉发件杆测原型首次响应，再请总部深度学习实验室联席介入。';
+        return;
+      }
+      if (state.epilogueStage !== 'optimize') return;
+      state.shotStage = 'optimize';
+      state.deepLabJoined = !state.deepLabJoined;
+      deepLabModule.userData.setEngaged?.(state.deepLabJoined);
+      engine.audio.playCue('tile_snap');
+      engine.emit('android.deep_lab_toggled', { joined: state.deepLabJoined });
+      state.subtitle = state.deepLabJoined
+        ? '已接入加州总部新建深度学习实验室（含Hinton门生）联合加速模块！'
+        : '已拔出总部深度学习实验室联合加速模块。';
       refreshCue();
     }
   });
@@ -390,6 +454,16 @@ export function buildAndroidScene(engine) {
       state.epilogueStage = 'ringing';
       state.shotStage = 'ringing';
       androidPhone.visible = false;
+      // 5C pure framing: hide 5A/5B left-side rig cleanly so zero track sliver appears in ringing/epilogue shots!
+      trackShell.visible = false;
+      carrierShell.visible = false;
+      rigPlinth.visible = false;
+      dispatchShell.visible = false;
+      latencyShell.visible = false;
+      deepLabModule.visible = false;
+      modelBay.visible = false;
+      leftClip.visible = false;
+      rightClip.visible = false;
       // Keep noiseChipUnit hidden AND phone LCD neutral until player actually answers the phone!
       noiseChipUnit.visible = false;
       setPhoneLcd('INCOMING CALL', 'LINE 1 · RINGING');
@@ -450,22 +524,34 @@ export function buildAndroidScene(engine) {
   engine.registerInteractable(noiseChipUnit, {
     id: 'android.toggle_noise_chip',
     name: '降噪芯片对照开关台（教学演示）',
-    label: '切换教学对照词串，对比开关降噪芯片差异',
+    label: '切换降噪芯片与真实噪声场景，对比旧系统与新网络差异',
     gesture: 'press',
     onActivate: () => {
       if (state.epilogueStage !== 'answered' && state.epilogueStage !== 'realized') return;
-      state.noiseChipOn = !state.noiseChipOn;
-      state.noiseChipToggled = true;
       state.interactions++;
-      state.epilogueStage = 'realized';
-      state.shotStage = 'realized';
-      engine.audio.playCue(state.noiseChipOn ? 'switch_click' : 'rack_hum');
-      setPhoneLcd('CHAPTER 04', 'COMPLETE · END');
-      refreshNoiseChipScreen();
-      engine.emit('android.noise_chip_tested', { on: state.noiseChipOn });
-      state.subtitle = !state.noiseChipOn
-        ? '对照显示关闭芯片后新网仍听清！第四章《突破》体验完结，可阅史料或重温。'
-        : '芯片重新开启。再拨一次关闭芯片，对比旧系统与新网络在杂音中的反差。';
+      if (!state.noiseChipToggled) {
+        state.noiseChipOn = false;
+        state.noiseChipToggled = true;
+        state.testedScenarios[state.noiseScenarioIdx] = true;
+        state.epilogueStage = 'realized';
+        state.shotStage = 'realized';
+        engine.audio.playCue('rack_hum');
+        setPhoneLcd('CHAPTER 04', 'COMPLETE · END');
+        refreshNoiseChipScreen();
+        engine.emit('android.noise_chip_tested', { on: state.noiseChipOn, scenario: NOISE_SCENARIOS[state.noiseScenarioIdx].name });
+        state.subtitle = '街头风噪关闭芯片后新网仍听清！再点开关可切换车内与咖啡馆实景，本章完结。';
+      } else {
+        state.noiseScenarioIdx = (state.noiseScenarioIdx + 1) % NOISE_SCENARIOS.length;
+        state.noiseChipOn = false;
+        state.testedScenarios[state.noiseScenarioIdx] = true;
+        engine.audio.playCue('switch_click');
+        refreshNoiseChipScreen();
+        const sc = NOISE_SCENARIOS[state.noiseScenarioIdx];
+        const oldErr = Math.round(compare(sc.ref, sc.oldOff).rate * 100);
+        const testedCount = state.testedScenarios.filter(Boolean).length;
+        engine.emit('android.noise_chip_tested', { on: state.noiseChipOn, scenario: sc.name });
+        state.subtitle = `切至【${sc.name}】无芯片对比（${testedCount}/3）：旧系统错${oldErr}%，新网络稳健听清。`;
+      }
       refreshCue();
     }
   });
@@ -503,8 +589,8 @@ export function buildAndroidScene(engine) {
         shotTag: shotMap[state.shotStage] || shotMap.standby,
         subtitle: state.subtitle,
         chapterComplete: state.epilogueStage === 'realized',
-        l1: `当前配置：${state.optimized ? '联合优化(模拟0.32s)' : '原型直连(模拟3.2s，慢10倍)'} × ${state.lowErrorModel ? '新模型(18%)' : '旧基线(23%)'} | 教学阈值：错词 ≤20% 且耗时 ≤0.5s | 已测象限：${Object.values(state.quadrants).filter(Boolean).length}/4`,
-        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 70 页。Google 得知微软与 IBM 也在推进同类技术而力争抢先，Vanhoucke 团队与加州总部新建深度学习实验室（含另一位 Hinton 门生）在不到六个月内静默推上全球 Android 在线语音服务（“2012”系据2011年秋起“不到六个月”推算）。0.5s、≤20%、3.2s/0.32s 与降噪芯片对照词串均为依据 p.70（原型慢约十倍；供应商致电称芯片不再提升准确率、新网络在芯片无法清噪处尤为有效）的教学重构；电话仅用铃声与字幕转述，无拟声人声。'
+        l1: `当前配置：${(state.optimized && state.deepLabJoined) ? '两队联合优化(模拟0.32s)' : state.optimized ? '仅语音组优化(模拟1.1s)' : state.deepLabJoined ? '仅总部模块(模拟1.2s)' : '原型直连(模拟3.2s，慢10倍)'} × ${state.lowErrorModel ? '新模型(18%)' : '旧基线(23%)'} | 教学阈值：错词 ≤20% 且耗时 ≤0.5s | 已测象限：${Object.values(state.quadrants).filter(Boolean).length}/4`,
+        l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 70 页。Google 得知微软与 IBM 也在推进同类技术而力争抢先，Vanhoucke 团队与加州总部新建深度学习实验室（含另一位 Hinton 门生）在不到六个月内静默推上全球 Android 在线语音服务（“2012”系据2011年秋起“不到六个月”推算）。0.5s、≤20%、3.2s/1.1s/1.2s/0.32s 与降噪芯片对照词串均为依据 p.70（原型慢约十倍；两队联手攻关；供应商致电称芯片不再提升准确率、新网络在芯片无法清噪处尤为有效）的教学重构；电话仅用铃声与字幕转述，无拟声人声。'
       };
     },
     getState: () => ({

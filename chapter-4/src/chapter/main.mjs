@@ -26,6 +26,7 @@ engine.registerScene('android', buildAndroidScene);
 const elTitle = document.getElementById('hud-scene-title');
 const elRole = document.getElementById('hud-role');
 const elSubtitle = document.getElementById('hud-subtitle');
+const elChoices = document.getElementById('hud-choices');
 const elActTag = document.getElementById('hud-act-tag');
 const elShotTag = document.getElementById('hud-shot-tag');
 const elDrawer = document.getElementById('info-drawer');
@@ -177,6 +178,25 @@ function syncHud() {
   if (elActTag) elActTag.textContent = h.actTag || h.sceneTitle;
   if (elShotTag) elShotTag.textContent = h.shotTag || '';
   if (elCompleteBanner) elCompleteBanner.hidden = !Boolean(h.chapterComplete);
+  if (elChoices) {
+    elChoices.replaceChildren();
+    if (Array.isArray(h.choices) && h.choices.length > 0) {
+      for (const ch of h.choices) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hud-choice-btn';
+        btn.textContent = ch.label;
+        btn.addEventListener('click', () => {
+          ch.onSelect?.();
+          syncHud();
+        });
+        elChoices.appendChild(btn);
+      }
+      elChoices.hidden = false;
+    } else {
+      elChoices.hidden = true;
+    }
+  }
   elL1.textContent = h.l1;
   elL2.textContent = h.l2;
 

@@ -71,9 +71,11 @@ export function buildMontrealScene(engine) {
 
   const state = {
     remoteStage: 0, // 0 -> 1 (21%) -> 2 (18%)
+    mailState: 'unread', // 'unread' (pre-training California aftermath email from Hinton) -> 'read'
     sampleIndex: 0,
     gapIndex: null,
     alignedOnce: false,
+    alignedSamples: { A: false, B: false },
     selectedFolder: null, // 'voice' | 'video' | null
     pairedVoice: false,
     pairedVideo: false,
@@ -90,7 +92,7 @@ export function buildMontrealScene(engine) {
   };
   const baseDeskPoolIntensity = rig.deskPool.intensity;
 
-  const monShell = buildLcdMonitor(THREE, era, createSshTerminalTexture(THREE, { stage: 0, allDone: false }));
+  const monShell = buildLcdMonitor(THREE, era, createSshTerminalTexture(THREE, { stage: 0, allDone: false, mailState: 'unread' }));
   monShell.position.set(-0.44, deskY, -0.20);
   monShell.rotation.y = 0.20;
   root.add(monShell);
@@ -119,6 +121,7 @@ export function buildMontrealScene(engine) {
 
   const tileGroup = new THREE.Group();
   root.add(tileGroup);
+  const tileSideMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
 
   const tapeMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
   const tapeShell = createSemanticShell(THREE, 's3.printer_tape', { era });
@@ -224,7 +227,7 @@ export function buildMontrealScene(engine) {
 
   function renderMonitor() {
     const allDone = Boolean(state.remoteStage >= 2 && state.pairedVoice && state.pairedVideo && state.alignedOnce);
-    const tex = createSshTerminalTexture(THREE, { stage: state.remoteStage, allDone });
+    const tex = createSshTerminalTexture(THREE, { stage: state.remoteStage, allDone, mailState: state.mailState });
     const prevTex = monShell.userData.screenMat.map;
     monShell.userData.screenMat.map = tex;
     monShell.userData.screenMat.emissiveMap = tex;
@@ -246,7 +249,9 @@ export function buildMontrealScene(engine) {
         if (child.geometry && typeof child.geometry.dispose === 'function') child.geometry.dispose();
         const mats = Array.isArray(child.material) ? child.material : [child.material];
         for (const mat of mats) {
-          if (mat?.map && typeof mat.map.dispose === 'function') mat.map.dispose();
+          if (!mat || mat === tileSideMat) continue;
+          if (mat.map && typeof mat.map.dispose === 'function') mat.map.dispose();
+          if (typeof mat.dispose === 'function') mat.dispose();
         }
       }
     }
@@ -281,7 +286,6 @@ export function buildMontrealScene(engine) {
         bg: rw === '［空位］' ? '#F0D58C' : '#EFEBE0',
         fg: rw === '［空位］' ? '#6B2408' : '#0A0806', accent: '#6E1E17', fontSize: 50, padding: 8, align: 'center'
       });
-      const tileSideMat = createRoleMaterial(THREE, 'paper.card.matte', era, { noProcedural: true });
       const rTopMat = createRoleMaterial(THREE, 'paper.card.matte', era, { map: rTex });
       rTopMat.roughness = 0.96;
       const rMesh = new THREE.Mesh(new THREE.BoxGeometry(tileW, 0.011, 0.044), [tileSideMat, tileSideMat, rTopMat, tileSideMat, tileSideMat, tileSideMat]);
@@ -315,12 +319,13 @@ export function buildMontrealScene(engine) {
           // Smooth insert push-in showing BOTH alignment tray AND right-side VOICE/VIDEO archival boxes + docks clearly!
           state.shot = 'tray_insert';
           engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -42, distance_m: 0.90, roll_deg: 0 }, {
-            pos: [0.18, 1.42, 0.72], lookAt: [0.18, deskY + 0.02, 0.01]
+            pos: [0.23, 1.56, 0.94], lookAt: [0.23, deskY + 0.02, 0.05]
           });
           if (m.manual.edits === m.machine.edits) {
             state.alignedOnce = true;
+            state.alignedSamples[state.sampleIndex === 0 ? 'A' : 'B'] = true;
             engine.emit('montreal.aligned_optimal', { sample: sample.id, edits: m.manual.edits });
-            state.subtitle = `对齐追平最优编辑数（${m.manual.edits}/${m.manual.words}）！现在归档右侧两盒独立档案。`;
+            state.subtitle = `对齐追平最优编辑数（${m.manual.edits}/${m.manual.words}）！点击右侧语音盒与视频盒分别归档。`;
           } else {
             engine.emit('montreal.misaligned', { manual: m.manual.edits, machine: m.machine.edits });
             state.subtitle = `人工计数升至${m.manual.edits}/${m.manual.words}，机器最优仍恒定${m.machine.edits}/${m.machine.words}。`;
@@ -332,12 +337,13 @@ export function buildMontrealScene(engine) {
       });
     }
 
+    const alignedDone = (state.alignedSamples.A ? 1 : 0) + (state.alignedSamples.B ? 1 : 0);
     const tapeTex = createWorldTextTexture(THREE, [
       '词错率对齐练习（自拟词串）',
       sample.label,
       `人工对齐：${manual.edits}/${manual.words} (${Math.round(manual.rate * 100)}%)`,
       `机器最优：${machine.edits}/${machine.words} (${Math.round(machine.rate * 100)}%)`,
-      manual.edits === machine.edits ? '✓ 已追平最优对齐' : '○ 错位待留空',
+      manual.edits === machine.edits ? `✓ 已追平最优（已破 ${alignedDone}/2 句）` : `○ 错位待留空（已破 ${alignedDone}/2 句）`,
       state.pairedVoice ? '✓ 语音档案归档' : '○ 语音档案待核',
       state.pairedVideo ? '✓ 视频档案归档' : '○ 视频档案待核'
     ], { typeRole: 'type.typewriter', era, width: 420, height: 390, bg: '#EFEBE0', fg: '#090705', accent: '#122E4D', fontSize: 30, padding: 20 });
@@ -354,6 +360,7 @@ export function buildMontrealScene(engine) {
   }
 
   function stepRemoteTraining(source = 'keyboard') {
+    const immediate = Boolean(engine.captureMode || engine.reducedMotion);
     state.monPulse = 1.0;
     if (source === 'keyboard') {
       state.kbPulse = 1.0;
@@ -363,9 +370,30 @@ export function buildMontrealScene(engine) {
       engine.audio.playCue('mouse_click');
     }
     state.interactions++;
+    if (state.remoteStage === 0 && state.mailState === 'unread') {
+      state.mailState = 'read';
+      if (!immediate) {
+        engine.audio.playCue('paper_flip');
+        engine.emit('montreal.hinton_mail_read', { immediate: false });
+        state.subtitle = 'Hinton回信称没在2000小时试过，但看不出为何行不通！再敲键盘启动首周训练。';
+        renderMonitor();
+        refreshCue();
+        return;
+      }
+      engine.emit('montreal.hinton_mail_read', { immediate: true });
+    }
+    if (state.remoteStage === 0) {
+      state.remoteStage = 1;
+      setFolderSpine(folderVoiceShell, 'VOICE: 23%→21%');
+      state.subtitle = REMOTE_STAGES[1].note;
+      renderMonitor();
+      engine.emit('montreal.remote_step', { stage: state.remoteStage });
+      updateUnlock();
+      refreshCue();
+      return;
+    }
     if (state.remoteStage < 2) state.remoteStage++;
     renderMonitor();
-    if (state.remoteStage === 1) setFolderSpine(folderVoiceShell, 'VOICE: 23%→21%');
     if (state.remoteStage === 2) setFolderSpine(folderVoiceShell, 'VOICE: 23%→21%→18%');
     state.subtitle = REMOTE_STAGES[state.remoteStage].note;
     engine.emit('montreal.remote_step', { stage: state.remoteStage });
@@ -516,7 +544,7 @@ export function buildMontrealScene(engine) {
         state.subtitle = '加州远端GPU已产出18%词错率模型，封版移交山景城Vanhoucke。再点硬盘盒前往山景城。';
         return;
       }
-      engine.switchScene('android');
+      engine.switchScene('android', { transition: 'handoff' });
     }
   });
 
@@ -568,7 +596,7 @@ export function buildMontrealScene(engine) {
   if (typeof window !== 'undefined') {
     let lastKeyTypeAt = 0;
     window.addEventListener('keydown', e => {
-      if (typeof document !== 'undefined' && document.body?.classList?.contains('drawer-open')) return;
+      if (typeof document !== 'undefined' && (document.body?.classList?.contains('drawer-open') || document.body?.classList?.contains('cutscene-active'))) return;
       if (engine.activeScene?.root !== root || engine.activeScene?.id !== 'montreal') return;
       if (state.remoteStage >= 2) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;

@@ -6,6 +6,7 @@ import {
   registerDerivedRole
 } from '../../vendor/book-style-kit/index.mjs';
 import { ArchivalAudio } from './audio.mjs';
+import { playTravelCutscene } from './cutscene.mjs';
 import { FirstPersonHandsRig } from './first-person-hands.mjs';
 
 export function inferGestureFromId(id = '') {
@@ -237,7 +238,7 @@ export class ExperienceEngine {
     walk(rootObj, false);
   }
 
-  switchScene(id, { immediate = false } = {}) {
+  switchScene(id, { immediate = false, transition = null } = {}) {
     const builder = this.sceneRegistry.get(id);
     if (!builder) throw new Error(`Unknown scene: ${id}`);
 
@@ -270,6 +271,18 @@ export class ExperienceEngine {
       return;
     }
 
+    const inferredTransitions = {
+      'whistler->followup': 'time_lapse',
+      'followup->redmond': 'train',
+      'redmond->montreal': 'remote_link',
+      'montreal->android': 'handoff'
+    };
+    const resolvedType = transition || inferredTransitions[`${this.activeScene?.id}->${id}`] || null;
+    if (resolvedType) {
+      playTravelCutscene(resolvedType, { audio: this.audio, onMidpoint: doSwap, onDone: () => {} });
+      return;
+    }
+
     this.audio.playCue('slide_click');
     const curtain = document.getElementById('slide-curtain');
     if (curtain) {
@@ -281,6 +294,18 @@ export class ExperienceEngine {
     } else {
       doSwap();
     }
+  }
+
+  playSubCutscene(type, onMidpoint) {
+    const runMidpoint = () => {
+      onMidpoint?.();
+      if (this.onHudUpdate) this.onHudUpdate();
+    };
+    if (this.captureMode || this.reducedMotion) {
+      runMidpoint();
+      return;
+    }
+    playTravelCutscene(type, { audio: this.audio, onMidpoint: runMidpoint, onDone: () => {} });
   }
 
   setProtagonist(profileId) {
@@ -367,7 +392,7 @@ export class ExperienceEngine {
     });
 
     window.addEventListener('keydown', e => {
-      if (document.body.classList.contains('drawer-open')) return;
+      if (document.body.classList.contains('drawer-open') || document.body.classList.contains('cutscene-active')) return;
       if (e.key === 'Escape') {
         if (this.focusIndex >= 0 || this.hovered) {
           this._clearFocusAndHover('keyboard');
@@ -457,11 +482,13 @@ export class ExperienceEngine {
 
   _isObjectVisible(obj) {
     let cur = obj;
+    let reachedScene = false;
     while (cur) {
       if (cur.visible === false) return false;
+      if (cur.isScene) reachedScene = true;
       cur = cur.parent;
     }
-    return true;
+    return reachedScene;
   }
 
   getVisibleInteractables() {

@@ -158,6 +158,39 @@ export class ArchivalAudio {
       osc.connect(gain).connect(ctx.destination);
       osc.start(now);
       osc.stop(now + 0.07);
+    } else if (name === 'train_rail') {
+      // Rhythmic twin-beat low rail clack (da-dum ... da-dum, 2 cycles)
+      for (let cycle = 0; cycle < 2; cycle++) {
+        const baseT = now + cycle * 0.44;
+        for (const [offset, freq] of [[0, 110], [0.11, 85]]) {
+          const t0 = baseT + offset;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, t0);
+          osc.frequency.exponentialRampToValueAtTime(48, t0 + 0.07);
+          gain.gain.setValueAtTime(0.085, t0);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.08);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.09);
+        }
+      }
+    } else if (name === 'footsteps') {
+      // 3 soft muted corridor footsteps spaced 220ms
+      for (let i = 0; i < 3; i++) {
+        const t0 = now + i * 0.22;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(140, t0);
+        osc.frequency.exponentialRampToValueAtTime(62, t0 + 0.065);
+        gain.gain.setValueAtTime(0.065, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.075);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.085);
+      }
     }
   }
 }

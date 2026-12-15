@@ -1622,6 +1622,98 @@ export function createMatlabIdeTexture(THREE, opts = {}) {
 /**
  * 2010 GPU Thermal & Multi-Day Load Telemetry Monitor texture (640x430 hi-DPI).
  */
+/**
+ * Authentic 2009 Microsoft Building 99 corporate Windows login screen (640x430 hi-DPI, p.63 visiting login beat).
+ */
+export function createBldg99LoginTexture(THREE, opts = {}) {
+  if (typeof document === 'undefined') return null;
+  const w = 640;
+  const h = 430;
+  const scale = 2;
+  const c = document.createElement('canvas');
+  c.width = w * scale;
+  c.height = h * scale;
+  const ctx = c.getContext('2d');
+  ctx.scale(scale, scale);
+
+  const unlocked = Boolean(opts.unlocked);
+  const attempts = Number(opts.attempts || 0);
+
+  // Classic 2009 corporate slate-navy desktop login background
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, '#16273A');
+  grad.addColorStop(1, '#0F1B28');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle top corporate domain bar
+  ctx.fillStyle = '#20364D';
+  ctx.fillRect(0, 0, w, 46);
+  ctx.fillStyle = '#E6F0EC';
+  ctx.font = '700 17px "Consolas", "Noto Sans SC", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('MICROSOFT RESEARCH · BLDG 99 WORKSTATION', 22, 29);
+  ctx.fillStyle = '#8DB3D1';
+  ctx.font = '600 14px "Consolas", sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('NOV 2009 · REDMOND', w - 22, 29);
+
+  // Center login dialog card
+  const cx = 112;
+  const cy = 92;
+  const cw = 416;
+  const ch = 258;
+  ctx.fillStyle = '#1C2A36';
+  ctx.beginPath();
+  ctx.roundRect(cx, cy, cw, ch, 10);
+  ctx.fill();
+  ctx.strokeStyle = '#3F5C75';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#F2F7F5';
+  ctx.font = '700 21px "Noto Sans SC", system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('99 号楼访客终端登录', cx + 28, cy + 44);
+
+  // User badge field
+  ctx.fillStyle = '#9EB5C7';
+  ctx.font = '600 14px "Consolas", "Noto Sans SC", sans-serif';
+  ctx.fillText('ACCOUNT / 访客账号', cx + 28, cy + 82);
+  ctx.fillStyle = '#111A22';
+  ctx.fillRect(cx + 28, cy + 90, cw - 56, 36);
+  ctx.strokeStyle = '#31495E';
+  ctx.strokeRect(cx + 28, cy + 90, cw - 56, 36);
+  ctx.fillStyle = '#E6F0EC';
+  ctx.font = '700 16px "Consolas", monospace';
+  ctx.fillText('REDMOND\\v-ghinton (Visiting)', cx + 40, cy + 114);
+
+  // Password field
+  ctx.fillStyle = '#9EB5C7';
+  ctx.font = '600 14px "Consolas", "Noto Sans SC", sans-serif';
+  ctx.fillText('PASSWORD / 临时访客密码', cx + 28, cy + 154);
+  ctx.fillStyle = '#111A22';
+  ctx.fillRect(cx + 28, cy + 162, cw - 56, 36);
+  ctx.strokeStyle = unlocked ? '#5CE08C' : '#E8B25D';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(cx + 28, cy + 162, cw - 56, 36);
+  ctx.fillStyle = unlocked ? '#7CE6A2' : '#F5D693';
+  ctx.font = '700 20px "Consolas", monospace';
+  ctx.fillText(unlocked ? '••••••••••••  ✓ OK' : (attempts > 0 ? '•••••••••' : '•••••_'), cx + 40, cy + 187);
+
+  // Bottom status line
+  ctx.fillStyle = unlocked ? '#7CE6A2' : '#EED096';
+  ctx.font = '700 15px "Noto Sans SC", system-ui, sans-serif';
+  ctx.fillText(
+    unlocked ? '✓ 登录验证通过，正在启动 MATLAB R2009b…' : '繁琐的企业临时口令验证 · 需核验后方能进入 MATLAB',
+    cx + 28,
+    cy + 232,
+    cw - 56
+  );
+
+  return configureCanvasTexture(THREE, new THREE.CanvasTexture(c));
+}
+
 export function createThermalTelemetryTexture(THREE, opts = {}) {
   if (typeof document === 'undefined') return null;
   const w = 640;
@@ -1635,6 +1727,7 @@ export function createThermalTelemetryTexture(THREE, opts = {}) {
 
   const option = opts.option === 'dedicated' ? 'dedicated' : 'generic';
   const tested = Boolean(opts.tested);
+  const fanBoosted = Boolean(opts.fanBoosted);
   const progress = tested ? Math.max(0, Math.min(1, opts.progress !== undefined ? Number(opts.progress) : 1)) : 0;
 
   ctx.fillStyle = '#141C21';
@@ -1734,12 +1827,21 @@ export function createThermalTelemetryTexture(THREE, opts = {}) {
 
   const sampleTemp = t => {
     if (option === 'generic') {
+      let base;
       if (t <= 0.5) {
         const u = t / 0.5;
-        return 42 + (78 - 42) * Math.pow(u, 0.85);
+        base = 42 + (78 - 42) * Math.pow(u, 0.85);
+      } else {
+        const u = (t - 0.5) / 0.5;
+        base = 78 + (98 - 78) * Math.pow(u, 0.78);
       }
-      const u = (t - 0.5) / 0.5;
-      return 78 + (98 - 78) * Math.pow(u, 0.78);
+      if (fanBoosted && t >= 0.42) {
+        // Emergency MAX FAN briefly dips temperature ~6C around Day 2, but generic card STILL breaches 90C -> 96C!
+        const bt = (t - 0.42) / 0.58;
+        const relief = 6.2 * Math.sin(Math.min(1, bt * 1.45) * Math.PI) * (1 - bt * 0.55) + 2.0 * bt;
+        base -= relief;
+      }
+      return base;
     }
     if (t <= 0.5) {
       const u = t / 0.5;
@@ -1782,8 +1884,19 @@ export function createThermalTelemetryTexture(THREE, opts = {}) {
     ctx.arc(endX, endY, 4.5, 0, Math.PI * 2);
     ctx.fill();
 
+    if (option === 'generic' && fanBoosted && progress >= 0.45) {
+      const fx = cx + 10 + 0.45 * (cw - 20);
+      const fy = tempToY(sampleTemp(0.45));
+      ctx.fillStyle = '#7EC8F2';
+      ctx.font = '700 13px "Consolas", "Noto Sans SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('MAX FAN 100% (仍失控)', fx, Math.min(cy + ch - 26, fy + 24));
+    }
+
     if (progress >= 0.85) {
-      const endLabel = option === 'generic' ? '98°C 过热烧毁风险!' : '68°C 稳定运行';
+      const endLabel = option === 'generic'
+        ? (fanBoosted ? '96°C 全速散热仍过热!' : '98°C 过热烧毁风险!')
+        : '68°C 稳定运行';
       ctx.fillStyle = option === 'generic' ? '#FFD0C7' : '#DDFCE7';
       ctx.font = '700 15px "Noto Sans SC", sans-serif';
       ctx.textAlign = 'right';
@@ -1843,6 +1956,7 @@ export function createSshTerminalTexture(THREE, opts = {}) {
 
   const stage = Math.max(0, Math.min(2, Number(opts.stage || 0)));
   const allDone = Boolean(opts.allDone);
+  const mailState = opts.mailState || 'none'; // 'none' | 'unread' | 'read'
 
   ctx.fillStyle = '#0E1519';
   ctx.fillRect(0, 0, w, h);
@@ -1878,20 +1992,41 @@ export function createSshTerminalTexture(THREE, opts = {}) {
 
   if (stage === 0) {
     putLine('$ ssh jaitly@ca-printer-gpu', '#E6F0EC');
-    putLine('# 目标：建更大网络扩大自主学习（2000h追问，Hinton回信鼓励）', '#94B89E', '600 15px "Noto Sans SC", monospace', 30);
-    putLine('$ ./train_android_dnn.sh --ready', '#EED096');
-    y += 14;
-    putLine('[          ]   0%  STATUS: READY · WAITING FOR JOB', '#8CA8B8', '700 15px "Consolas", monospace', 30);
+    if (mailState === 'unread') {
+      y += 4;
+      ctx.fillStyle = '#3B2B14';
+      ctx.beginPath();
+      ctx.roundRect(18, y - 20, w - 36, 40, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#E8B25D';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#F5C470';
+      ctx.font = '700 15px "Consolas", "Noto Sans SC", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('[MAIL] 1 NEW: hinton@cs.toronto.edu — Re: 2000h speech', 30, y + 5, w - 60);
+      y += 42;
+      putLine('# 加州会后曾致信请教2000小时规模：查看导师Hinton回信', '#EED096', '600 15px "Noto Sans SC", monospace', 28);
+    } else if (mailState === 'read') {
+      putLine('$ mail -r hinton@cs.toronto.edu  (加州会后存档回信)', '#7EC8F2', '700 14px "Consolas", "Noto Sans SC", monospace', 26);
+      putLine('From: G. Hinton | 回信大意：没在2000h试过，但看不出为何行不通', '#A5E3BE', '700 15px "Noto Sans SC", monospace', 30);
+      putLine('$ ./train_android_dnn.sh --week 1  (待执行)', '#EED096', '600 15px "Consolas", "Noto Sans SC", monospace', 28);
+    } else {
+      putLine('# 目标：建更大网络扩大自主学习（加州会后获Hinton回信鼓励）', '#94B89E', '600 15px "Noto Sans SC", monospace', 30);
+      putLine('$ ./train_android_dnn.sh --ready', '#EED096');
+      y += 10;
+      putLine('[          ]   0%  STATUS: READY · WAITING FOR JOB', '#8CA8B8', '700 15px "Consolas", monospace', 30);
+    }
     // Terminal block cursor
     ctx.fillStyle = '#7CE6A2';
-    ctx.fillRect(20, y + 6, 10, 18);
+    ctx.fillRect(20, y + 4, 10, 18);
   } else if (stage === 1) {
     putLine('$ ssh jaitly@ca-printer-gpu', '#7F96A1');
     putLine('$ ./train_android_dnn.sh --week 1', '#E6F0EC');
     putLine('[██████████] 100%  Baseline: 23.0% -> Week 1 WER: 21.0% ✓', '#7CE6A2', '700 15px "Consolas", monospace', 32);
     putLine('# 打破既有 Android 线上基线！等待继续迭代...', '#EED096', '600 16px "Noto Sans SC", monospace', 34);
     ctx.fillStyle = '#7CE6A2';
-    ctx.fillRect(20, y + 6, 10, 18);
+    ctx.fillRect(20, y + 4, 10, 18);
   } else {
     putLine('$ ./train_android_dnn.sh --week 1', '#7F96A1');
     putLine('[██████████] 100%  Baseline: 23.0% -> Week 1 WER: 21.0% ✓', '#66A882', '600 14px "Consolas", monospace', 30);
@@ -2660,6 +2795,27 @@ export function buildNoiseChipUnit(THREE, era = 'D') {
   switchPivot.rotation.z = 0.42;
   shell.add(switchPivot);
 
+  // 3-environment acoustic scenario LED strip (风噪 / 引擎 / 咖啡) on front-center deck
+  const sceneLeds = [];
+  for (let i = 0; i < 3; i++) {
+    const sMat = createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 0, emissiveIntensity: i === 0 ? 1.15 : 0.04 }).clone();
+    sMat.color.set(i === 0 ? '#E8B25D' : '#35383C');
+    const sLed = new THREE.Mesh(new THREE.SphereGeometry(0.0042, 10, 10), sMat);
+    sLed.position.set(-0.018 + i * 0.018, 0.0475, 0.062);
+    shell.add(sLed);
+    sceneLeds.push(sLed);
+  }
+  const sceneLegendTex = createWorldTextTexture(THREE, ['风噪  引擎  咖啡'], {
+    typeRole: 'type.modern_sans', era, width: 220, height: 40, bg: '#C6CBD0', fg: '#14110E', fontSize: 22, padding: 4, align: 'center', border: false
+  });
+  const sceneLegend = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.072, 0.014),
+    createRoleMaterial(THREE, 'metal.brushed', era, { map: sceneLegendTex })
+  );
+  sceneLegend.rotation.x = -Math.PI / 2;
+  sceneLegend.position.set(0.0, 0.0458, 0.077);
+  shell.add(sceneLegend);
+
   const setChipLed = isOn => {
     chipLedOn.visible = isOn;
     chipLedOff.visible = !isOn;
@@ -2668,7 +2824,15 @@ export function buildNoiseChipUnit(THREE, era = 'D') {
   shell.userData.screenMat = screenMat;
   shell.userData.switchPivot = switchPivot;
   shell.userData.chipLed = chipLedOn;
+  shell.userData.sceneLeds = sceneLeds;
   shell.userData.setChipLed = setChipLed;
+  shell.userData.updateScenarioLed = idx => {
+    sceneLeds.forEach((led, i) => {
+      const active = i === idx;
+      led.material.color.set(active ? '#E8B25D' : '#35383C');
+      led.material.emissiveIntensity = active ? 1.25 : 0.04;
+    });
+  };
   shell.userData.handAnchorLocal = new THREE.Vector3(0.070, 0.078, 0.056);
   shell.userData.updateSwitchState = isOn => {
     switchPivot.rotation.z = isOn ? 0.42 : -0.42;
@@ -2871,30 +3035,30 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
   }
   deckGroup.add(ledClean, ledNoisy);
 
-  // Physical toggle/rocker switch placed so handAnchorLocal (0.11, 0.045, 0.055) lands squarely on the switch knob
-  const switchWell = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.005, 0.044), bezelMat);
-  switchWell.position.set(0.110, 0.004, 0.048);
-  deckGroup.add(switchWell);
+  // Machined 3D rotary noise-gain dial placed so handAnchorLocal (0.11, 0.045, 0.055) lands squarely on the knurled cap
+  const dialWell = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.023, 0.004, 24), bezelMat);
+  dialWell.position.set(0.110, 0.004, 0.042);
+  deckGroup.add(dialWell);
 
-  const switchNut = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0095, 0.005, 6), chromeMat);
-  switchNut.position.set(0.110, 0.007, 0.048);
-  deckGroup.add(switchNut);
-
+  const brassMat = createRoleMaterial(THREE, 'metal.brass', era);
   const switchKnob = new THREE.Group();
-  switchKnob.position.set(0.110, 0.008, 0.048);
-  const rockerStem = new THREE.Mesh(new THREE.CylinderGeometry(0.0038, 0.0032, 0.018, 12), chromeMat);
-  rockerStem.position.y = 0.009;
-  rockerStem.castShadow = true;
-  switchKnob.add(rockerStem);
-  const rockerCap = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.008, 0.022), alumMat);
-  rockerCap.position.y = 0.017;
-  rockerCap.castShadow = true;
-  switchKnob.add(rockerCap);
+  switchKnob.position.set(0.110, 0.006, 0.042);
+  const dialSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.019, 0.008, 24), bezelMat);
+  dialSkirt.position.y = 0.004;
+  dialSkirt.castShadow = true;
+  switchKnob.add(dialSkirt);
+  const dialCap = new THREE.Mesh(new THREE.CylinderGeometry(0.0135, 0.0145, 0.012, 20), alumMat);
+  dialCap.position.y = 0.013;
+  dialCap.castShadow = true;
+  switchKnob.add(dialCap);
+  const dialPointer = new THREE.Mesh(new THREE.BoxGeometry(0.0028, 0.003, 0.011), brassMat);
+  dialPointer.position.set(0, 0.020, -0.005);
+  switchKnob.add(dialPointer);
   deckGroup.add(switchKnob);
 
   shell.add(createContactShadow(THREE, 0.36, 0.21, 0.46));
 
-  function drawDisplay(mode, cleanPct = 100, noisyPct = 60) {
+  function drawLiveDisplay({ mode = 'idle', noiseLevel = 0, accPct = 100, cleanPct = 100, noisyPct = 60, label = '', points = null } = {}) {
     if (!ctx || !screenTex) return;
     const w = 640;
     const h = 320;
@@ -2903,34 +3067,30 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
 
     // Top instrument header band
     ctx.fillStyle = '#1E2A32';
-    ctx.fillRect(0, 0, w, 58);
+    ctx.fillRect(0, 0, w, 56);
     ctx.fillStyle = '#F2F7F5';
-    ctx.font = '700 27px "Noto Sans SC", system-ui, sans-serif';
+    ctx.font = '700 25px "Noto Sans SC", system-ui, sans-serif';
     ctx.textAlign = 'left';
 
-    if (mode === 'clean') {
-      ctx.fillText('合成声学对照 · 纯净样本（模拟）', 20, 39);
-    } else if (mode === 'noisy') {
-      ctx.fillText('合成声学对照 · 加噪扰动（模拟）', 20, 39);
-    } else {
-      ctx.fillText('声学对照仪 · 日常口语槽', 20, 39);
-    }
+    const headerTitle = mode === 'idle'
+      ? '声学对照仪 · 日常口语槽（教学模拟）'
+      : (label ? `教学模拟 · ${label}` : (mode === 'clean' ? '教学模拟 · 安静实验室 (0% 噪声)' : `教学模拟 · 噪声扰动 (${Math.round(noiseLevel * 100)}%)`));
+    ctx.fillText(headerTitle, 20, 38, w - 40);
 
-    // Oscilloscope viewport box
+    // Left waveform viewport (x=20, y=66, w=388, h=128) + Right 2D neural feature scatter plot (x=420, y=66, w=200, h=128)
     const wx = 20;
-    const wy = 68;
-    const ww = 600;
-    const wh = 126;
+    const wy = 66;
+    const ww = points ? 386 : 600;
+    const wh = 128;
     ctx.fillStyle = '#0D1418';
     ctx.fillRect(wx, wy, ww, wh);
     ctx.strokeStyle = '#2E4450';
     ctx.lineWidth = 2;
     ctx.strokeRect(wx, wy, ww, wh);
 
-    // Subtle oscilloscope grid
-    ctx.strokeStyle = '#263842';
-    ctx.lineWidth = 1.2;
-    for (let gx = wx + 75; gx < wx + ww; gx += 75) {
+    ctx.strokeStyle = '#243540';
+    ctx.lineWidth = 1.1;
+    for (let gx = wx + 64; gx < wx + ww; gx += 64) {
       ctx.beginPath();
       ctx.moveTo(gx, wy);
       ctx.lineTo(gx, wy + wh);
@@ -2954,113 +3114,128 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
       ctx.restore();
 
       ctx.fillStyle = '#D8E4E0';
-      ctx.font = '700 26px "Noto Sans SC", system-ui, sans-serif';
+      ctx.font = '700 24px "Noto Sans SC", system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('尚无真实口语样本（空槽）', wx + ww * 0.5, midY - 14);
+      ctx.fillText('尚无真实口语样本 · 旋钮加噪实测', wx + ww * 0.5, midY - 12);
 
       const tracks = [
         ['纯净基准: --%', 210],
-        ['加噪扰动: --%', 258]
+        ['实测命中: --%', 258]
       ];
-      for (const [label, ty] of tracks) {
+      for (const [tl, ty] of tracks) {
         ctx.fillStyle = '#A9BDC6';
         ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(label, 20, ty + 24);
+        ctx.fillText(tl, 20, ty + 24);
         ctx.fillStyle = '#1B262C';
         ctx.fillRect(236, ty + 4, 384, 24);
         ctx.strokeStyle = '#384D59';
         ctx.lineWidth = 1.5;
         ctx.strokeRect(236, ty + 4, 384, 24);
       }
-    } else if (mode === 'clean') {
-      // Smooth vivid green sine waveform
-      ctx.strokeStyle = '#5CE08C';
-      ctx.lineWidth = 4.5;
-      ctx.beginPath();
-      for (let i = 0; i <= 240; i++) {
-        const t = i / 240;
-        const env = Math.sin(t * Math.PI);
-        const y = midY - Math.sin(t * Math.PI * 10) * 40 * env;
-        const x = wx + 12 + t * (ww - 24);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
+      screenTex.needsUpdate = true;
+      return;
+    }
 
-      const barX = 246;
-      const barY = 212;
-      const barW = 374;
-      const barH = 32;
-      const pct = Math.max(0, Math.min(100, Number(cleanPct) || 0));
-      ctx.fillStyle = '#F2F7F5';
-      ctx.font = '700 28px "Noto Sans SC", system-ui, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(`纯净基准: ${pct}%`, 20, barY + 26);
+    // Live waveform colored continuously by noiseLevel (emerald -> amber -> coral-red)
+    const nl = Math.max(0, Math.min(1, Number(noiseLevel)));
+    const waveColor = nl < 0.2 ? '#5CE08C' : nl < 0.65 ? '#F0B654' : '#FF735C';
+    ctx.strokeStyle = waveColor;
+    ctx.lineWidth = 3.8;
+    ctx.beginPath();
+    const segs = 240;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const env = Math.sin(t * Math.PI);
+      const cleanWave = -Math.sin(t * Math.PI * 10) * 38 * env;
+      const jag = (Math.sin(t * Math.PI * 46) * 26 + Math.cos(t * Math.PI * 83) * 18) * nl;
+      const y = midY + cleanWave * (1 - nl * 0.45) + jag * (0.65 + 0.35 * Math.sin(t * Math.PI * 3));
+      const x = wx + 10 + t * (ww - 20);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
 
-      ctx.fillStyle = '#1B262C';
-      ctx.fillRect(barX, barY, barW, barH);
-      ctx.fillStyle = '#5CE08C';
-      ctx.fillRect(barX, barY, (barW * pct) / 100, barH);
-      ctx.strokeStyle = '#384D59';
+    // Optional right-side live 2D decision-boundary scatter plot from sim/acoustics.mjs!
+    if (Array.isArray(points) && points.length > 0) {
+      const px = 418;
+      const py = 66;
+      const pw = 202;
+      const ph = 128;
+      ctx.fillStyle = '#0B1216';
+      ctx.fillRect(px, py, pw, ph);
+      ctx.strokeStyle = '#2E4450';
       ctx.lineWidth = 2;
-      ctx.strokeRect(barX, barY, barW, barH);
+      ctx.strokeRect(px, py, pw, ph);
 
-      ctx.fillStyle = '#A9BDC6';
-      ctx.font = '600 22px "Noto Sans SC", system-ui, sans-serif';
-      ctx.fillText('加噪扰动: 待切至扰动对比', 20, 288);
-    } else {
-      // Jagged high-frequency coral-red noisy waveform
-      ctx.strokeStyle = '#FF735C';
-      ctx.lineWidth = 4.0;
-      ctx.beginPath();
-      for (let i = 0; i <= 320; i++) {
-        const t = i / 320;
-        const env = 0.65 + 0.35 * Math.sin(t * Math.PI * 3);
-        const jag = Math.sin(t * Math.PI * 46) * 28 + Math.cos(t * Math.PI * 83) * 19;
-        const y = midY + jag * env;
-        const x = wx + 12 + t * (ww - 24);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-
-      const cPct = Math.max(0, Math.min(100, Number(cleanPct) || 0));
-      const nPct = Math.max(0, Math.min(100, Number(noisyPct) || 0));
-      const barX = 246;
-      const barY = 212;
-      const barW = 374;
-      const barH = 32;
-
-      ctx.fillStyle = '#FF9C8A';
-      ctx.font = '700 28px "Noto Sans SC", system-ui, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(`加噪扰动: ${nPct}%`, 20, barY + 26);
-
-      ctx.fillStyle = '#1B262C';
-      ctx.fillRect(barX, barY, barW, barH);
-      ctx.fillStyle = '#FF735C';
-      ctx.fillRect(barX, barY, (barW * nPct) / 100, barH);
-      ctx.strokeStyle = '#384D59';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(barX, barY, barW, barH);
-
-      // Dashed clean baseline marker at cPct%
-      const baseX = barX + (barW * cPct) / 100;
+      // Diagonal decision guide
       ctx.save();
-      ctx.setLineDash([6, 4]);
-      ctx.strokeStyle = '#5CE08C';
-      ctx.lineWidth = 3;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = '#4B6B7C';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(baseX, barY - 6);
-      ctx.lineTo(baseX, barY + barH + 6);
+      ctx.moveTo(px + 14, py + ph - 14);
+      ctx.lineTo(px + pw - 14, py + 14);
       ctx.stroke();
       ctx.restore();
 
-      ctx.fillStyle = '#F2F7F5';
-      ctx.font = '700 23px "Noto Sans SC", system-ui, sans-serif';
-      ctx.fillText(`纯净基准: ${cPct}%  |  抗噪落差: -${Math.max(0, cPct - nPct)}%`, 20, 288);
+      for (const pt of points) {
+        const nx = Math.max(-2.4, Math.min(2.4, pt.x[0]));
+        const ny = Math.max(-2.4, Math.min(2.4, pt.x[1]));
+        const sx = px + 14 + ((nx + 2.4) / 4.8) * (pw - 28);
+        const sy = py + ph - 14 - ((ny + 2.4) / 4.8) * (ph - 28);
+        ctx.fillStyle = pt.hit ? '#5CE08C' : '#FF6B57';
+        ctx.beginPath();
+        ctx.arc(sx, sy, pt.hit ? 3.5 : 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#9CB4C0';
+      ctx.font = '700 13px "Noto Sans SC", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('2-3-1 实算分布', px + 8, py + 17);
     }
+
+    const cPct = Math.max(0, Math.min(100, Number(cleanPct) || 0));
+    const curPct = Math.max(0, Math.min(100, Number(accPct !== undefined ? accPct : (mode === 'clean' ? cleanPct : noisyPct)) || 0));
+    const barX = 246;
+    const barY = 212;
+    const barW = 374;
+    const barH = 32;
+
+    ctx.fillStyle = waveColor;
+    ctx.font = '700 27px "Noto Sans SC", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`当前命中: ${curPct}%`, 20, barY + 26);
+
+    ctx.fillStyle = '#1B262C';
+    ctx.fillRect(barX, barY, barW, barH);
+    ctx.fillStyle = waveColor;
+    ctx.fillRect(barX, barY, (barW * curPct) / 100, barH);
+    ctx.strokeStyle = '#384D59';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(barX, barY, barW, barH);
+
+    const baseX = barX + (barW * cPct) / 100;
+    ctx.save();
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = '#5CE08C';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(baseX, barY - 6);
+    ctx.lineTo(baseX, barY + barH + 6);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = '#F2F7F5';
+    ctx.font = '700 22px "Noto Sans SC", system-ui, sans-serif';
+    ctx.fillText(
+      nl < 0.05
+        ? `纯净基准: ${cPct}%  |  继续旋钮施加真实环境噪声`
+        : `纯净基准: ${cPct}%  |  噪声 ${Math.round(nl * 100)}% 落差: -${Math.max(0, cPct - curPct)}%`,
+      20,
+      288,
+      w - 40
+    );
 
     screenTex.needsUpdate = true;
   }
@@ -3070,33 +3245,37 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
   shell.userData.ledNoisy = ledNoisy;
   shell.userData.screenMat = screenMat;
   shell.userData.handAnchorLocal = new THREE.Vector3(0.11, 0.045, 0.055);
+  shell.userData.setAcousticLive = ({ noiseLevel = 0, accPct = 100, cleanPct = 100, label = '', points = null } = {}) => {
+    const mode = noiseLevel <= 0.01 ? 'clean' : 'noisy';
+    drawLiveDisplay({ mode, noiseLevel, accPct, cleanPct, noisyPct: accPct, label, points });
+    const isClean = noiseLevel <= 0.01;
+    ledClean.material.color.set(isClean ? '#4E8C57' : '#223328');
+    ledClean.material.emissive.set(isClean ? '#4E8C57' : '#223328');
+    ledClean.material.emissiveIntensity = isClean ? 1.35 : 0.04;
+    const warnHex = noiseLevel < 0.65 ? '#E8B25D' : '#E0523C';
+    ledNoisy.material.color.set(isClean ? '#3A2521' : warnHex);
+    ledNoisy.material.emissive.set(isClean ? '#3A2521' : warnHex);
+    ledNoisy.material.emissiveIntensity = isClean ? 0.04 : 1.45;
+    // Physically rotate the 3D machined dial smoothly from -1.0 rad (0%) to +1.0 rad (100%)
+    switchKnob.rotation.y = 1.05 - noiseLevel * 2.10;
+  };
   shell.userData.setAcousticMode = (mode = 'idle', cleanPct = 100, noisyPct = 60) => {
-    drawDisplay(mode, cleanPct, noisyPct);
-    if (mode === 'clean') {
-      ledClean.material.color.set('#4E8C57');
-      ledClean.material.emissive.set('#4E8C57');
-      ledClean.material.emissiveIntensity = 1.35;
-      ledNoisy.material.color.set('#3A2521');
-      ledNoisy.material.emissive.set('#3A2521');
-      ledNoisy.material.emissiveIntensity = 0.04;
-      switchKnob.rotation.z = 0.36;
-    } else if (mode === 'noisy') {
-      ledClean.material.color.set('#223328');
-      ledClean.material.emissive.set('#223328');
-      ledClean.material.emissiveIntensity = 0.04;
-      ledNoisy.material.color.set('#E0523C');
-      ledNoisy.material.emissive.set('#E0523C');
-      ledNoisy.material.emissiveIntensity = 1.45;
-      switchKnob.rotation.z = -0.36;
-    } else {
+    if (mode === 'idle') {
+      drawLiveDisplay({ mode: 'idle', cleanPct, noisyPct });
       ledClean.material.color.set('#223328');
       ledClean.material.emissive.set('#223328');
       ledClean.material.emissiveIntensity = 0.04;
       ledNoisy.material.color.set('#3A2521');
       ledNoisy.material.emissive.set('#3A2521');
       ledNoisy.material.emissiveIntensity = 0.04;
-      switchKnob.rotation.z = 0;
+      switchKnob.rotation.y = 1.05;
+      return;
     }
+    shell.userData.setAcousticLive({
+      noiseLevel: mode === 'clean' ? 0 : 1,
+      accPct: mode === 'clean' ? cleanPct : noisyPct,
+      cleanPct
+    });
   };
 
   shell.userData.setAcousticMode('idle', 100, 60);
@@ -3546,5 +3725,163 @@ export function buildAndroidPhoneProp(THREE, era = 'D') {
   shell.userData.phoneGroup = phoneGroup;
   shell.userData.screenMat = screenMat;
   shell.userData.handAnchorLocal = new THREE.Vector3(0, 0.088, 0.02);
+  return shell;
+}
+
+/**
+ * Act III 3B tactile MAX FAN emergency cooling boost console (brushed aluminum housing, mini spinning fan + amber push button).
+ */
+export function buildEmergencyFanButton(THREE, era = 'D') {
+  const shell = createSemanticShell(THREE, 's2.max_fan_boost', { era });
+  const housingMat = createRoleMaterial(THREE, 'metal.brushed.machined', era);
+  const darkMat = createRoleMaterial(THREE, 'plastic.matte_black.phone_body', era);
+  const btnMat = createRoleMaterial(THREE, 'metal.brass', era);
+  const ledMat = createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 0, emissiveIntensity: 0.05 }).clone();
+  ledMat.color.set('#3A3228');
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.142, 0.036, 0.128), housingMat);
+  body.position.y = 0.018;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  shell.add(body);
+
+  // Recessed circular mini fan intake on back half
+  const shroud = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.004, 10, 20), darkMat);
+  shroud.rotation.x = Math.PI / 2;
+  shroud.position.set(0, 0.037, -0.024);
+  shell.add(shroud);
+  const well = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.004, 18), darkMat);
+  well.position.set(0, 0.035, -0.024);
+  shell.add(well);
+
+  const fanHub = new THREE.Group();
+  fanHub.position.set(0, 0.038, -0.024);
+  const centerPin = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.005, 12), housingMat);
+  fanHub.add(centerPin);
+  for (let b = 0; b < 5; b++) {
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.0025, 0.020), housingMat);
+    const a = (b / 5) * Math.PI * 2;
+    blade.position.set(Math.sin(a) * 0.012, 0, Math.cos(a) * 0.012);
+    blade.rotation.y = a + 0.35;
+    fanHub.add(blade);
+  }
+  shell.add(fanHub);
+
+  // Guarded brass/amber MAX FAN push button on front-left
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.008, 18), darkMat);
+  collar.position.set(-0.024, 0.039, 0.028);
+  shell.add(collar);
+  const buttonCap = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.010, 18), btnMat);
+  buttonCap.position.set(-0.024, 0.046, 0.028);
+  buttonCap.castShadow = true;
+  shell.add(buttonCap);
+
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.005, 10, 10), ledMat);
+  led.position.set(0.036, 0.039, 0.024);
+  shell.add(led);
+
+  const lblTex = createWorldTextTexture(THREE, ['全速散热 MAX FAN'], {
+    typeRole: 'type.modern_sans', era, width: 260, height: 64, bg: '#22262A', fg: '#F0E5CE', fontSize: 28, padding: 6, align: 'center', border: false
+  });
+  const lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.118, 0.024), createRoleMaterial(THREE, 'paper.card.matte', era, { map: lblTex }));
+  lbl.rotation.x = -Math.PI / 2;
+  lbl.position.set(0, 0.0368, 0.050);
+  shell.add(lbl);
+
+  shell.add(createContactShadow(THREE, 0.17, 0.16, 0.44));
+  shell.userData.fanHub = fanHub;
+  shell.userData.buttonCap = buttonCap;
+  shell.userData.led = led;
+  shell.userData.handAnchorLocal = new THREE.Vector3(-0.024, 0.052, 0.028);
+  shell.userData.setBoosted = (boosted, armed = false) => {
+    buttonCap.position.y = boosted ? 0.042 : 0.046;
+    if (boosted) {
+      led.material.color.set('#7EC8F2');
+      led.material.emissive.set('#7EC8F2');
+      led.material.emissiveIntensity = 1.4;
+    } else if (armed) {
+      led.material.color.set('#F5A431');
+      led.material.emissive.set('#F5A431');
+      led.material.emissiveIntensity = 1.25;
+    } else {
+      led.material.color.set('#3A3228');
+      led.material.emissive.set('#3A3228');
+      led.material.emissiveIntensity = 0.04;
+    }
+  };
+  return shell;
+}
+
+/**
+ * Act V 5B Google HQ Deep Learning Lab joint acceleration module (story-driven physical collaboration bay, p.70).
+ */
+export function buildDeepLabModuleProp(THREE, era = 'D') {
+  const shell = createSemanticShell(THREE, 's4.deep_lab_module', { era });
+  const dockMat = createRoleMaterial(THREE, 'metal.painted_steel', era);
+  const alumMat = createRoleMaterial(THREE, 'metal.brushed.machined', era);
+  const darkMat = createRoleMaterial(THREE, 'plastic.matte_black.phone_body', era);
+  const brassMat = createRoleMaterial(THREE, 'metal.brass', era);
+  const ledMat = createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 2, emissiveIntensity: 0.04 }).clone();
+  ledMat.color.set('#28332B');
+
+  // Dock chassis
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.168, 0.026, 0.150), dockMat);
+  base.position.y = 0.013;
+  base.castShadow = true;
+  base.receiveShadow = true;
+  shell.add(base);
+
+  const slotRecess = new THREE.Mesh(new THREE.BoxGeometry(0.132, 0.010, 0.072), darkMat);
+  slotRecess.position.set(0, 0.024, -0.022);
+  shell.add(slotRecess);
+
+  // Sliding plug-in joint-lab acceleration cartridge
+  const moduleCard = new THREE.Group();
+  moduleCard.position.set(0, 0.036, 0.016);
+  const cardBody = new THREE.Mesh(new THREE.BoxGeometry(0.124, 0.016, 0.068), alumMat);
+  cardBody.castShadow = true;
+  moduleCard.add(cardBody);
+  const goldStrip = new THREE.Mesh(new THREE.BoxGeometry(0.104, 0.004, 0.010), brassMat);
+  goldStrip.position.set(0, -0.005, -0.036);
+  moduleCard.add(goldStrip);
+
+  const cardTex = createWorldTextTexture(THREE, ['总部深度学习实验室', '联合加速模块 · HQ'], {
+    typeRole: 'type.modern_sans', era, width: 320, height: 140, bg: '#1D2932', fg: '#F0E5CE', accent: '#7CE6A2', fontSize: 28, padding: 12, align: 'center'
+  });
+  const cardFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.116, 0.058),
+    createRoleMaterial(THREE, 'paper.card.matte', era, { map: cardTex })
+  );
+  cardFace.rotation.x = -Math.PI / 2;
+  cardFace.position.y = 0.0086;
+  moduleCard.add(cardFace);
+  shell.add(moduleCard);
+
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.0052, 10, 10), ledMat);
+  led.position.set(0.064, 0.029, 0.052);
+  shell.add(led);
+
+  const dockLblTex = createWorldTextTexture(THREE, ['两队联席加速槽'], {
+    typeRole: 'type.modern_sans', era, width: 260, height: 54, bg: '#22262A', fg: '#E6DBC6', fontSize: 27, padding: 6, align: 'center', border: false
+  });
+  const dockLbl = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.118, 0.022),
+    createRoleMaterial(THREE, 'paper.card.matte', era, { map: dockLblTex })
+  );
+  dockLbl.rotation.x = -Math.PI / 2;
+  dockLbl.position.set(-0.010, 0.0268, 0.052);
+  shell.add(dockLbl);
+
+  shell.add(createContactShadow(THREE, 0.20, 0.18, 0.44));
+  shell.userData.moduleCard = moduleCard;
+  shell.userData.led = led;
+  shell.userData.handAnchorLocal = new THREE.Vector3(0, 0.044, 0.020);
+  shell.userData.setEngaged = engaged => {
+    moduleCard.position.set(0, engaged ? 0.030 : 0.036, engaged ? -0.020 : 0.018);
+    led.material.color.set(engaged ? '#4E8C57' : '#28332B');
+    led.material.emissive.set(engaged ? '#4E8C57' : '#28332B');
+    led.material.emissiveIntensity = engaged ? 1.45 : 0.04;
+  };
+  shell.userData.setEngaged(false);
   return shell;
 }
