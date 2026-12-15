@@ -352,9 +352,9 @@ export function buildAndroidScene(engine) {
         if (thisPassedBoth) {
           state.subtitle = `两队联合达标（模拟提速10倍，已测${doneCount}/4）！可换卡对比或点右下测试机上线。`;
         } else if (state.optimized && !state.deepLabJoined && ev.accuracyPass) {
-          state.subtitle = '语音组单独优化仍达1.1s（未过0.5s）！点击左中“两队联席加速槽”接入总部实验室。';
+          state.subtitle = '语音组单独优化模拟仍达1.1s（未过0.5s），点左前总部深度学习实验室模块联席加速！';
         } else if (!state.optimized && state.deepLabJoined && ev.accuracyPass) {
-          state.subtitle = '仅接总部模块仍达1.2s（未过0.5s）！再拨左前语音组优化杆协同加速。';
+          state.subtitle = '仅接总部模块模拟仍达1.2s（未过0.5s），拨左杆配合语音组联合优化！';
         } else if (canLaunch) {
           state.subtitle = `本轮${ev.timePass ? '准点' : '迟到'}且${ev.accuracyPass ? '准确' : '词错超标'}（已测${doneCount}/4）；先前18%已达标，可点右下测试机上线。`;
         } else {

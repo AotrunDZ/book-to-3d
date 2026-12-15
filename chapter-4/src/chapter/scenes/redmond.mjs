@@ -535,11 +535,11 @@ export function buildRedmondScene(engine) {
     if (state.subphase === '2009_standing') {
       engine.setPrimaryCue(!state.matlabChecked ? kbShell : gpuCardSample);
     } else if (state.subphase === '2010_budget') {
-      if (!state.budgetTestedGeneric && state.budgetOption === 'generic') engine.setPrimaryCue(thermalBtn);
+      if (state.budgetTestedGeneric && state.budgetPassedDedicated) engine.setPrimaryCue(dahlBadgeProp);
+      else if (!state.budgetTestedGeneric && state.budgetOption === 'generic') engine.setPrimaryCue(thermalBtn);
       else if (!state.budgetTestedGeneric && state.budgetOption === 'dedicated') engine.setPrimaryCue(state.budgetPassedDedicated ? hwSwitch : thermalBtn);
       else if (state.budgetOption === 'generic') engine.setPrimaryCue(hwSwitch);
-      else if (!state.budgetPassedDedicated) engine.setPrimaryCue(thermalBtn);
-      else engine.setPrimaryCue(dahlBadgeProp);
+      else engine.setPrimaryCue(thermalBtn);
     } else if (state.subphase === '2010_gpu') {
       if (!state.leftRun) engine.setPrimaryCue(feedConsole);
       else if (state.lanes === state.leftRun.lanes) engine.setPrimaryCue(switchShell);
@@ -572,8 +572,8 @@ export function buildRedmondScene(engine) {
         state.mousePulse = 1.0;
         engine.audio.playCue('mouse_click');
       }
-      engine.emit('redmond.login_unlocked', { source, immediate });
-      if (!immediate) {
+      engine.emit('redmond.login_unlocked', { source, immediate: Boolean(engine.captureMode) });
+      if (!engine.captureMode) {
         state.typingActor = 'hinton';
         state.authorTag = '✎ Hinton 执笔中';
         renderMatlabScreen();

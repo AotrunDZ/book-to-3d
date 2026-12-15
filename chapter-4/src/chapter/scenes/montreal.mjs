@@ -372,7 +372,7 @@ export function buildMontrealScene(engine) {
     state.interactions++;
     if (state.remoteStage === 0 && state.mailState === 'unread') {
       state.mailState = 'read';
-      if (!immediate) {
+      if (!engine.captureMode) {
         engine.audio.playCue('paper_flip');
         engine.emit('montreal.hinton_mail_read', { immediate: false });
         state.subtitle = 'Hinton回信称没在2000小时试过，但看不出为何行不通！再敲键盘启动首周训练。';

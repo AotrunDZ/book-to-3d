@@ -443,8 +443,14 @@ export function buildFollowupScene(engine) {
     acousticChecked: false,
     acousticNoisy: false,
     noiseStageIndex: -1,
+    noiseLevel: 0,
+    driftLevel: 0,
+    trainWithNoise: false,
+    batchId: 1,
     liveAccPct: null,
     invitePhoneInspected: false,
+    phoneLiftedToEar: false,
+    phoneTransitionScheduled: false,
     phonePickingUp: false,
     phonePickupProgress: 0,
     lampOn: true,
@@ -453,6 +459,7 @@ export function buildFollowupScene(engine) {
     subtitle: '数月后读过多伦多论文初稿难以置信，我索来实验资料。拆开封套核对。'
   };
   const baseDeskPoolIntensity = rig.deskPool.intensity;
+  let phoneAutoTimer = null;
 
   const envTex = createWorldTextTexture(THREE, [
     '',
@@ -496,31 +503,57 @@ export function buildFollowupScene(engine) {
   root.add(cardShell);
 
   // GENUINE trained 2-3-1 network from sim/acoustics.mjs fit on clean training set (samples(false,false), 16 epochs),
-  // evaluated live across 4 progressive real-world noise-drift stages!
-  const NOISE_STAGES = [
-    { level: 0.0, label: '0% · 安静实验室（3h 基准）', driftAmp: 0.0, pitchSkew: 0.0 },
-    { level: 0.35, label: '35% · 办公室内空调混响', driftAmp: 0.12, pitchSkew: 0.08 },
-    { level: 0.70, label: '70% · 嘈杂办公室/会议室', driftAmp: 0.22, pitchSkew: 0.16 },
-    { level: 1.0, label: '100% · 街头手机实景强噪', driftAmp: 0.32, pitchSkew: 0.24 }
-  ];
+  // evaluated live across continuous noise + speaker formant pitch drift + live resampling & retraining!
+  const NOISE_PRESETS = [0.35, 0.70, 1.0, 0.0];
   const labModel = train(samples(false, false), 16);
-  const evalLiveAcoustic = (stageCfg) => {
-    const baseSet = samples(stageCfg.level > 0, true);
+  let currentModel = labModel;
+
+  function computeDecisionGrid(model, cols = 24, rows = 16) {
+    const cells = [];
+    for (let r = 0; r < rows; r++) {
+      const gy = -2.4 + ((r + 0.5) / rows) * 4.8;
+      for (let c = 0; c < cols; c++) {
+        const gx = -2.4 + ((c + 0.5) / cols) * 4.8;
+        cells.push(model([gx, gy]));
+      }
+    }
+    return { cols, rows, cells };
+  }
+
+  function generateTestBatch(seedBatchId) {
+    if (seedBatchId === 1) return samples(false, true);
+    return Array.from({ length: 24 }, (_, i) => {
+      const label = i % 2;
+      const cx = label === 0 ? 0.65 : 0.05;
+      const cy = label === 0 ? 0.05 : 0.65;
+      return {
+        x: [cx + (Math.random() - 0.5) * 0.55, cy + (Math.random() - 0.5) * 0.55],
+        label
+      };
+    });
+  }
+
+  function evalBatchPoints(model, batch, noiseLevel, driftLevel) {
+    const nl = Math.max(0, Math.min(1, Number(noiseLevel) || 0));
+    const dl = Math.max(-1, Math.min(1, Number(driftLevel) || 0));
     let hits = 0;
-    const points = baseSet.map((d, idx) => {
-      const wave = ((idx % 5) - 2) * stageCfg.driftAmp;
-      const xEval = [d.x[0] + wave - stageCfg.pitchSkew, d.x[1] - wave * 0.6 + stageCfg.pitchSkew * 0.5];
-      const pred = labModel(xEval) >= 0.5 ? 1 : 0;
+    const points = batch.map((d, idx) => {
+      const wave = ((idx % 5) - 2) * (nl * 0.32);
+      const pitchSkew = nl * 0.24 - dl * 0.45;
+      const floor = nl * (0.10 + (idx % 3) * 0.08);
+      const xEval = [d.x[0] + floor + wave - pitchSkew, d.x[1] + floor - wave * 0.6 + pitchSkew * 0.5];
+      const pred = model(xEval) >= 0.5 ? 1 : 0;
       const hit = pred === d.label;
       if (hit) hits++;
       return { x: xEval, hit };
     });
-    return { accPct: Math.round((hits / baseSet.length) * 100), points };
-  };
-  const cleanRes = evalLiveAcoustic(NOISE_STAGES[0]);
-  const noisyRes = evalLiveAcoustic(NOISE_STAGES[3]);
-  const cleanAccPct = cleanRes.accPct;
-  const noisyAccPct = noisyRes.accPct;
+    return { accPct: Math.round((hits / batch.length) * 100), points };
+  }
+
+  let currentGrid = computeDecisionGrid(currentModel);
+  let currentTestBatch = generateTestBatch(1);
+  const cleanAccPct = evalBatchPoints(labModel, currentTestBatch, 0, 0).accPct;
+  const noisyAccPct = evalBatchPoints(labModel, currentTestBatch, 1.0, 0).accPct;
   state.liveAccPct = cleanAccPct;
 
   const slotShell = buildAcousticTesterUnit(THREE, era);
@@ -530,24 +563,28 @@ export function buildFollowupScene(engine) {
   slotShell.visible = false;
   root.add(slotShell);
 
-  function refreshAcousticSlot() {
-    if (state.noiseStageIndex < 0) {
-      slotShell.userData.setAcousticMode('idle', cleanAccPct, noisyAccPct);
-      return null;
-    }
-    const cfg = NOISE_STAGES[state.noiseStageIndex];
-    const res = evalLiveAcoustic(cfg);
+  function runLiveInference() {
+    const nl = Math.max(0, Math.min(1, Number(state.noiseLevel) || 0));
+    const dl = Math.max(-1, Math.min(1, Number(state.driftLevel) || 0));
+    const res = evalBatchPoints(currentModel, currentTestBatch, nl, dl);
     state.liveAccPct = res.accPct;
+    const labelStr = (nl <= 0.01 && Math.abs(dl) <= 0.01)
+      ? `0% · 安静基准（${state.trainWithNoise ? '含噪重训' : '3h基准'}）`
+      : `噪声 ${Math.round(nl * 100)}% · 频移 ${Math.round(dl * 100)}%`;
     slotShell.userData.setAcousticLive({
-      noiseLevel: cfg.level,
-      accPct: res.accPct,
+      noiseLevel: nl,
+      driftLevel: dl,
+      accPct: state.liveAccPct,
       cleanPct: cleanAccPct,
-      label: cfg.label,
-      points: res.points
+      label: labelStr,
+      points: res.points,
+      decisionGrid: currentGrid,
+      batchId: state.batchId
     });
-    return { cfg, res };
+    return res;
   }
-  refreshAcousticSlot();
+
+  slotShell.userData.setAcousticMode('idle', cleanAccPct, noisyAccPct);
 
   const invitePhone = buildOfficeTelephone(THREE, era);
   invitePhone.position.set(0.56, deskY, 0.30);
@@ -627,6 +664,58 @@ export function buildFollowupScene(engine) {
     }
   });
 
+  function updateSliderCondition(noisePct, driftPct) {
+    if (typeof noisePct === 'number' && Number.isFinite(noisePct)) {
+      state.noiseLevel = Math.max(0, Math.min(1, noisePct / 100));
+    }
+    if (typeof driftPct === 'number' && Number.isFinite(driftPct)) {
+      state.driftLevel = Math.max(-1, Math.min(1, driftPct / 100));
+    }
+    state.acousticChecked = true;
+    state.acousticNoisy = state.noiseLevel > 0 || Math.abs(state.driftLevel) > 0;
+    state.interactions++;
+    runLiveInference();
+    refreshInvitePhone();
+    refreshCue();
+    engine.emit('followup.acoustic_live_tested', {
+      noiseLevel: state.noiseLevel,
+      driftLevel: state.driftLevel,
+      accPct: state.liveAccPct
+    });
+    state.subtitle = state.acousticNoisy
+      ? `教学模拟：噪声${Math.round(state.noiseLevel * 100)}%、频移${Math.round(state.driftLevel * 100)}%下实时命中${state.liveAccPct}%。`
+      : `教学模拟回归安静基准：实时命中率恢复${state.liveAccPct}%。`;
+  }
+
+  function handleResampleLive() {
+    state.batchId += 1;
+    state.acousticChecked = true;
+    state.interactions++;
+    currentTestBatch = generateTestBatch(state.batchId);
+    runLiveInference();
+    refreshInvitePhone();
+    refreshCue();
+    engine.audio.playCue('switch_click');
+    engine.emit('followup.acoustic_resampled', { batchId: state.batchId, accPct: state.liveAccPct });
+    state.subtitle = `教学模拟：已随机抽取第${state.batchId}批新测试样本，当前实时命中${state.liveAccPct}%。`;
+  }
+
+  function handleToggleRetrainLive() {
+    state.trainWithNoise = !state.trainWithNoise;
+    state.acousticChecked = true;
+    state.interactions++;
+    currentModel = train(samples(state.trainWithNoise, false), 20);
+    currentGrid = computeDecisionGrid(currentModel);
+    runLiveInference();
+    refreshInvitePhone();
+    refreshCue();
+    engine.audio.playCue('rack_hum');
+    engine.emit('followup.acoustic_retrained', { trainWithNoise: state.trainWithNoise, accPct: state.liveAccPct });
+    state.subtitle = state.trainWithNoise
+      ? '教学模拟：已用含噪样本实时重训2-3-1网络，观察决策边界变化！'
+      : '教学模拟：已还原仅用安静样本训练的模型，加噪时边界迅速失守。';
+  }
+
   engine.registerInteractable(slotShell, {
     id: 'followup.empty_slot',
     name: '日常口语声学对照仪',
@@ -635,24 +724,42 @@ export function buildFollowupScene(engine) {
     handSide: 'right',
     onActivate: () => {
       if (!state.flipped) return;
-      state.noiseStageIndex = state.noiseStageIndex <= 0 ? 1 : (state.noiseStageIndex + 1) % NOISE_STAGES.length;
-      const cfg = NOISE_STAGES[state.noiseStageIndex];
+      state.noiseStageIndex = (state.noiseStageIndex + 1) % NOISE_PRESETS.length;
+      state.noiseLevel = NOISE_PRESETS[state.noiseStageIndex];
       state.acousticChecked = true;
-      state.acousticNoisy = cfg.level > 0;
+      state.acousticNoisy = state.noiseLevel > 0 || Math.abs(state.driftLevel) > 0;
       state.interactions++;
-      const out = refreshAcousticSlot();
-      const accPct = out?.res?.accPct ?? cleanAccPct;
+      runLiveInference();
+      const accPct = state.liveAccPct;
       refreshInvitePhone();
       engine.audio.playCue(state.acousticNoisy ? 'rack_hum' : 'switch_click');
-      engine.emit('followup.acoustic_live_tested', { noiseLevel: cfg.level, accPct });
-      if (cfg.level <= 0) {
+      engine.emit('followup.acoustic_live_tested', { noiseLevel: state.noiseLevel, driftLevel: state.driftLevel, accPct });
+      if (state.noiseLevel <= 0 && Math.abs(state.driftLevel) <= 0) {
         state.subtitle = `教学模拟回归0%基准：命中率恢复${accPct}%。再转旋钮加噪，或点电话致电。`;
       } else {
         const drop = Math.max(0, cleanAccPct - accPct);
-        state.subtitle = `教学模拟：${Math.round(cfg.level * 100)}%噪声下命中跌至${accPct}%（-${drop}%）。可旋钮或致电。`;
+        state.subtitle = `教学模拟：${Math.round(state.noiseLevel * 100)}%噪声下命中跌至${accPct}%（-${drop}%）。可调滑块或致电。`;
       }
       refreshCue();
     }
+  });
+
+  engine.interactables.push({
+    id: 'followup.resample_live',
+    name: '随机抽取新测试样本',
+    label: '在声学对照仪生成全新随机 2D 测试样本',
+    gesture: 'none',
+    object: new THREE.Group(),
+    onActivate: () => handleResampleLive()
+  });
+
+  engine.interactables.push({
+    id: 'followup.retrain_live',
+    name: '含噪样本实时重训切换',
+    label: '切换安静训练与含噪实时重训 2-3-1 模型',
+    gesture: 'none',
+    object: new THREE.Group(),
+    onActivate: () => handleToggleRetrainLive()
   });
 
   engine.registerInteractable(invitePhone, {
@@ -666,29 +773,42 @@ export function buildFollowupScene(engine) {
         state.subtitle = '先拆开多伦多封套、翻看对照表并测完声学仪，再致电邀请 Hinton。';
         return;
       }
-      if (!state.invitePhoneInspected) {
-        state.invitePhoneInspected = true;
-        state.shot = 'phone_insert';
-        setInvitePhoneLcd('TORONTO · HINTON', 'DIALING · 2009');
-        invitePhone.userData.setRinging?.(false);
-        engine.audio.playCue('phone_pickup');
-        if (engine.captureMode || engine.reducedMotion) {
-          state.phonePickupProgress = 1;
-          state.phonePickingUp = false;
-          invitePhone.userData.setOffHook?.(true);
-        } else {
-          state.phonePickingUp = true;
-          state.phonePickupProgress = 0.01;
+      if (state.phoneTransitionScheduled) {
+        if (phoneAutoTimer) {
+          clearTimeout(phoneAutoTimer);
+          phoneAutoTimer = null;
         }
-        engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -36, distance_m: 0.76, roll_deg: 0 }, {
-          pos: [0.46, 1.18, 0.74],
-          lookAt: [0.54, deskY + 0.06, 0.28]
-        });
-        state.subtitle = '拿起听筒致电多伦多，邀请Hinton赴微软99号楼实测。再点电话启程雷德蒙德。';
+        engine.audio.playCue('switch_click');
+        engine.switchScene('redmond', { transition: 'train' });
         return;
       }
-      engine.audio.playCue('switch_click');
-      engine.switchScene('redmond', { transition: 'train' });
+      state.invitePhoneInspected = true;
+      state.phoneLiftedToEar = true;
+      state.phoneTransitionScheduled = true;
+      state.shot = 'phone_insert';
+      setInvitePhoneLcd('TORONTO · HINTON', 'CALLING · 2009');
+      invitePhone.userData.setRinging?.(false);
+      engine.audio.playCue('phone_pickup');
+      engine.director.applyBeatShot('insert', { fov_deg: 36, pitch_deg: -36, distance_m: 0.76, roll_deg: 0 }, {
+        pos: [0.46, 1.18, 0.74],
+        lookAt: [0.54, deskY + 0.09, 0.28]
+      });
+      if (engine.captureMode || engine.reducedMotion) {
+        state.phonePickupProgress = 1;
+        state.phonePickingUp = false;
+        invitePhone.userData.setHandsetToEarProgress?.(1);
+      } else {
+        state.phonePickingUp = true;
+        state.phonePickupProgress = 0.01;
+        invitePhone.userData.setHandsetToEarProgress?.(0.01);
+      }
+      state.subtitle = '拿起听筒致电多伦多，邀请Hinton赴微软99号楼实测真实语音……';
+      phoneAutoTimer = setTimeout(() => {
+        phoneAutoTimer = null;
+        if (engine.activeScene?.root === root && engine.activeScene?.id === 'followup') {
+          engine.switchScene('redmond', { transition: 'train' });
+        }
+      }, engine.captureMode ? 360 : 1200);
     }
   });
 
@@ -736,6 +856,18 @@ export function buildFollowupScene(engine) {
             ? '分镜 2B · 背面边界特写'
             : '分镜 2A · 书桌全景',
         subtitle: state.subtitle,
+        liveAcoustic: (state.flipped && !state.phoneLiftedToEar) ? {
+          noisePct: Math.round(state.noiseLevel * 100),
+          driftPct: Math.round(state.driftLevel * 100),
+          accPct: state.liveAccPct,
+          cleanPct: cleanAccPct,
+          batchId: state.batchId,
+          trainWithNoise: state.trainWithNoise,
+          onNoiseChange: pct => updateSliderCondition(pct, undefined),
+          onDriftChange: pct => updateSliderCondition(undefined, pct),
+          onResample: () => handleResampleLive(),
+          onToggleRetrain: () => handleToggleRetrainLive()
+        } : null,
         l1: '测试边界：约 3 小时受控实验室录音（技术背景据尾注 2009 NIPS 论文按音素 PER 评估，不可与第 69 页 Google 词错率 WER 直接混比）；空槽声学分离度来自 sim/acoustics.mjs 教学样本。',
         l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 61–62 页及尾注。邓力初读论文初稿难以置信，索要并打开邮件核对原始数据后认可其实验室表现；为守 S10 不伪造收件箱，桌面以牛皮纸封套重构电邮附件；书桌电话致电邀请亦为叙事舞台化重构。'
       };
@@ -743,8 +875,8 @@ export function buildFollowupScene(engine) {
     getState: () => ({ ...state }),
     update(dt) {
       if (state.phonePickingUp) {
-        state.phonePickupProgress = Math.min(1, state.phonePickupProgress + dt / 0.78);
-        invitePhone.userData.setHandsetPickupProgress?.(state.phonePickupProgress);
+        state.phonePickupProgress = Math.min(1, state.phonePickupProgress + dt / 0.62);
+        invitePhone.userData.setHandsetToEarProgress?.(state.phonePickupProgress);
         if (state.phonePickupProgress >= 1) {
           state.phonePickingUp = false;
         }

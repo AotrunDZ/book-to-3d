@@ -6,8 +6,9 @@ import {
   registerDerivedRole
 } from '../../vendor/book-style-kit/index.mjs';
 import { ArchivalAudio } from './audio.mjs';
-import { playTravelCutscene } from './cutscene.mjs';
+import { mountCutsceneHud } from './cutscene.mjs';
 import { FirstPersonHandsRig } from './first-person-hands.mjs';
+import { buildTravelCutscene3D, TRAVEL_CUTSCENE_META } from '../chapter/scenes/travel-cutscenes.mjs';
 
 export function inferGestureFromId(id = '') {
   const s = String(id).toLowerCase();
@@ -122,6 +123,8 @@ export class ExperienceEngine {
     this.primaryCueObj = null;
     this.cueTime = 0;
     this.activeScene = null;
+    this.activeCutscene = null;
+    this._previewCutscene = null;
     this.sceneRegistry = new Map();
     this.onHudUpdate = null;
 
@@ -238,11 +241,154 @@ export class ExperienceEngine {
     walk(rootObj, false);
   }
 
+  playCutscene3D(type, { onComplete } = {}) {
+    if (this.captureMode || this.reducedMotion) {
+      onComplete?.();
+      return;
+    }
+    if (this.activeCutscene) {
+      this.activeCutscene.finish();
+    }
+    if (this._previewCutscene) {
+      this.clearPreviewCutscene3D();
+    }
+
+    const cs = buildTravelCutscene3D(this.THREE, type);
+    const meta = TRAVEL_CUTSCENE_META[type] || TRAVEL_CUTSCENE_META.time_lapse;
+    const prevScene = this.activeScene;
+
+    if (this.activeScene?.root) this.activeScene.root.visible = false;
+    if (this.hands?.root) this.hands.root.visible = false;
+    this.renderInspectorTip(null);
+
+    const prevBg = this.scene.background;
+    const prevFov = this.camera.fov;
+    const prevCamPos = this.camera.position.clone();
+    const prevCamQuat = this.camera.quaternion.clone();
+
+    this.scene.background = cs.bg;
+    this.scene.add(cs.root);
+    this._boostSceneTextures(cs.root);
+
+    if (meta.audioCue) {
+      this.audio.playCue(meta.audioCue);
+    }
+
+    let midAudioTimer = null;
+    if (type === 'train') {
+      midAudioTimer = setTimeout(() => this.audio.playCue('train_rail'), 1100);
+    } else if (type === 'flight_walk') {
+      midAudioTimer = setTimeout(() => this.audio.playCue('footsteps'), 1100);
+    }
+
+    cs.update(this.camera, 0, 0, 0);
+
+    let done = false;
+    let unmountHud = () => {};
+    const finish = () => {
+      if (done) return;
+      done = true;
+      if (midAudioTimer) {
+        clearTimeout(midAudioTimer);
+        midAudioTimer = null;
+      }
+      unmountHud();
+      this.scene.remove(cs.root);
+      this._disposeSceneResources(cs.root);
+      this.scene.background = prevBg;
+      this.camera.fov = prevFov;
+      this.camera.updateProjectionMatrix();
+      this.camera.position.copy(prevCamPos);
+      this.camera.quaternion.copy(prevCamQuat);
+      if (this.hands?.root) this.hands.root.visible = true;
+      this.activeCutscene = null;
+      onComplete?.();
+      if (this.activeScene === prevScene && this.activeScene?.root) {
+        this.activeScene.root.visible = true;
+      }
+    };
+
+    unmountHud = mountCutsceneHud({
+      type,
+      eyebrow: meta.eyebrow,
+      caption: meta.caption,
+      onSkip: () => finish()
+    });
+
+    this.activeCutscene = {
+      type,
+      cs,
+      elapsed: 0,
+      duration: meta.durationSec || 2.4,
+      finish
+    };
+  }
+
+  previewCutscene3D(type, t = 0.45) {
+    this.clearPreviewCutscene3D();
+    if (this.activeCutscene) this.activeCutscene.finish();
+
+    const cs = buildTravelCutscene3D(this.THREE, type);
+    const meta = TRAVEL_CUTSCENE_META[type] || TRAVEL_CUTSCENE_META.time_lapse;
+
+    if (this.activeScene?.root) this.activeScene.root.visible = false;
+    if (this.hands?.root) this.hands.root.visible = false;
+    this.renderInspectorTip(null);
+
+    const prevBg = this.scene.background;
+    const prevFov = this.camera.fov;
+    const prevCamPos = this.camera.position.clone();
+    const prevCamQuat = this.camera.quaternion.clone();
+
+    this.scene.background = cs.bg;
+    this.scene.add(cs.root);
+    this._boostSceneTextures(cs.root);
+
+    const clampedT = Math.max(0, Math.min(1, Number(t) || 0));
+    cs.update(this.camera, clampedT, clampedT * (meta.durationSec || 2.5), 0.016);
+    const unmountHud = mountCutsceneHud({
+      type,
+      eyebrow: meta.eyebrow,
+      caption: meta.caption,
+      onSkip: () => this.clearPreviewCutscene3D()
+    });
+
+    this.renderer.render(this.scene, this.camera);
+    this._previewCutscene = {
+      type,
+      cs,
+      prevBg,
+      prevFov,
+      prevCamPos,
+      prevCamQuat,
+      unmountHud
+    };
+    return () => this.clearPreviewCutscene3D();
+  }
+
+  clearPreviewCutscene3D() {
+    const p = this._previewCutscene;
+    if (!p) return;
+    this._previewCutscene = null;
+    p.unmountHud?.();
+    this.scene.remove(p.cs.root);
+    this._disposeSceneResources(p.cs.root);
+    this.scene.background = p.prevBg;
+    this.camera.fov = p.prevFov;
+    this.camera.updateProjectionMatrix();
+    this.camera.position.copy(p.prevCamPos);
+    this.camera.quaternion.copy(p.prevCamQuat);
+    if (this.activeScene?.root) this.activeScene.root.visible = true;
+    if (this.hands?.root) this.hands.root.visible = true;
+    this.renderer.render(this.scene, this.camera);
+  }
+
   switchScene(id, { immediate = false, transition = null } = {}) {
     const builder = this.sceneRegistry.get(id);
     if (!builder) throw new Error(`Unknown scene: ${id}`);
 
     const doSwap = () => {
+      if (this._previewCutscene) this.clearPreviewCutscene3D();
       if (this.activeScene?.root) {
         this.scene.remove(this.activeScene.root);
         this._disposeSceneResources(this.activeScene.root);
@@ -267,6 +413,7 @@ export class ExperienceEngine {
     };
 
     if (immediate || this.reducedMotion || this.captureMode || !this.activeScene) {
+      if (this.activeCutscene) this.activeCutscene.finish();
       doSwap();
       return;
     }
@@ -279,7 +426,7 @@ export class ExperienceEngine {
     };
     const resolvedType = transition || inferredTransitions[`${this.activeScene?.id}->${id}`] || null;
     if (resolvedType) {
-      playTravelCutscene(resolvedType, { audio: this.audio, onMidpoint: doSwap, onDone: () => {} });
+      this.playCutscene3D(resolvedType, { onComplete: doSwap });
       return;
     }
 
@@ -305,7 +452,12 @@ export class ExperienceEngine {
       runMidpoint();
       return;
     }
-    playTravelCutscene(type, { audio: this.audio, onMidpoint: runMidpoint, onDone: () => {} });
+    this.playCutscene3D(type, {
+      onComplete: () => {
+        if (this.activeScene?.root) this.activeScene.root.visible = true;
+        runMidpoint();
+      }
+    });
   }
 
   setProtagonist(profileId) {
@@ -626,6 +778,22 @@ export class ExperienceEngine {
   startLoop() {
     const tick = () => {
       const dt = Math.min(this.clock.getDelta(), 0.05);
+      if (this.activeCutscene) {
+        this.activeCutscene.elapsed += dt;
+        const t = Math.min(1, this.activeCutscene.elapsed / this.activeCutscene.duration);
+        this.activeCutscene.cs.update(this.camera, t, this.activeCutscene.elapsed, dt);
+        this.renderer.render(this.scene, this.camera);
+        if (t >= 1) {
+          this.activeCutscene.finish();
+        }
+        requestAnimationFrame(tick);
+        return;
+      }
+      if (this._previewCutscene) {
+        this.renderer.render(this.scene, this.camera);
+        requestAnimationFrame(tick);
+        return;
+      }
       this._processPendingPointerHover();
       this.director.update(dt);
       this.applyCuePulse(dt);

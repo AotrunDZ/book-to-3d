@@ -764,6 +764,25 @@ export function buildOfficeTelephone(THREE, era = 'D') {
       handsetRestShadow.visible = v > 0.85;
     }
   };
+  const EAR_POS = [-0.105, 0.255, 0.135];
+  const EAR_ROT = [0.34, 0.20, -0.26];
+  shell.userData.setHandsetToEarProgress = t => {
+    if (t <= 0) {
+      shell.userData.setOffHook(false);
+      return;
+    }
+    if (cordOn) cordOn.visible = false;
+    if (cordOff) cordOff.visible = true;
+    if (hookPlunger) hookPlunger.position.y = hookPlungerBaseY + 0.009;
+    handsetRestShadow.visible = false;
+    const u = smoothstep01(t);
+    const pos = lerpVec3(ONHOOK_POS, EAR_POS, u);
+    const rot = lerpVec3(ONHOOK_ROT, EAR_ROT, u);
+    if (handsetNode) {
+      handsetNode.position.set(pos[0], pos[1], pos[2]);
+      handsetNode.rotation.set(rot[0], rot[1], rot[2]);
+    }
+  };
   shell.userData.setRinging = (isRinging, pulseIntensity = 1.9) => {
     if (isRinging) {
       ringLed.material.color.set('#F5A431');
@@ -3058,7 +3077,7 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
 
   shell.add(createContactShadow(THREE, 0.36, 0.21, 0.46));
 
-  function drawLiveDisplay({ mode = 'idle', noiseLevel = 0, accPct = 100, cleanPct = 100, noisyPct = 60, label = '', points = null } = {}) {
+  function drawLiveDisplay({ mode = 'idle', noiseLevel = 0, driftLevel = 0, accPct = 100, cleanPct = 100, noisyPct = 60, label = '', points = null, decisionGrid = null, batchId = 1 } = {}) {
     if (!ctx || !screenTex) return;
     const w = 640;
     const h = 320;
@@ -3069,19 +3088,25 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
     ctx.fillStyle = '#1E2A32';
     ctx.fillRect(0, 0, w, 56);
     ctx.fillStyle = '#F2F7F5';
-    ctx.font = '700 25px "Noto Sans SC", system-ui, sans-serif';
+    ctx.font = '700 24px "Noto Sans SC", system-ui, sans-serif';
     ctx.textAlign = 'left';
 
     const headerTitle = mode === 'idle'
       ? '声学对照仪 · 日常口语槽（教学模拟）'
-      : (label ? `教学模拟 · ${label}` : (mode === 'clean' ? '教学模拟 · 安静实验室 (0% 噪声)' : `教学模拟 · 噪声扰动 (${Math.round(noiseLevel * 100)}%)`));
-    ctx.fillText(headerTitle, 20, 38, w - 40);
+      : (label ? `教学模拟 · ${label}` : (mode === 'clean' ? '教学模拟 · 安静实验室 (0% 噪声)' : `教学模拟 · 噪声 ${Math.round(noiseLevel * 100)}%`));
+    ctx.fillText(headerTitle, 20, 37, w - 130);
+    if (mode !== 'idle') {
+      ctx.fillStyle = '#7CE6A2';
+      ctx.font = '700 15px "Consolas", monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(`LIVE #${batchId}`, w - 18, 35);
+    }
 
-    // Left waveform viewport (x=20, y=66, w=388, h=128) + Right 2D neural feature scatter plot (x=420, y=66, w=200, h=128)
+    // Left waveform viewport (x=20, y=66, w=364, h=132) + Right 2D live neural decision-boundary heatmap (x=396, y=66, w=224, h=132)
     const wx = 20;
     const wy = 66;
-    const ww = points ? 386 : 600;
-    const wh = 128;
+    const ww = points ? 364 : 600;
+    const wh = 132;
     ctx.fillStyle = '#0D1418';
     ctx.fillRect(wx, wy, ww, wh);
     ctx.strokeStyle = '#2E4450';
@@ -3156,43 +3181,58 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
     }
     ctx.stroke();
 
-    // Optional right-side live 2D decision-boundary scatter plot from sim/acoustics.mjs!
+    // Right-side LIVE 2D neural decision-boundary heatmap + real-time scatter plot from sim/acoustics.mjs!
     if (Array.isArray(points) && points.length > 0) {
-      const px = 418;
+      const px = 396;
       const py = 66;
-      const pw = 202;
-      const ph = 128;
+      const pw = 224;
+      const ph = 132;
       ctx.fillStyle = '#0B1216';
       ctx.fillRect(px, py, pw, ph);
-      ctx.strokeStyle = '#2E4450';
+
+      // Render real live 2-3-1 neural probability field grid behind the scatter points!
+      if (decisionGrid && Array.isArray(decisionGrid.cells) && decisionGrid.cols > 0 && decisionGrid.rows > 0) {
+        const cellW = pw / decisionGrid.cols;
+        const cellH = ph / decisionGrid.rows;
+        for (let r = 0; r < decisionGrid.rows; r++) {
+          for (let cIdx = 0; cIdx < decisionGrid.cols; cIdx++) {
+            const pVal = decisionGrid.cells[r * decisionGrid.cols + cIdx];
+            const distFromHalf = Math.abs(pVal - 0.5);
+            if (distFromHalf < 0.065) {
+              ctx.fillStyle = 'rgba(238, 208, 150, 0.52)'; // Crisp glowing gold neural decision boundary contour!
+            } else if (pVal >= 0.5) {
+              ctx.fillStyle = `rgba(46, 130, 88, ${(0.14 + (pVal - 0.5) * 0.42).toFixed(2)})`;
+            } else {
+              ctx.fillStyle = `rgba(155, 58, 48, ${(0.14 + (0.5 - pVal) * 0.42).toFixed(2)})`;
+            }
+            ctx.fillRect(px + cIdx * cellW, py + ph - (r + 1) * cellH, Math.ceil(cellW + 0.5), Math.ceil(cellH + 0.5));
+          }
+        }
+      }
+
+      ctx.strokeStyle = '#3A5563';
       ctx.lineWidth = 2;
       ctx.strokeRect(px, py, pw, ph);
-
-      // Diagonal decision guide
-      ctx.save();
-      ctx.setLineDash([5, 4]);
-      ctx.strokeStyle = '#4B6B7C';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(px + 14, py + ph - 14);
-      ctx.lineTo(px + pw - 14, py + 14);
-      ctx.stroke();
-      ctx.restore();
 
       for (const pt of points) {
         const nx = Math.max(-2.4, Math.min(2.4, pt.x[0]));
         const ny = Math.max(-2.4, Math.min(2.4, pt.x[1]));
-        const sx = px + 14 + ((nx + 2.4) / 4.8) * (pw - 28);
-        const sy = py + ph - 14 - ((ny + 2.4) / 4.8) * (ph - 28);
-        ctx.fillStyle = pt.hit ? '#5CE08C' : '#FF6B57';
+        const sx = px + 10 + ((nx + 2.4) / 4.8) * (pw - 20);
+        const sy = py + ph - 10 - ((ny + 2.4) / 4.8) * (ph - 20);
+        ctx.fillStyle = pt.hit ? '#6BF09C' : '#FF7260';
         ctx.beginPath();
-        ctx.arc(sx, sy, pt.hit ? 3.5 : 4.2, 0, Math.PI * 2);
+        ctx.arc(sx, sy, pt.hit ? 3.8 : 4.6, 0, Math.PI * 2);
         ctx.fill();
+        if (!pt.hit) {
+          ctx.strokeStyle = '#FFF5EE';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
       }
-      ctx.fillStyle = '#9CB4C0';
+      ctx.fillStyle = '#DCE8E2';
       ctx.font = '700 13px "Noto Sans SC", monospace';
       ctx.textAlign = 'left';
-      ctx.fillText('2-3-1 实算分布', px + 8, py + 17);
+      ctx.fillText('2-3-1 实时决策边界', px + 8, py + 17);
     }
 
     const cPct = Math.max(0, Math.min(100, Number(cleanPct) || 0));
@@ -3245,10 +3285,10 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
   shell.userData.ledNoisy = ledNoisy;
   shell.userData.screenMat = screenMat;
   shell.userData.handAnchorLocal = new THREE.Vector3(0.11, 0.045, 0.055);
-  shell.userData.setAcousticLive = ({ noiseLevel = 0, accPct = 100, cleanPct = 100, label = '', points = null } = {}) => {
-    const mode = noiseLevel <= 0.01 ? 'clean' : 'noisy';
-    drawLiveDisplay({ mode, noiseLevel, accPct, cleanPct, noisyPct: accPct, label, points });
-    const isClean = noiseLevel <= 0.01;
+  shell.userData.setAcousticLive = ({ noiseLevel = 0, driftLevel = 0, accPct = 100, cleanPct = 100, label = '', points = null, decisionGrid = null, batchId = 1 } = {}) => {
+    const mode = (noiseLevel <= 0.01 && Math.abs(driftLevel) <= 0.01) ? 'clean' : 'noisy';
+    drawLiveDisplay({ mode, noiseLevel, driftLevel, accPct, cleanPct, noisyPct: accPct, label, points, decisionGrid, batchId });
+    const isClean = mode === 'clean';
     ledClean.material.color.set(isClean ? '#4E8C57' : '#223328');
     ledClean.material.emissive.set(isClean ? '#4E8C57' : '#223328');
     ledClean.material.emissiveIntensity = isClean ? 1.35 : 0.04;

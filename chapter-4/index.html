@@ -89,6 +89,26 @@
       <div id="hud-subtitle" class="subtitle-text"></div>
     </div>
     <div id="hud-choices" class="hud-choices" role="group" aria-label="对话回应选项" hidden></div>
+    <section id="live-acoustic-panel" class="live-acoustic-panel" aria-label="实时 2-3-1 神经推理模拟控制" hidden>
+      <div class="live-acoustic-head">
+        <span class="live-acoustic-title">实时 2-3-1 推理（教学模拟）</span>
+        <span id="live-acoustic-readout" class="live-acoustic-readout">命中 100% · 批次 #1</span>
+      </div>
+      <div class="live-acoustic-row">
+        <label for="slider-acoustic-noise">环境噪声</label>
+        <input id="slider-acoustic-noise" type="range" min="0" max="100" step="1" value="0" />
+        <span id="val-acoustic-noise" class="live-acoustic-val">0%</span>
+      </div>
+      <div class="live-acoustic-row">
+        <label for="slider-acoustic-drift">口音频移</label>
+        <input id="slider-acoustic-drift" type="range" min="-100" max="100" step="1" value="0" />
+        <span id="val-acoustic-drift" class="live-acoustic-val">0%</span>
+      </div>
+      <div class="live-acoustic-actions">
+        <button type="button" id="btn-acoustic-resample">随机新样本</button>
+        <button type="button" id="btn-acoustic-retrain">含噪重训对比</button>
+      </div>
+    </section>
   </footer>
 
   <section id="chapter-complete-banner" class="chapter-complete-banner" role="region" aria-label="本章体验完结" hidden>
