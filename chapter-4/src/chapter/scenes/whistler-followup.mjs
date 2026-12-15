@@ -448,6 +448,7 @@ export function buildFollowupScene(engine) {
     noiseLevel: 0,
     driftLevel: 0,
     trainWithNoise: false,
+    retrainLabel: '',
     batchId: 1,
     liveAccPct: null,
     customProbe: null,
@@ -550,18 +551,26 @@ export function buildFollowupScene(engine) {
     });
   }
 
-  function evalBatchPoints(model, batch, noiseLevel, driftLevel) {
+  // Physically grounded orthogonal perturbation:
+  // - Environmental noise (street traffic / HVAC hum) primarily raises low-frequency E1 + moderate scatter
+  // - Speaker formant pitch drift primarily shifts high-frequency E2 vertically
+  function perturbAcousticPoint(d, idx, noiseLevel, driftLevel) {
     const nl = Math.max(0, Math.min(1, Number(noiseLevel) || 0));
     const dl = Math.max(-1, Math.min(1, Number(driftLevel) || 0));
+    const scatter = ((idx % 7) - 3) * (nl * 0.074);
+    const lowHum = nl * (0.52 + (idx % 3) * 0.07);
+    const highFloor = nl * (0.04 + ((idx + 1) % 3) * 0.02);
+    const pitchShift = dl * 0.44;
+    return [
+      d.x[0] + lowHum + scatter,
+      d.x[1] + highFloor - scatter * 0.65 + pitchShift
+    ];
+  }
+
+  function evalBatchPoints(model, batch, noiseLevel, driftLevel) {
     let hits = 0;
     const points = batch.map((d, idx) => {
-      const wave = ((idx % 5) - 2) * (nl * 0.24);
-      const skew = nl * 0.14 - dl * 0.32;
-      const floor = nl * (0.10 + (idx % 3) * 0.08);
-      const xEval = [
-        d.x[0] + floor + wave - skew,
-        d.x[1] + floor - wave * 0.85 + skew * 0.75
-      ];
+      const xEval = perturbAcousticPoint(d, idx, noiseLevel, driftLevel);
       const p = model.predict(xEval);
       const pred = p >= 0.5 ? 1 : 0;
       const hit = pred === d.label;
@@ -606,6 +615,7 @@ export function buildFollowupScene(engine) {
       decisionGrid: currentGrid,
       batchId: state.batchId,
       trainWithNoise: state.trainWithNoise,
+      retrainLabel: state.retrainLabel,
       networkWeights: currentModel.weights,
       probeDetail,
       probeMeta
@@ -779,19 +789,41 @@ export function buildFollowupScene(engine) {
   function handleToggleRetrainLive() {
     if (!state.flipped) return;
     if (!state.analyzerFocused) applyAnalyzerHeroShot();
+    const beforePct = state.liveAccPct ?? cleanAccPct;
     state.trainWithNoise = !state.trainWithNoise;
     state.acousticChecked = true;
     state.interactions++;
-    currentModel = trainDetailed(samples(state.trainWithNoise, false), 22);
+    if (state.trainWithNoise) {
+      // Train LIVE on the current environmental noise/drift regime (fallback to 80% noise if pressed at 0%/0%)
+      const trainNl = (state.noiseLevel <= 0.05 && Math.abs(state.driftLevel) <= 0.05) ? 0.80 : state.noiseLevel;
+      const trainDl = state.driftLevel;
+      const adaptedTrainSet = samples(false, false).map((d, idx) => ({
+        x: perturbAcousticPoint(d, idx, trainNl, trainDl),
+        label: d.label
+      }));
+      currentModel = trainDetailed(adaptedTrainSet, 36);
+      const dSign = trainDl > 0.005 ? '+' : '';
+      state.retrainLabel = Math.abs(trainDl) > 0.05
+        ? `重训(噪${Math.round(trainNl * 100)}%/移${dSign}${Math.round(trainDl * 100)}%)`
+        : `重训(噪${Math.round(trainNl * 100)}%)`;
+    } else {
+      currentModel = labModel;
+      state.retrainLabel = '';
+    }
     currentGrid = computeDecisionGrid(currentModel);
     runLiveInference();
     refreshInvitePhone();
     refreshCue();
     engine.audio.playCue('rack_hum');
-    engine.emit('followup.acoustic_retrained', { trainWithNoise: state.trainWithNoise, accPct: state.liveAccPct });
-    state.subtitle = state.trainWithNoise
-      ? '已锁入含噪重训键：2-3-1网络权重与金色决策边界已实时重算！'
-      : '已弹出重训键：还原3小时安静样本训练模型，加噪时边界迅速失守。';
+    engine.emit('followup.acoustic_retrained', { trainWithNoise: state.trainWithNoise, accPct: state.liveAccPct, beforePct });
+    if (state.trainWithNoise) {
+      const gain = state.liveAccPct - beforePct;
+      state.subtitle = gain > 0
+        ? `已按当前分布实时重训2-3-1网络：命中率由${beforePct}%升至${state.liveAccPct}%（+${gain}%），金色边界已重算！`
+        : `已锁入含噪重训模型（${state.retrainLabel}）：权重与金色决策边界已实时重算。`;
+    } else {
+      state.subtitle = `已还原3h安静样本模型：当前命中${state.liveAccPct}%，未见过当前噪声分布时边界回落。`;
+    }
   }
 
   function stepNoisePreset() {
@@ -1071,8 +1103,9 @@ export function buildFollowupScene(engine) {
   engine.registerInteractable(invitePhone, {
     id: 'followup.next_redmond',
     name: '书桌电话（致电邀 Hinton 赴 99 号楼）',
-    label: '拿起听筒致电多伦多，邀请 Hinton 赴微软 99 号楼',
+    label: '左手拿起听筒致电多伦多，邀请 Hinton 赴微软 99 号楼',
     gesture: 'pickup',
+    handSide: 'left',
     onActivate: () => {
       if (!state.opened || !state.flipped || !state.acousticChecked) {
         engine.hands?.resetForScene();

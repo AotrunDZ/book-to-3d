@@ -3299,6 +3299,7 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
     decisionGrid = null,
     batchId = 1,
     trainWithNoise = false,
+    retrainLabel = '',
     networkWeights = null,
     probeDetail = null,
     probeMeta = null
@@ -3326,26 +3327,26 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
     const waveColor = nl < 0.2 ? '#5CE08C' : nl < 0.65 ? '#F0B654' : '#FF735C';
 
     // Model status pill on top-left
-    const badgeText = trainWithNoise ? '含噪重训模型' : '3h 安静训练';
+    const badgeText = trainWithNoise ? (retrainLabel || '含噪重训模型') : '3h 安静训练';
     ctx.fillStyle = trainWithNoise ? 'rgba(238, 208, 150, 0.20)' : 'rgba(92, 224, 140, 0.16)';
     ctx.strokeStyle = trainWithNoise ? '#EED096' : '#5CE08C';
     ctx.lineWidth = 2;
-    ctx.fillRect(16, 11, 168, 34);
-    ctx.strokeRect(16, 11, 168, 34);
+    ctx.fillRect(16, 11, 206, 34);
+    ctx.strokeRect(16, 11, 206, 34);
     ctx.fillStyle = trainWithNoise ? '#F5DEAE' : '#A9F2C2';
-    ctx.font = '700 20px "Noto Sans SC", system-ui, sans-serif';
+    ctx.font = '700 18px "Noto Sans SC", system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(badgeText, 100, 35);
+    ctx.fillText(badgeText, 119, 34, 196);
 
     // Header center telemetry
     ctx.fillStyle = '#E8F0EC';
-    ctx.font = '700 21px "Noto Sans SC", system-ui, sans-serif';
+    ctx.font = '700 20px "Noto Sans SC", system-ui, sans-serif';
     ctx.textAlign = 'left';
     const driftSign = dl > 0.005 ? '+' : '';
     const titleStr = mode === 'idle'
       ? '2-3-1 声学神经推理分析仪（教学模拟）'
       : `噪声 ${Math.round(nl * 100)}%   ·   频移 ${driftSign}${Math.round(dl * 100)}%   ·   批次 #${batchId}`;
-    ctx.fillText(titleStr, 200, 36);
+    ctx.fillText(titleStr, 236, 35);
 
     // Header right bold live accuracy badge
     const curPct = Math.max(0, Math.min(100, Number(accPct !== undefined ? accPct : (mode === 'clean' ? cleanPct : noisyPct)) || 0));
@@ -3785,6 +3786,7 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
     decisionGrid = null,
     batchId = 1,
     trainWithNoise = false,
+    retrainLabel = '',
     networkWeights = null,
     probeDetail = null,
     probeMeta = null
@@ -3801,6 +3803,7 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
       decisionGrid,
       batchId,
       trainWithNoise,
+      retrainLabel,
       networkWeights,
       probeDetail,
       probeMeta
