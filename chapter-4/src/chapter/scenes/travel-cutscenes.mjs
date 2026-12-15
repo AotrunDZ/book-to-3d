@@ -1,10 +1,18 @@
 // app/src/chapter/scenes/travel-cutscenes.mjs — Genuine 3D WebGL archival travel cutscenes (designed by Neon)
 import {
+  createLightRig,
   createRoleMaterial,
   createSemanticShell,
   createWorldTextTexture
 } from '../../../vendor/book-style-kit/index.mjs';
-import { buildCaliforniaPrinterAndGpu, buildCoffeeCup } from '../props.mjs';
+import { buildCaliforniaPrinterAndGpu, buildCoffeeCup, buildModelTransferDrive } from '../props.mjs';
+import {
+  buildCaliforniaCorridorShell,
+  CALIFORNIA_PRINTER_POS,
+  CALIFORNIA_DRIVE_POS,
+  CALIFORNIA_DRIVE_ROT_Y,
+  CALIFORNIA_CORRIDOR_SHOT_3D
+} from './california-corridor.mjs';
 
 export const TRAVEL_CUTSCENE_META = {
   time_lapse: {
@@ -21,7 +29,7 @@ export const TRAVEL_CUTSCENE_META = {
   },
   flight_walk: {
     eyebrow: '北加州 Google 办公走廊 · 寻找隐藏 GPU',
-    caption: 'Jaitly 短访加州，穿行走廊走向复印机后嗡鸣的机器……',
+    caption: 'Jaitly 短访加州，穿行走廊走向打印机后嗡鸣的机器……',
     durationSec: 2.5,
     audioCue: 'footsteps'
   },
@@ -225,88 +233,73 @@ function buildTrainCutscene(THREE, era = 'C') {
 
 /**
  * 2. Real 3D First-Person Walking Corridor (Act III 3C -> 3D):
- *    Mountain View Google office hallway with linoleum tiles, frosted glass partitions,
- *    overhead fluorescent light bays, and Copier #4 + glowing hidden GPU silhouette ahead!
+ *    Uses the EXACT SAME shared `buildCaliforniaCorridorShell` + `lab_machine_room` light rig +
+ *    Printer #4 + transfer drive + hidden GPU tower as Shot 3D, gliding smoothly straight into
+ *    the exact Shot 3D camera pose with zero spatial or lighting discontinuity!
  */
 function buildFlightWalkCutscene(THREE, era = 'D') {
   const root = createSemanticShell(THREE, 'cutscene.walk_3d', { era });
-  const bg = new THREE.Color('#272D32');
+  const bg = new THREE.Color('#2A2825');
+  createLightRig(THREE, root, 'lab_machine_room', era);
 
-  const floorMat = createRoleMaterial(THREE, 'floor.linoleum', era);
-  const wallMat = createRoleMaterial(THREE, 'wall.plaster.study_cool', era);
-  const trimMat = createRoleMaterial(THREE, 'metal.painted_steel', era);
-  const glassMat = new THREE.MeshStandardMaterial({ color: '#B8C8D0', roughness: 0.28, metalness: 0.12, transparent: true, opacity: 0.45 });
-  const lightPanelMat = createRoleMaterial(THREE, 'light.bulb_tungsten', era, { emissiveIntensity: 1.55 });
-  const beigeMat = createRoleMaterial(THREE, 'plastic.beige', era);
-  const darkMat = createRoleMaterial(THREE, 'plastic.matte_black.phone_body', era);
-  const ledGreen = createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 2, emissiveIntensity: 1.8 });
+  const corridorShell = buildCaliforniaCorridorShell(THREE, era);
+  root.add(corridorShell);
 
-  const hemi = new THREE.HemisphereLight('#E6EDF2', '#3B4248', 1.35);
-  const hallLight1 = new THREE.PointLight('#F2F6FA', 3.4, 7.5, 1.4);
-  hallLight1.position.set(0, 2.35, 1.0);
-  const hallLight2 = new THREE.PointLight('#E6F0F8', 3.4, 7.5, 1.4);
-  hallLight2.position.set(0, 2.35, -3.2);
-  root.add(hemi, hallLight1, hallLight2);
-
-  // Corridor floor, ceiling & side walls (length 10m along -Z)
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 11.0), floorMat);
-  floor.position.set(0, -0.04, -2.0);
-  const ceiling = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 11.0), wallMat);
-  ceiling.position.set(0, 2.68, -2.0);
-  const backWall = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.8, 0.12), wallMat);
-  backWall.position.set(0, 1.34, -7.2);
-  root.add(floor, ceiling, backWall);
-
-  for (const sx of [-1.25, 1.25]) {
-    const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.10, 2.7, 11.0), wallMat);
-    sideWall.position.set(sx, 1.34, -2.0);
-    const baseboard = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.12, 11.0), trimMat);
-    baseboard.position.set(sx * 0.98, 0.06, -2.0);
-    root.add(sideWall, baseboard);
-  }
-
-  // Repeating office glass bays & overhead ceiling light fixtures
-  for (let b = 0; b < 5; b++) {
-    const bz = 1.8 - b * 1.85;
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.03, 0.42), lightPanelMat);
-    panel.position.set(0, 2.62, bz);
-    root.add(panel);
-    for (const sx of [-1.18, 1.18]) {
-      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.58, 0.06), trimMat);
-      mullion.position.set(sx, 1.30, bz);
-      const pane = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.45, 1.25), glassMat);
-      pane.position.set(sx, 1.56, bz - 0.85);
-      root.add(mullion, pane);
-    }
-  }
-
-  // Authentic Blender-modeled Copier #4 & roaring hidden GPU tower awaiting at the corridor end!
+  // Authentic Blender-modeled Printer #4 & roaring hidden GPU tower at exact Shot 3D coordinates!
   const corridorRig = buildCaliforniaPrinterAndGpu(THREE, era);
-  corridorRig.position.set(-0.08, 0, -5.85);
+  corridorRig.position.set(...CALIFORNIA_PRINTER_POS);
   root.add(corridorRig);
 
-  // Corridor floor linoleum seam strips for strong perspective depth while walking
-  for (let s = 0; s < 8; s++) {
-    const seam = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.003, 0.014), trimMat);
-    seam.position.set(0, 0.002, 2.2 - s * 1.25);
-    root.add(seam);
+  // Exact same external transfer drive resting on Printer #4's lid pad (amber standby LED)
+  const corridorDrive = buildModelTransferDrive(THREE, {
+    id: 's2.corridor_drive',
+    era,
+    title: 'CA → MONTREAL',
+    subtitle: '2011 · SPEECH'
+  });
+  corridorDrive.position.set(...CALIFORNIA_DRIVE_POS);
+  corridorDrive.rotation.y = CALIFORNIA_DRIVE_ROT_Y;
+  if (corridorDrive.userData.statusLed?.material) {
+    corridorDrive.userData.statusLed.material.color.set('#F5A431');
+    corridorDrive.userData.statusLed.material.emissive.set('#F5A431');
+    corridorDrive.userData.statusLed.material.emissiveIntensity = 0.75;
   }
+  root.add(corridorDrive);
+
+  const startPos = [0.22, 1.38, 5.74];
+  const startLook = [0.12, 0.78, -0.36];
+  const startFov = 44;
+  const endPos = CALIFORNIA_CORRIDOR_SHOT_3D.pos;
+  const endLook = CALIFORNIA_CORRIDOR_SHOT_3D.lookAt;
+  const endFov = CALIFORNIA_CORRIDOR_SHOT_3D.fov;
 
   return {
     root,
     bg,
     update(camera, t, elapsed, dt) {
       if (corridorRig.userData.fans) {
-        for (const fan of corridorRig.userData.fans) fan.rotation.z -= dt * 12.0;
+        for (const fan of corridorRig.userData.fans) fan.rotation.z -= dt * 11.5;
       }
-      // Smooth first-person walking glide down the corridor with subtle natural footstep bob!
-      const walkBobY = Math.abs(Math.sin(elapsed * 5.6)) * 0.034;
-      const walkSwayX = Math.sin(elapsed * 2.8) * 0.020;
-      const zPos = 1.2 - t * 4.4;
-      camera.fov = 43;
+      // Smooth ease-out walk down the shared office corridor, gently curving into exact Shot 3D framing!
+      const clampedT = Math.max(0, Math.min(1, t));
+      const u = 1 - Math.pow(1 - clampedT, 1.6);
+      const curveX = u * u;
+      // Natural footstep bob while walking, cleanly damped to 0 before settling onto Shot 3D!
+      const bobEnv = Math.max(0, 1 - Math.max(0, (clampedT - 0.72) / 0.28));
+      const walkBobY = Math.abs(Math.sin(elapsed * 5.6)) * 0.030 * bobEnv;
+      const walkSwayX = Math.sin(elapsed * 2.8) * 0.018 * bobEnv;
+
+      const camX = startPos[0] + (endPos[0] - startPos[0]) * curveX + walkSwayX;
+      const camY = startPos[1] + (endPos[1] - startPos[1]) * u + walkBobY;
+      const camZ = startPos[2] + (endPos[2] - startPos[2]) * u;
+      const lookX = startLook[0] + (endLook[0] - startLook[0]) * u;
+      const lookY = startLook[1] + (endLook[1] - startLook[1]) * u + walkBobY * 0.22;
+      const lookZ = startLook[2] + (endLook[2] - startLook[2]) * u;
+
+      camera.fov = startFov + (endFov - startFov) * u;
       camera.updateProjectionMatrix();
-      camera.position.set(0.18 + walkSwayX, 1.32 + walkBobY, zPos);
-      camera.lookAt(-0.04, 0.62 + walkBobY * 0.25, -5.85);
+      camera.position.set(camX, camY, camZ);
+      camera.lookAt(lookX, lookY, lookZ);
     }
   };
 }

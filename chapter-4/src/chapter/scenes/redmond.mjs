@@ -9,6 +9,13 @@ import { schedule } from '../../sim/gates.mjs';
 import { samples, train } from '../../sim/acoustics.mjs';
 import { buildRoomShell } from './room-shell.mjs';
 import {
+  buildCaliforniaCorridorShell,
+  CALIFORNIA_PRINTER_POS,
+  CALIFORNIA_DRIVE_POS,
+  CALIFORNIA_DRIVE_ROT_Y,
+  CALIFORNIA_CORRIDOR_SHOT_3D
+} from './california-corridor.mjs';
+import {
   buildMechanicalKeyboard,
   buildDesktopMouse,
   buildLcdMonitor,
@@ -324,98 +331,28 @@ export function buildRedmondScene(engine) {
   phase2010.add(preprintProp);
 
   // =========================================================================
-  // SHOT 3D: Enclosed Mountain View Corridor + Copier + Hidden Roaring GPU + Authentic Memo!
+  // SHOT 3D: Enclosed Mountain View Corridor + Printer #4 + Hidden Roaring GPU (shared shell with flight_walk cutscene!)
   // =========================================================================
   const phasePrinter = new THREE.Group();
   phasePrinter.visible = false;
   root.add(phasePrinter);
 
-  const corrFloorMat = createRoleMaterial(THREE, 'floor.linoleum', era);
-  const corrWallMat = createRoleMaterial(THREE, 'wall.plaster.study_cool', era);
-  const corrTrimMat = createRoleMaterial(THREE, 'metal.painted_steel', era);
-  const corrCeilMat = createRoleMaterial(THREE, 'wall.plaster', era, { noProcedural: true });
-
-  const corrFloor = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.08, 5.2), corrFloorMat);
-  corrFloor.position.set(0, -0.04, -0.2);
-  corrFloor.receiveShadow = true;
-  phasePrinter.add(corrFloor);
-  // Subtle tiled linoleum seam grid on corridor floor (1 InstancedMesh = 1 draw call!)
-  const tileSeamMat = createRoleMaterial(THREE, 'metal.painted_steel', era, { noProcedural: true });
-  const seamXGeo = new THREE.BoxGeometry(6.2, 0.002, 0.008);
-  const seamXInst = new THREE.InstancedMesh(seamXGeo, tileSeamMat, 6);
-  const sDummy = new THREE.Object3D();
-  for (let i = 0; i < 6; i++) {
-    sDummy.position.set(0, 0.001, -1.35 + i * 0.60);
-    sDummy.updateMatrix();
-    seamXInst.setMatrixAt(i, sDummy.matrix);
-  }
-  seamXInst.instanceMatrix.needsUpdate = true;
-  phasePrinter.add(seamXInst);
-
-  const corrBackWall = new THREE.Mesh(new THREE.BoxGeometry(6.4, 2.9, 0.08), corrWallMat);
-  corrBackWall.position.set(0, 1.45, -1.56);
-  corrBackWall.receiveShadow = true;
-  phasePrinter.add(corrBackWall);
-
-  const corrLeftWall = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.9, 5.2), corrWallMat);
-  corrLeftWall.position.set(-2.35, 1.45, -0.2);
-  corrLeftWall.receiveShadow = true;
-  phasePrinter.add(corrLeftWall);
-
-  const corrRightWall = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.9, 5.2), corrWallMat);
-  corrRightWall.position.set(2.45, 1.45, -0.2);
-  corrRightWall.receiveShadow = true;
-  phasePrinter.add(corrRightWall);
-
-  const corrBaseboard = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.11, 0.03), corrTrimMat);
-  corrBaseboard.position.set(0, 0.055, -1.51);
-  phasePrinter.add(corrBaseboard);
-
-  // Corridor door frame on far right to reinforce authentic office-hallway sense of place!
-  const doorFrameTop = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.06, 0.05), corrTrimMat);
-  doorFrameTop.position.set(1.62, 1.98, -1.50);
-  phasePrinter.add(doorFrameTop);
-  for (const dx of [1.18, 2.06]) {
-    const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.0, 0.05), corrTrimMat);
-    jamb.position.set(dx, 1.0, -1.50);
-    phasePrinter.add(jamb);
-  }
-  const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.82, 1.94, 0.03), createRoleMaterial(THREE, 'wood.varnished.ash_cool', era));
-  doorLeaf.position.set(1.62, 0.98, -1.51);
-  phasePrinter.add(doorLeaf);
-
-  const corrCeil = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.08, 5.2), corrCeilMat);
-  corrCeil.position.set(0, 2.75, -0.2);
-  phasePrinter.add(corrCeil);
-
-  const corrPanel = new THREE.Mesh(
-    new THREE.BoxGeometry(1.10, 0.02, 0.36),
-    createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 1, emissiveIntensity: 0.45 })
-  );
-  corrPanel.position.set(0.0, 2.68, -0.35);
-  phasePrinter.add(corrPanel);
-
-  // Subtle warm corridor pool + cool overhead fill for richer Archival modeling
-  const corrFill = new THREE.PointLight('#EFECE4', 1.45, 6.8, 1.4);
-  corrFill.position.set(0.55, 2.15, 0.95);
-  phasePrinter.add(corrFill);
-  const corrAccent = new THREE.PointLight('#E6D6B8', 0.55, 4.0, 1.6);
-  corrAccent.position.set(-0.65, 1.35, 0.65);
-  phasePrinter.add(corrAccent);
+  const corridorShell = buildCaliforniaCorridorShell(THREE, era);
+  phasePrinter.add(corridorShell);
 
   const printerRig = buildCaliforniaPrinterAndGpu(THREE, era);
-  printerRig.position.set(-0.08, 0, -0.35);
+  printerRig.position.set(...CALIFORNIA_PRINTER_POS);
   phasePrinter.add(printerRig);
 
-  // 2011 external transfer drive resting solidly on Copier #4 flat top pad (y = 0.864m!)
+  // 2011 external transfer drive resting solidly on Printer #4 flat top pad (y = 0.864m!)
   const corridorDrive = buildModelTransferDrive(THREE, {
     id: 's2.corridor_drive',
     era,
     title: 'CA → MONTREAL',
     subtitle: '2011 · SPEECH'
   });
-  corridorDrive.position.set(-0.54, 0.864, -0.14);
-  corridorDrive.rotation.y = 0.22;
+  corridorDrive.position.set(...CALIFORNIA_DRIVE_POS);
+  corridorDrive.rotation.y = CALIFORNIA_DRIVE_ROT_Y;
   phasePrinter.add(corridorDrive);
 
   function refreshCorridorDrive() {
@@ -469,7 +406,7 @@ export function buildRedmondScene(engine) {
     }
   }
 
-  function setSubphase(next) {
+  function setSubphase(next, { immediateCamera = false } = {}) {
     state.subphase = next;
     state.inspectShot = null;
     state.gpuSampleInspected = false;
@@ -523,9 +460,11 @@ export function buildRedmondScene(engine) {
       });
     } else if (next === '2011_printer') {
       engine.setProtagonist('jaitly');
-      // Angled corridor shot peeking around Copier #4 to reveal the roaring hidden GPU behind its right flank!
-      engine.director.applyBeatShot('work', { fov_deg: 42, pitch_deg: -11, distance_m: 1.98, roll_deg: 0 }, {
-        pos: [0.58, 1.16, 1.54], lookAt: [-0.02, 0.56, -0.36]
+      // Angled corridor shot peeking around Printer #4 to reveal the roaring hidden GPU behind its right flank!
+      engine.director.applyBeatShot('work', { fov_deg: CALIFORNIA_CORRIDOR_SHOT_3D.fov, pitch_deg: -11, distance_m: 1.98, roll_deg: 0 }, {
+        pos: CALIFORNIA_CORRIDOR_SHOT_3D.pos,
+        lookAt: CALIFORNIA_CORRIDOR_SHOT_3D.lookAt,
+        immediate: immediateCamera
       });
     }
     refreshCue();
@@ -940,7 +879,7 @@ export function buildRedmondScene(engine) {
       engine.audio.playCue('rack_hum');
       engine.emit('redmond.entered_printer_cutscene', {});
       engine.playSubCutscene('flight_walk', () => {
-        setSubphase('2011_printer');
+        setSubphase('2011_printer', { immediateCamera: true });
         state.subtitle = 'Mohamed赴IBM、RIM（黑莓）婉拒；Google数据中心无GPU（图形芯片），机器藏打印机旁借噪音掩护。点主机。';
       });
     }

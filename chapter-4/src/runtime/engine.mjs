@@ -208,13 +208,13 @@ export class ExperienceEngine {
           for (const slot of ['map', 'emissiveMap']) {
             const tex = mat[slot];
             if (tex && (tex.isCanvasTexture || tex instanceof THREE.CanvasTexture) && !disposedTextures.has(tex)) {
-              // Keep globally cached book-style-kit procedural grain textures intact across scene switches
-              const isSharedKitGrain =
-                tex.wrapS === THREE.RepeatWrapping &&
-                tex.wrapT === THREE.RepeatWrapping &&
-                mat.userData?.role &&
-                !mat.userData?.slot;
-              if (!isSharedKitGrain) {
+              // Keep globally cached book-style-kit procedural grain textures & singleton radial contact-shadow texture intact across scene/cutscene swaps
+              const isSharedTexture =
+                Boolean(obj.userData?.contactShadow) ||
+                (tex.wrapS === THREE.RepeatWrapping &&
+                  tex.wrapT === THREE.RepeatWrapping &&
+                  Boolean(mat.userData?.role));
+              if (!isSharedTexture) {
                 disposedTextures.add(tex);
                 if (typeof tex.dispose === 'function') tex.dispose();
               }
