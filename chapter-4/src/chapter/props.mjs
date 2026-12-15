@@ -3064,27 +3064,27 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
     dctx.textAlign = 'center';
     dctx.fillText('安静', 60, 74);
     dctx.fillText('含噪', 160, 74);
-    dctx.fillText('重训', 260, 74);
+    dctx.fillText('自训', 260, 74);
 
-    // Subtle divider
+    // Subtle dividers
     dctx.strokeStyle = '#334048';
     dctx.lineWidth = 2;
     dctx.beginPath();
-    dctx.moveTo(16, 92);
-    dctx.lineTo(304, 92);
-    dctx.moveTo(16, 428);
-    dctx.lineTo(304, 428);
+    dctx.moveTo(16, 88);
+    dctx.lineTo(304, 88);
+    dctx.moveTo(16, 368);
+    dctx.lineTo(304, 368);
     dctx.stroke();
 
     // Fader column titles (raised cleanly above top fader travel so 100% cap never overlaps text!)
     dctx.fillStyle = '#EED096';
     dctx.font = '700 20px "Noto Sans SC", system-ui, sans-serif';
-    dctx.fillText('环境噪声', 88, 114);
-    dctx.fillText('口音频移', 236, 114);
+    dctx.fillText('环境噪声', 88, 112);
+    dctx.fillText('口音频移', 236, 112);
 
     // Tick marks along left (Noise 100 -> 0) and right (Drift + -> 0 -> -) fader channels
-    const fTop = 186;
-    const fBot = 398;
+    const fTop = 178;
+    const fBot = 348;
     const fMid = (fTop + fBot) * 0.5;
     dctx.strokeStyle = '#6D818C';
     dctx.fillStyle = '#B6C6CC';
@@ -3127,9 +3127,9 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
 
     // Bottom section header
     dctx.fillStyle = '#9FB2BA';
-    dctx.font = '700 17px "Noto Sans SC", system-ui, sans-serif';
+    dctx.font = '700 16px "Noto Sans SC", system-ui, sans-serif';
     dctx.textAlign = 'center';
-    dctx.fillText('实时实验按键', 160, 456);
+    dctx.fillText('测试与训练控制', 160, 392);
 
     deckTex = new THREE.CanvasTexture(dc);
     deckTex.anisotropy = 8;
@@ -3160,9 +3160,9 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
     deckGroup.add(led);
   });
 
-  // Two real 3D slotted linear faders (FADER_Z_TOP = -0.032, FADER_Z_BOT = +0.031 -> 63mm travel, 100% clear of top titles!)
-  const FADER_Z_TOP = -0.032;
-  const FADER_Z_BOT = 0.031;
+  // Two real 3D slotted linear faders (FADER_Z_TOP = -0.034, FADER_Z_BOT = +0.017 -> 51mm travel, leaving clean room for 3 dedicated buttons!)
+  const FADER_Z_TOP = -0.034;
+  const FADER_Z_BOT = 0.017;
   const FADER_Z_MID = (FADER_Z_TOP + FADER_Z_BOT) * 0.5;
   const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false });
 
@@ -3170,16 +3170,16 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
     const faderGroup = new THREE.Group();
     faderGroup.position.set(xPos, 0.005, 0);
 
-    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.0065, 0.0025, 0.078), bezelMat);
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.0065, 0.0025, 0.060), bezelMat);
     slot.position.set(0, 0.0005, FADER_Z_MID);
     faderGroup.add(slot);
 
-    const railEdge = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.0014, 0.082), chromeMat);
+    const railEdge = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.0014, 0.064), chromeMat);
     railEdge.position.set(0, 0.0001, FADER_Z_MID);
     faderGroup.add(railEdge);
 
     // Invisible generous collider covering entire fader channel for effortless clicking & dragging
-    const collider = new THREE.Mesh(new THREE.BoxGeometry(0.040, 0.026, 0.092), hitMat);
+    const collider = new THREE.Mesh(new THREE.BoxGeometry(0.040, 0.026, 0.072), hitMat);
     collider.position.set(0, 0.011, FADER_Z_MID);
     faderGroup.add(collider);
 
@@ -3188,16 +3188,16 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
     cap.position.set(0, 0.002, initialZ);
     const stem = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.006, 0.006), steelMat);
     stem.position.y = 0.003;
-    const capBase = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.010, 0.015), alumMat);
+    const capBase = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.010, 0.014), alumMat);
     capBase.position.y = 0.010;
     capBase.castShadow = true;
-    const capRidgeTop = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.0035, 0.0042), alumMat);
-    capRidgeTop.position.set(0, 0.016, -0.0052);
-    const capRidgeBot = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.0035, 0.0042), alumMat);
-    capRidgeBot.position.set(0, 0.016, 0.0052);
-    const capSaddle = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.002, 0.0062), bezelMat);
+    const capRidgeTop = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.0035, 0.0038), alumMat);
+    capRidgeTop.position.set(0, 0.016, -0.0048);
+    const capRidgeBot = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.0035, 0.0038), alumMat);
+    capRidgeBot.position.set(0, 0.016, 0.0048);
+    const capSaddle = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.002, 0.0056), bezelMat);
     capSaddle.position.set(0, 0.0152, 0);
-    const capLine = new THREE.Mesh(new THREE.BoxGeometry(0.021, 0.0022, 0.0022), brassMat);
+    const capLine = new THREE.Mesh(new THREE.BoxGeometry(0.021, 0.0022, 0.0020), brassMat);
     capLine.position.set(0, 0.0166, 0);
     cap.add(stem, capBase, capRidgeTop, capRidgeBot, capSaddle, capLine);
     faderGroup.add(cap);
@@ -3210,31 +3210,38 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
   const noiseFader = buildLinearFader(0.123, FADER_Z_BOT);
   const driftFader = buildLinearFader(0.168, FADER_Z_MID);
 
-  // Two real 3D physical tactile pushbuttons built onto the same control deck!
-  function buildDeckButton(xPos, labelText, { isToggle = false } = {}) {
+  // Three dedicated, zero-ambiguity 3D physical buttons built onto the same control deck:
+  // Row 1 (momentary): [新样本] (resample test batch) | [当前训练] (train live on current slider regime)
+  // Row 2 (latching A/B toggle): [模型对照] (switch cleanly between 3h quiet lab model <-> trained custom model)
+  function buildDeckButton(xPos, zPos, labelText, { width = 0.038, depth = 0.024, style = 'ivory', isToggle = false } = {}) {
     const btnGroup = new THREE.Group();
-    btnGroup.position.set(xPos, 0.005, 0.066);
+    btnGroup.position.set(xPos, 0.005, zPos);
 
-    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.006, 0.030), bezelMat);
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(width, 0.006, depth), bezelMat);
     collar.position.y = 0.003;
     btnGroup.add(collar);
 
+    const texW = width > 0.06 ? 320 : 180;
+    const bgHex = style === 'train' ? '#D6B97A' : style === 'toggle' ? '#263430' : '#DDD6C7';
+    const fgHex = style === 'toggle' ? '#F2EFE6' : '#161310';
     const topTex = createWorldTextTexture(THREE, [labelText], {
       typeRole: 'type.modern_sans',
       era,
-      width: 180,
-      height: 110,
-      bg: isToggle ? '#2B3A35' : '#DDD6C7',
-      fg: isToggle ? '#F2EFE6' : '#181512',
-      fontSize: 44,
-      padding: 10,
+      width: texW,
+      height: 100,
+      bg: bgHex,
+      fg: fgHex,
+      fontSize: width > 0.06 ? 40 : 38,
+      padding: 8,
       align: 'center',
       border: false
     });
-    const sideMat = isToggle ? cheekMat : alumMat;
+    const sideMat = style === 'toggle' ? cheekMat : style === 'train' ? brassMat : alumMat;
     const topMat = createRoleMaterial(THREE, 'paper.card.matte', era, { map: topTex, noProcedural: true });
+    const capW = width - 0.0055;
+    const capD = depth - 0.0050;
     const cap = new THREE.Mesh(
-      new THREE.BoxGeometry(0.032, 0.011, 0.024),
+      new THREE.BoxGeometry(capW, 0.011, capD),
       [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]
     );
     cap.position.y = 0.0095;
@@ -3246,8 +3253,8 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
       barMat = createRoleMaterial(THREE, 'light.indicator', era, { paletteIndex: 0, emissiveIntensity: 0.05 }).clone();
       barMat.color.set('#36443D');
       barMat.emissive.set('#36443D');
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.0024, 0.0032), barMat);
-      bar.position.set(0, 0.006, -0.009);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(capW - 0.008, 0.0024, 0.0030), barMat);
+      bar.position.set(0, 0.006, -(capD * 0.5 - 0.0028));
       cap.add(bar);
     }
 
@@ -3258,8 +3265,9 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
     return btnGroup;
   }
 
-  const resampleBtn = buildDeckButton(0.123, '新样本', { isToggle: false });
-  const retrainBtn = buildDeckButton(0.168, '重训', { isToggle: true });
+  const resampleBtn = buildDeckButton(0.123, 0.044, '新样本', { width: 0.039, depth: 0.025, style: 'ivory' });
+  const trainBtn = buildDeckButton(0.168, 0.044, '当前训练', { width: 0.039, depth: 0.025, style: 'train' });
+  const compareBtn = buildDeckButton(0.1455, 0.074, '模型对照 · A/B', { width: 0.084, depth: 0.024, style: 'toggle', isToggle: true });
 
   shell.add(createContactShadow(THREE, 0.46, 0.28, 0.48));
 
@@ -3743,7 +3751,8 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
   shell.userData.noiseFader = noiseFader;
   shell.userData.driftFader = driftFader;
   shell.userData.resampleBtn = resampleBtn;
-  shell.userData.retrainBtn = retrainBtn;
+  shell.userData.trainBtn = trainBtn;
+  shell.userData.compareBtn = compareBtn;
   shell.userData.faderBounds = { zTop: FADER_Z_TOP, zBot: FADER_Z_BOT };
   shell.userData.plotDomain = PLOT_DOMAIN;
   shell.userData.mapScreenUvToProbe = mapScreenUvToProbe;
@@ -3761,20 +3770,22 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
     driftFader.userData.cap.position.z = FADER_Z_BOT + driftU * (FADER_Z_TOP - FADER_Z_BOT);
   };
 
-  shell.userData.setButtonStates = ({ retrainActive = false, resamplePulse = 0 } = {}) => {
+  shell.userData.setButtonStates = ({ compareCustom = false, hasCustom = false, resamplePulse = 0, trainPulse = 0 } = {}) => {
     const rBase = resampleBtn.userData.baseCapY;
     resampleBtn.userData.cap.position.y = rBase - Math.sin(Math.max(0, Math.min(1, resamplePulse)) * Math.PI) * 0.0042;
-    const tBase = retrainBtn.userData.baseCapY;
-    retrainBtn.userData.cap.position.y = retrainActive ? tBase - 0.0032 : tBase;
-    if (retrainBtn.userData.barMat) {
-      const hex = retrainActive ? '#F0C76B' : '#36443D';
-      retrainBtn.userData.barMat.color.set(hex);
-      retrainBtn.userData.barMat.emissive.set(hex);
-      retrainBtn.userData.barMat.emissiveIntensity = retrainActive ? 1.55 : 0.05;
+    const tBase = trainBtn.userData.baseCapY;
+    trainBtn.userData.cap.position.y = tBase - Math.sin(Math.max(0, Math.min(1, trainPulse)) * Math.PI) * 0.0042;
+    const cBase = compareBtn.userData.baseCapY;
+    compareBtn.userData.cap.position.y = compareCustom ? cBase - 0.0032 : cBase;
+    if (compareBtn.userData.barMat) {
+      const hex = compareCustom ? '#F0C76B' : hasCustom ? '#5D7066' : '#36443D';
+      compareBtn.userData.barMat.color.set(hex);
+      compareBtn.userData.barMat.emissive.set(hex);
+      compareBtn.userData.barMat.emissiveIntensity = compareCustom ? 1.55 : hasCustom ? 0.35 : 0.05;
     }
-    ledRetrain.material.color.set(retrainActive ? '#E8B25D' : '#342E22');
-    ledRetrain.material.emissive.set(retrainActive ? '#E8B25D' : '#342E22');
-    ledRetrain.material.emissiveIntensity = retrainActive ? 1.45 : 0.04;
+    ledRetrain.material.color.set(compareCustom ? '#E8B25D' : '#342E22');
+    ledRetrain.material.emissive.set(compareCustom ? '#E8B25D' : '#342E22');
+    ledRetrain.material.emissiveIntensity = compareCustom ? 1.45 : 0.04;
   };
 
   shell.userData.setAcousticLive = ({
@@ -3786,6 +3797,7 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
     decisionGrid = null,
     batchId = 1,
     trainWithNoise = false,
+    hasCustomModel = false,
     retrainLabel = '',
     networkWeights = null,
     probeDetail = null,
@@ -3817,7 +3829,7 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
     ledNoisy.material.emissive.set(isClean ? '#3A2521' : warnHex);
     ledNoisy.material.emissiveIntensity = isClean ? 0.04 : 1.45;
     shell.userData.setFaderPositions(noiseLevel, driftLevel);
-    shell.userData.setButtonStates({ retrainActive: trainWithNoise, resamplePulse: 0 });
+    shell.userData.setButtonStates({ compareCustom: trainWithNoise, hasCustom: hasCustomModel, resamplePulse: 0, trainPulse: 0 });
   };
 
   shell.userData.setAcousticMode = (mode = 'idle', cleanPct = 100, noisyPct = 60, extra = {}) => {
@@ -3830,7 +3842,7 @@ export function buildAcousticTesterUnit(THREE, era = 'C') {
       ledNoisy.material.emissive.set('#3A2521');
       ledNoisy.material.emissiveIntensity = 0.04;
       shell.userData.setFaderPositions(0, 0);
-      shell.userData.setButtonStates({ retrainActive: false, resamplePulse: 0 });
+      shell.userData.setButtonStates({ compareCustom: false, hasCustom: false, resamplePulse: 0, trainPulse: 0 });
       return;
     }
     shell.userData.setAcousticLive({

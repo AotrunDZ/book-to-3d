@@ -448,13 +448,16 @@ export function buildFollowupScene(engine) {
     noiseLevel: 0,
     driftLevel: 0,
     trainWithNoise: false,
+    hasCustomModel: false,
     retrainLabel: '',
+    trainCount: 0,
     batchId: 1,
     liveAccPct: null,
     customProbe: null,
     probeP: null,
     probeHidden: null,
     resamplePulse: 0,
+    trainPulse: 0,
     invitePhoneInspected: false,
     phoneLiftedToEar: false,
     phoneTransitionScheduled: false,
@@ -509,11 +512,32 @@ export function buildFollowupScene(engine) {
   cardShell.visible = false;
   root.add(cardShell);
 
-  // GENUINE trained 2-3-1 network from sim/acoustics.mjs fit on clean training set (samples(false,false), 16 epochs),
-  // evaluated live across continuous 3D fader noise + speaker formant pitch drift + live 3D screen probing & retraining!
+  // Physically grounded orthogonal perturbation:
+  // - Environmental noise (street traffic / HVAC hum) primarily raises low-frequency E1 + scatter
+  // - Speaker formant pitch drift primarily shifts high-frequency E2 vertically
+  function perturbAcousticPoint(d, idx, noiseLevel, driftLevel) {
+    const nl = Math.max(0, Math.min(1, Number(noiseLevel) || 0));
+    const dl = Math.max(-1, Math.min(1, Number(driftLevel) || 0));
+    const scatter = ((idx % 7) - 3) * (nl * 0.055);
+    const lowHum = nl * (0.56 + (idx % 3) * 0.08);
+    const highFloor = nl * (0.03 + ((idx + 1) % 3) * 0.02);
+    const pitchShift = dl * 0.36;
+    return [
+      d.x[0] + lowHum + scatter,
+      d.x[1] + highFloor - scatter * 0.55 + pitchShift
+    ];
+  }
+
+  // Two clean model slots:
+  // 1) labModel (fixed 3h quiet studio baseline)
+  // 2) customModel (null until player presses [当前训练], which trains live on current slider condition)
+  // Switching [模型对照 · A/B] purely toggles labModel <-> customModel without ever retraining!
   const NOISE_PRESETS = [0.35, 0.70, 1.0, 0.0];
   const DRIFT_PRESETS = [0.50, -0.50, 1.0, 0.0];
-  const labModel = trainDetailed(samples(false, false), 16);
+  const baseTrainSamples = samples(false, false);
+  const labModel = trainDetailed(baseTrainSamples, 16);
+  let customModel = null;
+  let customGrid = null;
   let currentModel = labModel;
 
   const slotShell = buildAcousticTesterUnit(THREE, era);
@@ -551,22 +575,6 @@ export function buildFollowupScene(engine) {
     });
   }
 
-  // Physically grounded orthogonal perturbation:
-  // - Environmental noise (street traffic / HVAC hum) primarily raises low-frequency E1 + moderate scatter
-  // - Speaker formant pitch drift primarily shifts high-frequency E2 vertically
-  function perturbAcousticPoint(d, idx, noiseLevel, driftLevel) {
-    const nl = Math.max(0, Math.min(1, Number(noiseLevel) || 0));
-    const dl = Math.max(-1, Math.min(1, Number(driftLevel) || 0));
-    const scatter = ((idx % 7) - 3) * (nl * 0.074);
-    const lowHum = nl * (0.52 + (idx % 3) * 0.07);
-    const highFloor = nl * (0.04 + ((idx + 1) % 3) * 0.02);
-    const pitchShift = dl * 0.44;
-    return [
-      d.x[0] + lowHum + scatter,
-      d.x[1] + highFloor - scatter * 0.65 + pitchShift
-    ];
-  }
-
   function evalBatchPoints(model, batch, noiseLevel, driftLevel) {
     let hits = 0;
     const points = batch.map((d, idx) => {
@@ -580,7 +588,8 @@ export function buildFollowupScene(engine) {
     return { accPct: Math.round((hits / batch.length) * 100), points };
   }
 
-  let currentGrid = computeDecisionGrid(currentModel);
+  const labGrid = computeDecisionGrid(labModel);
+  let currentGrid = labGrid;
   let currentTestBatch = generateTestBatch(1);
   const cleanAccPct = evalBatchPoints(labModel, currentTestBatch, 0, 0).accPct;
   const noisyAccPct = evalBatchPoints(labModel, currentTestBatch, 1.0, 0).accPct;
@@ -615,6 +624,7 @@ export function buildFollowupScene(engine) {
       decisionGrid: currentGrid,
       batchId: state.batchId,
       trainWithNoise: state.trainWithNoise,
+      hasCustomModel: state.hasCustomModel,
       retrainLabel: state.retrainLabel,
       networkWeights: currentModel.weights,
       probeDetail,
@@ -786,44 +796,85 @@ export function buildFollowupScene(engine) {
     state.subtitle = `已按下新样本键：实时抽取第${state.batchId}批测试样本，当前命中${state.liveAccPct}%。`;
   }
 
-  function handleToggleRetrainLive() {
+  // Dedicated momentary button [当前训练]: trains customModel LIVE on current slider regime (test env -> training set)!
+  function handleTrainCurrentLive() {
     if (!state.flipped) return;
     if (!state.analyzerFocused) applyAnalyzerHeroShot();
     const beforePct = state.liveAccPct ?? cleanAccPct;
-    state.trainWithNoise = !state.trainWithNoise;
+    const trainNl = state.noiseLevel;
+    const trainDl = state.driftLevel;
+    const adaptedTrainSet = baseTrainSamples.map((d, idx) => ({
+      x: perturbAcousticPoint(d, idx, trainNl, trainDl),
+      label: d.label
+    }));
+    customModel = trainDetailed(adaptedTrainSet, 36);
+    customGrid = computeDecisionGrid(customModel);
+    state.hasCustomModel = true;
+    state.trainWithNoise = true;
+    state.trainCount += 1;
+    state.trainPulse = 1.0;
     state.acousticChecked = true;
     state.interactions++;
-    if (state.trainWithNoise) {
-      // Train LIVE on the current environmental noise/drift regime (fallback to 80% noise if pressed at 0%/0%)
-      const trainNl = (state.noiseLevel <= 0.05 && Math.abs(state.driftLevel) <= 0.05) ? 0.80 : state.noiseLevel;
-      const trainDl = state.driftLevel;
-      const adaptedTrainSet = samples(false, false).map((d, idx) => ({
-        x: perturbAcousticPoint(d, idx, trainNl, trainDl),
-        label: d.label
-      }));
-      currentModel = trainDetailed(adaptedTrainSet, 36);
-      const dSign = trainDl > 0.005 ? '+' : '';
-      state.retrainLabel = Math.abs(trainDl) > 0.05
-        ? `重训(噪${Math.round(trainNl * 100)}%/移${dSign}${Math.round(trainDl * 100)}%)`
-        : `重训(噪${Math.round(trainNl * 100)}%)`;
-    } else {
-      currentModel = labModel;
-      state.retrainLabel = '';
-    }
-    currentGrid = computeDecisionGrid(currentModel);
+    const nPct = Math.round(trainNl * 100);
+    const dPct = Math.round(trainDl * 100);
+    const dSign = dPct > 0 ? '+' : '';
+    state.retrainLabel = Math.abs(dPct) > 2
+      ? `自训(噪${nPct}%/移${dSign}${dPct}%)`
+      : `自训(噪${nPct}%)`;
+    currentModel = customModel;
+    currentGrid = customGrid;
     runLiveInference();
     refreshInvitePhone();
     refreshCue();
     engine.audio.playCue('rack_hum');
-    engine.emit('followup.acoustic_retrained', { trainWithNoise: state.trainWithNoise, accPct: state.liveAccPct, beforePct });
-    if (state.trainWithNoise) {
-      const gain = state.liveAccPct - beforePct;
-      state.subtitle = gain > 0
-        ? `已按当前分布实时重训2-3-1网络：命中率由${beforePct}%升至${state.liveAccPct}%（+${gain}%），金色边界已重算！`
-        : `已锁入含噪重训模型（${state.retrainLabel}）：权重与金色决策边界已实时重算。`;
+    engine.emit('followup.acoustic_trained_custom', {
+      trainNoise: trainNl,
+      trainDrift: trainDl,
+      beforePct,
+      accPct: state.liveAccPct,
+      trainCount: state.trainCount
+    });
+    const gain = state.liveAccPct - beforePct;
+    if (nPct <= 2 && Math.abs(dPct) <= 2) {
+      state.subtitle = `已按当前安静条件(0%)训练自训模型（命中${state.liveAccPct}%）；拖高噪声或频移后再按“当前训练”对比适应！`;
+    } else if (gain > 0) {
+      state.subtitle = `已按当前环境训练${state.retrainLabel}：命中由${beforePct}%升至${state.liveAccPct}%（+${gain}%），按“模型对照”可与3h原版互切！`;
     } else {
-      state.subtitle = `已还原3h安静样本模型：当前命中${state.liveAccPct}%，未见过当前噪声分布时边界回落。`;
+      state.subtitle = `已更新${state.retrainLabel}（命中${state.liveAccPct}%），按下方“模型对照”可与3h原版随时A/B对比。`;
     }
+  }
+
+  // Dedicated latching switch [模型对照 · A/B]: purely toggles 3h quiet labModel <-> saved customModel (NEVER retrains!)
+  function handleToggleCompareModel() {
+    if (!state.flipped) return;
+    if (!state.analyzerFocused) applyAnalyzerHeroShot();
+    if (!state.hasCustomModel || !customModel || !customGrid) {
+      engine.audio.playCue('switch_click');
+      state.subtitle = '尚未训练自定义模型：先调高噪声或频移并按“当前训练”，再用此键与3h原版A/B对照。';
+      return;
+    }
+    state.trainWithNoise = !state.trainWithNoise;
+    state.acousticChecked = true;
+    state.interactions++;
+    if (state.trainWithNoise) {
+      currentModel = customModel;
+      currentGrid = customGrid;
+    } else {
+      currentModel = labModel;
+      currentGrid = labGrid;
+    }
+    runLiveInference();
+    refreshInvitePhone();
+    refreshCue();
+    engine.audio.playCue('switch_click');
+    engine.emit('followup.acoustic_compare_toggled', {
+      showingCustom: state.trainWithNoise,
+      retrainLabel: state.retrainLabel,
+      accPct: state.liveAccPct
+    });
+    state.subtitle = state.trainWithNoise
+      ? `模型对照 → 已切至【${state.retrainLabel}】：当前测试集命中${state.liveAccPct}%（权重不变）。`
+      : `模型对照 → 已切回【3h 安静训练原版】：当前测试集命中${state.liveAccPct}%（权重不变）。`;
   }
 
   function stepNoisePreset() {
@@ -910,17 +961,25 @@ export function buildFollowupScene(engine) {
   engine.registerInteractable(slotShell.userData.resampleBtn, {
     id: 'followup.resample_live',
     name: '随机新样本按键',
-    label: '按下抽取全新一批随机声学测试样本',
+    label: '按下重抽一批当前环境下的随机测试集样本',
     gesture: 'none',
     onActivate: () => handleResampleLive()
   });
 
-  engine.registerInteractable(slotShell.userData.retrainBtn, {
-    id: 'followup.retrain_live',
-    name: '含噪重训按键',
-    label: '按下实时用含噪样本重训 2-3-1 神经网络',
+  engine.registerInteractable(slotShell.userData.trainBtn, {
+    id: 'followup.train_current',
+    name: '按当前环境训练按键',
+    label: '以当前噪声与频移条件生成训练集，现场训练自定义 2-3-1 模型',
     gesture: 'none',
-    onActivate: () => handleToggleRetrainLive()
+    onActivate: () => handleTrainCurrentLive()
+  });
+
+  engine.registerInteractable(slotShell.userData.compareBtn, {
+    id: 'followup.retrain_live',
+    name: '模型对照开关（3h 原版 ⇄ 自训）',
+    label: '在 3h 安静基准模型与已训自定义模型间纯 A/B 切换（不重训）',
+    gesture: 'none',
+    onActivate: () => handleToggleCompareModel()
   });
 
   engine.registerInteractable(slotShell.userData.screenPlane, {
@@ -1250,11 +1309,14 @@ export function buildFollowupScene(engine) {
       }
     },
     update(dt) {
-      if (state.resamplePulse > 0) {
+      if (state.resamplePulse > 0 || state.trainPulse > 0) {
         state.resamplePulse = Math.max(0, state.resamplePulse - dt * 5.2);
+        state.trainPulse = Math.max(0, state.trainPulse - dt * 5.2);
         slotShell.userData.setButtonStates?.({
-          retrainActive: state.trainWithNoise,
-          resamplePulse: engine.reducedMotion ? 0 : state.resamplePulse
+          compareCustom: state.trainWithNoise,
+          hasCustom: state.hasCustomModel,
+          resamplePulse: engine.reducedMotion ? 0 : state.resamplePulse,
+          trainPulse: engine.reducedMotion ? 0 : state.trainPulse
         });
       }
       if (state.phonePickingUp) {
