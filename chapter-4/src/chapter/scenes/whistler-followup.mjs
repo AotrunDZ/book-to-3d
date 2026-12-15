@@ -714,11 +714,11 @@ export function buildFollowupScene(engine) {
       engine.audio.playCue('rack_hum');
       engine.emit('followup.acoustic_live_tested', { noiseLevel: state.noiseLevel, driftLevel: state.driftLevel, accPct: state.liveAccPct });
       const drop = Math.max(0, cleanAccPct - state.liveAccPct);
-      state.subtitle = `已凑近2-3-1推理仪：35%噪声命中${state.liveAccPct}%（-${drop}%）。拖动右侧双推子、按新样本/重训，或点左侧边界图探针。`;
+      state.subtitle = `2-3-1推理仪：35%噪声命中${state.liveAccPct}%（-${drop}%）。拖动推子、点边界探针，点空白桌面或右下返回。`;
     } else if (!wasFocused) {
       runLiveInference();
       engine.audio.playCue('slide_click');
-      state.subtitle = '已回到2-3-1推理仪特写。拖动右侧双推子、按实体键或直接点左侧边界平面探测激活。';
+      state.subtitle = '已凑近2-3-1推理仪。拖动推子、按实体键或点左图探针，点空白桌面或右下键退回。';
     }
     refreshInvitePhone();
     refreshCue();
@@ -1015,11 +1015,27 @@ export function buildFollowupScene(engine) {
   }
 
   function onCanvasPointerDown(e) {
+    if (e.button === 2) {
+      if (engine.activeScene?.root === root && engine.activeScene?.id === 'followup' && state.analyzerFocused) {
+        engine._suppressNextClick = true;
+        exitAnalyzerFocus();
+      }
+      return;
+    }
     if (e.button !== 0) return;
     if (typeof document !== 'undefined' && (document.body?.classList?.contains('drawer-open') || document.body?.classList?.contains('cutscene-active'))) return;
     if (engine.activeScene?.root !== root || engine.activeScene?.id !== 'followup') return;
     if (!state.flipped || !state.analyzerFocused) return;
     if (!setDragPointer(e)) return;
+
+    // Clicking anywhere outside the 3D Analyzer (blank wooden desk, peeking card edge, lamp base) cleanly exits close-up!
+    const analyzerHits = dragRaycaster.intersectObject(slotShell, true);
+    if (!analyzerHits.length) {
+      engine._suppressNextClick = true;
+      engine.audio.playCue('slide_click');
+      exitAnalyzerFocus();
+      return;
+    }
 
     const hits = dragRaycaster.intersectObjects(
       [slotShell.userData.noiseFader, slotShell.userData.driftFader, slotShell.userData.screenPlane],
@@ -1090,11 +1106,18 @@ export function buildFollowupScene(engine) {
     exitAnalyzerFocus();
   }
 
+  function onCanvasContextMenu(e) {
+    if (engine.activeScene?.root === root && engine.activeScene?.id === 'followup' && state.analyzerFocused) {
+      e.preventDefault();
+    }
+  }
+
   if (engine.canvas) {
     engine.canvas.addEventListener('pointerdown', onCanvasPointerDown);
     engine.canvas.addEventListener('pointermove', onCanvasPointerMove);
     engine.canvas.addEventListener('pointerup', onCanvasPointerUp);
     engine.canvas.addEventListener('pointercancel', onCanvasPointerUp);
+    engine.canvas.addEventListener('contextmenu', onCanvasContextMenu);
   }
   if (typeof window !== 'undefined') {
     window.addEventListener('keydown', onWindowKeyDown);
@@ -1186,15 +1209,12 @@ export function buildFollowupScene(engine) {
       refreshCue();
     },
     getHud() {
-      const choices = (state.analyzerFocused && !state.phoneLiftedToEar)
-        ? [
-            {
-              id: 'exit_analyzer',
-              label: '完成实测 · 返回书桌致电 Hinton',
-              onSelect: () => exitAnalyzerFocus()
-            }
-          ]
-        : [];
+      const closeupExit = (state.analyzerFocused && !state.phoneLiftedToEar)
+        ? {
+            label: '← 返回书桌 · 致电 Hinton',
+            onExit: () => exitAnalyzerFocus()
+          }
+        : null;
       return {
         sceneTitle: '数月后 · 邓力的书桌 · 原始数据核查',
         role: '视角：邓力（先看原始数据，再查采样范围）',
@@ -1207,7 +1227,7 @@ export function buildFollowupScene(engine) {
               ? '分镜 2B · 背面边界特写'
               : '分镜 2A · 书桌全景',
         subtitle: state.subtitle,
-        choices,
+        closeupExit,
         l1: '测试边界：约 3 小时受控实验室录音（技术背景据尾注 2009 NIPS 论文按音素 PER 评估，不可与第 69 页 Google 词错率 WER 直接混比）；推理仪实时调用 sim/acoustics.mjs 2-3-1 反向传播网络，现场计算 36×32 决策边界热图、真实权重与隐层激活（噪声、频移、随机抽样与含噪重训均为教学演示）。',
         l2: '出处：《Genius Makers》（Cade Metz，Dutton，2021）第 61–62 页及尾注。邓力初读论文初稿难以置信，索要并打开邮件核对原始数据后认可其实验室表现；为守 S10 不伪造收件箱，桌面以牛皮纸封套重构电邮附件；书桌电话致电邀请与 2-3-1 声学推理仪均为叙事与教学舞台化重构。'
       };
@@ -1223,6 +1243,7 @@ export function buildFollowupScene(engine) {
         engine.canvas.removeEventListener('pointermove', onCanvasPointerMove);
         engine.canvas.removeEventListener('pointerup', onCanvasPointerUp);
         engine.canvas.removeEventListener('pointercancel', onCanvasPointerUp);
+        engine.canvas.removeEventListener('contextmenu', onCanvasContextMenu);
       }
       if (typeof window !== 'undefined') {
         window.removeEventListener('keydown', onWindowKeyDown);

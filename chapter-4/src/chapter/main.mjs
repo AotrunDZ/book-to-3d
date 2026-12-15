@@ -31,6 +31,7 @@ const elActTag = document.getElementById('hud-act-tag');
 const elShotTag = document.getElementById('hud-shot-tag');
 const elDrawer = document.getElementById('info-drawer');
 const elCompleteBanner = document.getElementById('chapter-complete-banner');
+const elCloseupExit = document.getElementById('closeup-exit-btn');
 const elL1 = document.getElementById('drawer-l1');
 const elL2 = document.getElementById('drawer-l2');
 const btnInfo = document.getElementById('btn-info');
@@ -48,6 +49,7 @@ if (elEpiAttr) elEpiAttr.textContent = CHAPTER_EPIGRAPH.attribution;
 
 let activeTab = 'l1l2';
 let lastChronicleKey = null;
+let currentCloseupExitHandler = null;
 
 function setDrawerTab(tabName) {
   activeTab = tabName;
@@ -178,6 +180,22 @@ function syncHud() {
   if (elActTag) elActTag.textContent = h.actTag || h.sceneTitle;
   if (elShotTag) elShotTag.textContent = h.shotTag || '';
   if (elCompleteBanner) elCompleteBanner.hidden = !Boolean(h.chapterComplete);
+  if (elCloseupExit) {
+    if (h.closeupExit && typeof h.closeupExit.onExit === 'function') {
+      currentCloseupExitHandler = h.closeupExit.onExit;
+      elCloseupExit.replaceChildren(
+        document.createTextNode(h.closeupExit.label || '← 返回书桌')
+      );
+      const kbd = document.createElement('span');
+      kbd.className = 'closeup-exit-key';
+      kbd.textContent = 'Esc';
+      elCloseupExit.appendChild(kbd);
+      elCloseupExit.hidden = false;
+    } else {
+      currentCloseupExitHandler = null;
+      elCloseupExit.hidden = true;
+    }
+  }
   if (elChoices) {
     elChoices.replaceChildren();
     if (Array.isArray(h.choices) && h.choices.length > 0) {
@@ -243,6 +261,11 @@ document.querySelectorAll('[data-jump-scene]').forEach(btn => {
 });
 document.getElementById('btn-complete-story')?.addEventListener('click', () => openDrawer('story'));
 document.getElementById('btn-complete-replay')?.addEventListener('click', () => engine.switchScene('whistler'));
+elCloseupExit?.addEventListener('click', () => {
+  if (!currentCloseupExitHandler) return;
+  currentCloseupExitHandler();
+  syncHud();
+});
 
 await preloadChapterModels();
 engine.switchScene(initialScene, { immediate: true });

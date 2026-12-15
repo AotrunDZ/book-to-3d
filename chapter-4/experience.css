@@ -81,6 +81,42 @@ html, body {
 body.drawer-open .hover-tip { display: none !important; }
 body.drawer-open .hud-bottom { display: none !important; opacity: 0; visibility: hidden; pointer-events: none; transition: none; }
 body.drawer-open .hud-choices { display: none !important; }
+body.drawer-open .closeup-exit-btn,
+body.cutscene-active .closeup-exit-btn { display: none !important; }
+
+.closeup-exit-btn {
+  position: fixed; bottom: 18px; right: 20px; z-index: 24;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 16px;
+  background: rgba(28, 23, 18, 0.90);
+  color: #FFF6E2;
+  border: 1.5px solid rgba(232, 198, 128, 0.78);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 240, 200, 0.16);
+  font: 600 14px/1.2 "Noto Serif SC", Georgia, serif;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  pointer-events: auto;
+  backdrop-filter: blur(6px);
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+.closeup-exit-btn:hover {
+  background: rgba(56, 44, 30, 0.96);
+  border-color: #F6DC9E;
+  transform: translateY(-1px);
+}
+.closeup-exit-btn:active {
+  transform: translateY(0);
+}
+.closeup-exit-btn[hidden] { display: none; }
+.closeup-exit-key {
+  font: 600 11px/1 "Consolas", monospace;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(238, 208, 150, 0.16);
+  border: 1px solid rgba(238, 208, 150, 0.42);
+  color: #F2D79B;
+}
 
 .hud-bottom {
   position: fixed; top: 64px; bottom: auto; left: 14px; transform: none;
